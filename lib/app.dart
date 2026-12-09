@@ -1,0 +1,118 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'audio/audio_handler.dart';
+import 'theme/themes.dart';
+import 'ui/screens/home_screen.dart';
+import 'ui/screens/library_screen.dart';
+import 'ui/screens/search_screen.dart';
+import 'ui/widgets/common.dart';
+import 'ui/widgets/mij_logo.dart';
+import 'ui/widgets/mini_player.dart';
+
+class MijwizApp extends StatelessWidget {
+  const MijwizApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.watch<ThemeController>().theme;
+    return MaterialApp(
+      title: 'MijWiz',
+      debugShowCheckedModeBanner: false,
+      theme: buildThemeData(theme),
+      locale: const Locale('ar'),
+      supportedLocales: const [Locale('ar'), Locale('en')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      home: const AppShell(),
+    );
+  }
+}
+
+class AppShell extends StatefulWidget {
+  const AppShell({super.key});
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _firstRun());
+    context.read<MijwizAudioHandler>().errors.listen((msg) {
+      if (mounted) showMessage(context, msg);
+    });
+  }
+
+  Future<void> _firstRun() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('onboarded_v1') == true || !mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const MijLockup(iconSize: 56),
+            const SizedBox(height: 20),
+            Text(
+              'أهلاً بك! حتى تستمر الموسيقى عند قفل الشاشة وفي السيارة، سنطلب إذنين: '
+              'إظهار إشعار التشغيل، والعمل دون قيود البطارية.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: ctx.mij.muted, height: 1.6),
+            ),
+          ],
+        ),
+        actions: [
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('متابعة')),
+        ],
+      ),
+    );
+    try {
+      await Permission.notification.request();
+      await Permission.ignoreBatteryOptimizations.request();
+    } catch (_) {}
+    await prefs.setBool('onboarded_v1', true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(
+        index: _tab,
+        children: const [HomeScreen(), SearchScreen(), LibraryScreen()],
+      ),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const MiniPlayer(),
+          NavigationBar(
+            selectedIndex: _tab,
+            onDestinationSelected: (i) => setState(() => _tab = i),
+            destinations: const [
+              NavigationDestination(
+                  icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'الرئيسية'),
+              NavigationDestination(
+                  icon: Icon(Icons.search_rounded), selectedIcon: Icon(Icons.manage_search_rounded), label: 'بحث'),
+              NavigationDestination(
+                  icon: Icon(Icons.library_music_outlined),
+                  selectedIcon: Icon(Icons.library_music_rounded),
+                  label: 'مكتبتك'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

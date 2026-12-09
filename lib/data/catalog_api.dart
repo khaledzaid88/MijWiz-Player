@@ -1,0 +1,551 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:html/dom.dart';
+import 'package:html/parser.dart' as html_parser;
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+
+import 'arabic_search.dart';
+import 'models.dart';
+
+class ApiException implements Exception {
+  ApiException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+class _Cached {
+  _Cached(this.body, this.time);
+  final String body;
+  final DateTime time;
+}
+
+/// Reads the music catalogue's pages and turns them into songs, singers and albums.
+/// Nothing that identifies the source site (name, logo, placeholder pictures)
+/// is passed on to the interface.
+///
+/// Requests are spaced out (one at a time, ~0.8s apart) and cached on disk,
+/// so the app stays fast and gentle on the site's server.
+class CatalogApi {
+  static const String base = 'https://www.albumaty.com';
+  static const String userAgent =
+      'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) '
+      'Chrome/124.0 Mobile Safari/537.36';
+  static const Map<String, String> imageHeaders = {'Referer': '$base/', 'User-Agent': userAgent};
+  static const Map<String, String> audioHeaders = {'Referer': '$base/', 'User-Agent': userAgent};
+
+  static const List<Category> categories = [
+    Category('1', 'اغاني عربية'),
+    Category('2', 'زمن الفن الجميل'),
+    Category('3', 'اغاني سودانية'),
+    Category('13', 'اغاني جزائرية'),
+    Category('12', 'شيلات'),
+    Category('11', 'اغاني اجنبية'),
+  ];
+
+  final http.Client _client = http.Client();
+  final Map<String, _Cached> _memory = {};
+  final Map<String, Song> _songIndex = {};
+  List<Singer>? _allSingers;
+  Future<List<Singer>>? _allSingersLoading;
+  Directory? _cacheDir;
+  File? _indexFile;
+  File? _blockedFile;
+  Timer? _indexSaveTimer;
+
+  Future<void> _chain = Future<void>.value();
+  DateTime _lastRequest = DateTime.fromMillisecondsSinceEpoch(0);
+  static const Duration _minGap = Duration(milliseconds: 800);
+
+  Future<void> init() async {
+    try {
+      final support = await getApplicationSupportDirectory();
+      final dir = Directory('${support.path}/page_cache');
+      if (!await dir.exists()) await dir.create(recursive: true);
+      _cacheDir = dir;
+      _indexFile = File('${support.path}/song_index.json');
+      _blockedFile = File('${support.path}/hidden_images.json');
+      await _loadBlockedImages();
+      if (await _indexFile!.exists()) {
+        final raw = jsonDecode(await _indexFile!.readAsString());
+        if (raw is List) {
+          for (final e in raw) {
+            final s = Song.fromJson(Map<String, dynamic>.from(e as Map));
+            _songIndex[s.id] = s;
+          }
+        }
+      }
+    } catch (_) {
+      // Cache is optional; the app works without it.
+    }
+  }
+
+  // ---------------------------------------------------------------- network
+
+  Future<T> _throttled<T>(Future<T> Function() task) {
+    final completer = Completer<T>();
+    _chain = _chain.then((_) async {
+      final wait = _minGap - DateTime.now().difference(_lastRequest);
+      if (wait > Duration.zero) await Future<void>.delayed(wait);
+      try {
+        completer.complete(await task());
+      } catch (e, st) {
+        completer.completeError(e, st);
+      } finally {
+        _lastRequest = DateTime.now();
+      }
+    });
+    return completer.future;
+  }
+
+  Future<String> _fetch(String url) async {
+    final resp = await _client.get(Uri.parse(url), headers: {
+      'User-Agent': userAgent,
+      'Accept-Language': 'ar,en;q=0.8',
+    }).timeout(const Duration(seconds: 25));
+    if (resp.statusCode != 200) {
+      throw ApiException('تعذر تحميل البيانات (${resp.statusCode})');
+    }
+    return utf8.decode(resp.bodyBytes, allowMalformed: true);
+  }
+
+  static String _hash(String s) {
+    var h = 0x811c9dc5;
+    for (final c in utf8.encode(s)) {
+      h ^= c;
+      h = (h * 0x01000193) & 0xFFFFFFFF;
+    }
+    return h.toRadixString(16).padLeft(8, '0');
+  }
+
+  Future<String> _getPage(String path, {Duration maxAge = const Duration(hours: 6), bool refresh = false}) async {
+    final url = path.startsWith('http') ? path : '$base$path';
+    final key = _hash(url);
+    final mem = _memory[key];
+    if (!refresh && mem != null && DateTime.now().difference(mem.time) < maxAge) return mem.body;
+
+    final file = _cacheDir == null ? null : File('${_cacheDir!.path}/$key.html');
+    if (!refresh && file != null && await file.exists()) {
+      final modified = await file.lastModified();
+      if (DateTime.now().difference(modified) < maxAge) {
+        final body = await file.readAsString();
+        _remember(key, _Cached(body, modified));
+        return body;
+      }
+    }
+    try {
+      final body = await _throttled(() => _fetch(url));
+      _remember(key, _Cached(body, DateTime.now()));
+      if (file != null) {
+        unawaited(file.writeAsString(body).then((_) {}, onError: (_) {}));
+      }
+      return body;
+    } catch (e) {
+      // Offline: fall back to whatever we have, however old.
+      if (file != null && await file.exists()) return file.readAsString();
+      if (mem != null) return mem.body;
+      if (e is ApiException) rethrow;
+      throw ApiException('لا يوجد اتصال بالإنترنت');
+    }
+  }
+
+  void _remember(String key, _Cached value) {
+    if (_memory.length > 150) _memory.clear();
+    _memory[key] = value;
+  }
+
+
+  // ---------------------------------------------------------------- de-branding
+
+  static final RegExp _brandWords = RegExp(
+    r'(www\.)?(albumaty|alboumaty|albumati)(\.com)?|البوماتي|ألبوماتي|البوماتى',
+    caseSensitive: false,
+  );
+
+  /// Removes the source site's name from any text shown to the listener.
+  static String debrand(String s) => s
+      .replaceAll(_brandWords, '')
+      .replaceAll(RegExp(r'\s*[-|،,]\s*$'), '')
+      .replaceAll(RegExp(r'^\s*[-|،,]\s*'), '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  /// Pictures the site uses when it has no real photo (its logo, defaults).
+  static final Set<String> _blockedImages = <String>{};
+  static final Map<String, Set<String>> _imageOwners = <String, Set<String>>{};
+  static const int _sharedImageLimit = 3;
+
+  /// Local file with the MijWiz artwork, used where a song has no picture
+  /// (lock screen, notification, Android Auto).
+  static Uri? fallbackArtUri;
+
+  static bool _looksLikePlaceholder(String url) {
+    final uri = Uri.tryParse(url);
+    final path = (uri?.path ?? url).toLowerCase();
+    if (!path.contains('/uploads/')) return true; // site assets (logo, icons, defaults)
+    const markers = ['logo', 'default', 'noimage', 'no-image', 'no_image', 'placeholder', 'albumaty', 'avatar', 'blank'];
+    return markers.any(path.contains);
+  }
+
+  /// Returns [url] only if it is a real photo, otherwise null (the app then
+  /// shows its own logo). [ownerId] is the singer the picture belongs to: the
+  /// same picture used for several different singers is a placeholder.
+  static String? cleanImage(String? url, {String? ownerId}) {
+    if (url == null || url.isEmpty) return null;
+    if (_blockedImages.contains(url) || _looksLikePlaceholder(url)) return null;
+    if (ownerId != null) {
+      final owners = _imageOwners.putIfAbsent(url, () => <String>{})..add(ownerId);
+      if (owners.length >= _sharedImageLimit) {
+        _blockedImages.add(url);
+        return null;
+      }
+    }
+    return url;
+  }
+
+  /// For pictures already stored (history, liked songs): applies the filter
+  /// without recording ownership.
+  static String? displayImage(String? url) {
+    if (url == null || url.isEmpty) return null;
+    if (_blockedImages.contains(url) || _looksLikePlaceholder(url)) return null;
+    return url;
+  }
+
+  Future<void> _loadBlockedImages() async {
+    final f = _blockedFile;
+    if (f == null || !await f.exists()) return;
+    try {
+      for (final e in jsonDecode(await f.readAsString()) as List) {
+        _blockedImages.add(e.toString());
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveBlockedImages() async {
+    final f = _blockedFile;
+    if (f == null) return;
+    try {
+      await f.writeAsString(jsonEncode(_blockedImages.toList()));
+    } catch (_) {}
+  }
+
+  // ---------------------------------------------------------------- parsing helpers
+
+  static String? _idFrom(String? href, String kind) {
+    if (href == null) return null;
+    return RegExp('/$kind/(\\d+)\\.html').firstMatch(href)?.group(1);
+  }
+
+  static String _clean(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
+
+  static String _stripPrefix(String s) => debrand(s)
+      .replaceFirst(RegExp(r'^(تحميل\s+)?(اغنية|أغنية|اغاني|أغاني|ألبوم|البوم|إلبوم)\s+'), '')
+      .replaceFirst(RegExp(r'\s*-?\s*mp3$', caseSensitive: false), '')
+      .trim();
+
+  static String? _absolute(String? src) {
+    if (src == null) return null;
+    final s = src.trim();
+    if (s.isEmpty || s.startsWith('data:')) return null;
+    if (s.startsWith('http')) return s;
+    if (s.startsWith('//')) return 'https:$s';
+    if (s.startsWith('/')) return '$base$s';
+    return '$base/$s';
+  }
+
+  static String? _imageOf(Element? root, {String? ownerId}) {
+    if (root == null) return null;
+    for (final img in root.querySelectorAll('img')) {
+      final src = _absolute(img.attributes['data-src'] ?? img.attributes['src']);
+      if (src == null) continue;
+      return cleanImage(src, ownerId: ownerId);
+    }
+    return null;
+  }
+
+  static String? _meta(Document doc, String name) {
+    final el = doc.querySelector('meta[property="$name"]') ?? doc.querySelector('meta[name="$name"]');
+    final v = el?.attributes['content']?.trim();
+    return (v == null || v.isEmpty) ? null : v;
+  }
+
+  static int? _parseInt(String? s) {
+    if (s == null) return null;
+    return int.tryParse(normalizeArabic(s).replaceAll(RegExp(r'[^0-9]'), ''));
+  }
+
+  static int? _durationFrom(String text) {
+    final m = RegExp(r'الوقت\s*:?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?').firstMatch(text);
+    if (m == null) return null;
+    final a = int.parse(m.group(1)!);
+    final b = int.parse(m.group(2)!);
+    final c = m.group(3) == null ? null : int.parse(m.group(3)!);
+    final total = c == null ? a * 60 + b : a * 3600 + b * 60 + c;
+    return total > 0 ? total : null;
+  }
+
+  /// Climbs from a link to the largest ancestor that still holds only one song.
+  static Element _itemContainer(Element start) {
+    var current = start;
+    while (true) {
+      final parent = current.parent;
+      if (parent == null || parent.localName == 'body' || parent.localName == 'html') return current;
+      final ids = parent
+          .querySelectorAll('a[href*="/song/"]')
+          .map((e) => _idFrom(e.attributes['href'], 'song'))
+          .whereType<String>()
+          .toSet();
+      if (ids.length > 1) return current;
+      current = parent;
+    }
+  }
+
+  List<Song> _extractSongs(Document doc, {String? singer, String? singerId, String? fallbackImage, String? album}) {
+    final byId = <String, List<Element>>{};
+    for (final a in doc.querySelectorAll('a[href*="/song/"]')) {
+      final id = _idFrom(a.attributes['href'], 'song');
+      if (id == null) continue;
+      (byId[id] ??= <Element>[]).add(a);
+    }
+    final songs = <Song>[];
+    byId.forEach((id, anchors) {
+      final container = _itemContainer(anchors.first);
+      var title = '';
+      for (final a in anchors) {
+        final t = _stripPrefix(_clean(a.text));
+        if (t.length > title.length) title = t;
+      }
+      if (title.isEmpty) {
+        title = _stripPrefix(_clean(anchors.first.attributes['title'] ??
+            container.querySelector('img')?.attributes['alt'] ??
+            ''));
+      }
+      if (title.isEmpty) return;
+      final text = _clean(container.text);
+      final singerLink = container.querySelector('a[href*="/singer/"]');
+      final itemSinger = singer ?? (singerLink == null ? '' : _stripPrefix(_clean(singerLink.text)));
+      final itemSingerId = singerId ?? _idFrom(singerLink?.attributes['href'], 'singer');
+      final song = Song(
+        id: id,
+        title: title,
+        singer: itemSinger,
+        singerId: itemSingerId,
+        album: album,
+        image: _imageOf(container, ownerId: itemSingerId) ?? fallbackImage,
+        durationSec: _durationFrom(text),
+        listens: _parseInt(RegExp(r'[إا]ستماع\s*:?\s*([\d,٠-٩]+)').firstMatch(text)?.group(1)),
+      );
+      songs.add(song);
+    });
+    _indexSongs(songs);
+    return songs;
+  }
+
+  List<Album> _extractAlbums(Document doc) {
+    final seen = <String>{};
+    final albums = <Album>[];
+    for (final a in doc.querySelectorAll('a[href*="/album/"]')) {
+      final id = _idFrom(a.attributes['href'], 'album');
+      if (id == null || seen.contains(id)) continue;
+      final raw = _clean(a.text);
+      if (raw.isEmpty) continue;
+      seen.add(id);
+      final year = RegExp(r'(19|20)\d{2}').allMatches(raw).map((m) => m.group(0)).lastOrNull;
+      var title = _stripPrefix(raw);
+      if (year != null && title.endsWith(year)) title = title.substring(0, title.length - year.length).trim();
+      albums.add(Album(id: id, title: title.isEmpty ? raw : title, year: year, image: _imageOf(a)));
+    }
+    return albums;
+  }
+
+  List<Singer> _extractSingers(Document doc, {String? categoryId}) {
+    final seen = <String>{};
+    final singers = <Singer>[];
+    for (final a in doc.querySelectorAll('a[href*="/singer/"]')) {
+      final id = _idFrom(a.attributes['href'], 'singer');
+      if (id == null || seen.contains(id)) continue;
+      final name = _stripPrefix(_clean(a.text));
+      if (name.isEmpty) continue;
+      seen.add(id);
+      singers.add(Singer(id: id, name: name, image: _imageOf(a, ownerId: id), categoryId: categoryId));
+    }
+    return singers;
+  }
+
+  // ---------------------------------------------------------------- song index (local search)
+
+  void _indexSongs(Iterable<Song> songs) {
+    for (final s in songs) {
+      final old = _songIndex[s.id];
+      _songIndex[s.id] = old == null ? s : old.merge(s);
+    }
+    _indexSaveTimer?.cancel();
+    _indexSaveTimer = Timer(const Duration(seconds: 5), _saveIndex);
+  }
+
+  Future<void> _saveIndex() async {
+    await _saveBlockedImages();
+    final file = _indexFile;
+    if (file == null) return;
+    try {
+      final list = _songIndex.values.take(20000).map((s) => s.toJson()).toList();
+      await file.writeAsString(jsonEncode(list));
+    } catch (_) {}
+  }
+
+  int get indexedSongCount => _songIndex.length;
+
+  List<Song> searchSongsLocal(String query, {int limit = 60}) {
+    final scored = <MapEntry<Song, int>>[];
+    for (final s in _songIndex.values) {
+      final a = matchScore(query, s.title);
+      final b = matchScore(query, '${s.singer} ${s.title}');
+      final score = a > b ? a + 5 : b;
+      if (score > 0) scored.add(MapEntry(s, score));
+    }
+    scored.sort((x, y) {
+      final c = y.value.compareTo(x.value);
+      if (c != 0) return c;
+      return (y.key.listens ?? 0).compareTo(x.key.listens ?? 0);
+    });
+    return scored.take(limit).map((e) => e.key).toList();
+  }
+
+  // ---------------------------------------------------------------- public API
+
+  Future<List<Song>> latestSongs({bool refresh = false}) async {
+    final body = await _getPage('/nowlastsongsnow.html', maxAge: const Duration(hours: 3), refresh: refresh);
+    return _extractSongs(html_parser.parse(body));
+  }
+
+  Future<List<Album>> latestAlbums({bool refresh = false}) async {
+    final body = await _getPage('/lastalbums.html', maxAge: const Duration(hours: 6), refresh: refresh);
+    return _extractAlbums(html_parser.parse(body));
+  }
+
+  Future<List<Singer>> categorySingers(String categoryId, {bool refresh = false}) async {
+    final body = await _getPage('/cat/$categoryId.html', maxAge: const Duration(days: 3), refresh: refresh);
+    final singers = _extractSingers(html_parser.parse(body), categoryId: categoryId);
+    unawaited(_saveBlockedImages());
+    return singers;
+  }
+
+  /// Every singer from every category; used for search.
+  Future<List<Singer>> allSingers() {
+    if (_allSingers != null) return Future.value(_allSingers);
+    return _allSingersLoading ??= () async {
+      final byId = <String, Singer>{};
+      for (final c in categories) {
+        try {
+          for (final s in await categorySingers(c.id)) {
+            byId.putIfAbsent(s.id, () => s);
+          }
+        } catch (_) {}
+      }
+      final list = byId.values.toList();
+      if (list.isNotEmpty) _allSingers = list;
+      _allSingersLoading = null;
+      return list;
+    }();
+  }
+
+  Future<List<Singer>> searchSingers(String query, {int limit = 30}) async {
+    final singers = await allSingers();
+    final scored = <MapEntry<Singer, int>>[];
+    for (final s in singers) {
+      final score = matchScore(query, s.name);
+      if (score > 0) scored.add(MapEntry(s, score));
+    }
+    scored.sort((a, b) => b.value.compareTo(a.value));
+    return scored.take(limit).map((e) => e.key).toList();
+  }
+
+  Future<SingerDetails> singer(String id, {bool refresh = false}) async {
+    final body = await _getPage('/singer/$id.html', maxAge: const Duration(hours: 12), refresh: refresh);
+    final doc = html_parser.parse(body);
+    var name = _stripPrefix(_clean(doc.querySelector('h1')?.text ?? ''));
+    if (name.isEmpty) {
+      name = _stripPrefix(_clean((doc.querySelector('title')?.text ?? '').split('-').skip(1).firstOrNull ?? ''));
+    }
+    final image = cleanImage(_absolute(_meta(doc, 'og:image')), ownerId: id);
+    final songs = _extractSongs(doc, singer: name, singerId: id, fallbackImage: image);
+    return SingerDetails(
+      singer: Singer(id: id, name: name, image: image),
+      songs: songs,
+      albums: _extractAlbums(doc),
+    );
+  }
+
+  Future<AlbumDetails> album(String id, {bool refresh = false}) async {
+    final body = await _getPage('/album/$id.html', maxAge: const Duration(days: 2), refresh: refresh);
+    final doc = html_parser.parse(body);
+    final raw = _clean(doc.querySelector('h1')?.text ?? '');
+    final year = RegExp(r'(19|20)\d{2}').allMatches(raw).map((m) => m.group(0)).lastOrNull;
+    final title = _stripPrefix(raw);
+    final singerLink = doc.querySelector('h1 a[href*="/singer/"]') ?? doc.querySelector('a[href*="/singer/"]');
+    final singerName = singerLink == null ? null : _stripPrefix(_clean(singerLink.text));
+    final singerId = _idFrom(singerLink?.attributes['href'], 'singer');
+    final image = cleanImage(_absolute(_meta(doc, 'og:image')), ownerId: singerId);
+    final songs = _extractSongs(doc,
+        singer: singerName, singerId: singerId, fallbackImage: image, album: title.isEmpty ? null : title);
+    return AlbumDetails(
+      album: Album(id: id, title: title.isEmpty ? 'ألبوم' : title, year: year, image: image),
+      songs: songs,
+      singerName: singerName,
+      singerId: singerId,
+      image: image,
+    );
+  }
+
+  /// Fills in the MP3 link (and better details) from the song's own page.
+  Future<Song> resolveSong(Song song) async {
+    if (song.audioUrl != null && song.audioUrl!.isNotEmpty) return song;
+    final cached = _songIndex[song.id];
+    if (cached?.audioUrl != null) return song.merge(cached!);
+    final body = await _getPage('/song/${song.id}.html', maxAge: const Duration(days: 60));
+    final doc = html_parser.parse(body);
+    var audio = _meta(doc, 'og:audio') ?? _meta(doc, 'og:audio:url') ?? _meta(doc, 'og:audio:secure_url');
+    audio ??= doc.querySelector('audio source')?.attributes['src'] ?? doc.querySelector('audio')?.attributes['src'];
+    audio ??= doc
+        .querySelectorAll('a[href]')
+        .map((a) => a.attributes['href']!)
+        .where((h) => h.toLowerCase().endsWith('.mp3'))
+        .firstOrNull;
+    if (audio == null) throw ApiException('لم يتم العثور على رابط الأغنية');
+    final rawSinger = _meta(doc, 'og:audio:artist') ?? _meta(doc, 'music:musician');
+    final singerName = rawSinger == null ? null : _stripPrefix(rawSinger);
+    Element? singerLink;
+    for (final a in doc.querySelectorAll('a[href*="/singer/"]')) {
+      if (singerName != null && _clean(a.text).contains(singerName)) {
+        singerLink = a;
+        break;
+      }
+      singerLink ??= a;
+    }
+    final albumName = _meta(doc, 'og:audio:album');
+    final rawTitle = _meta(doc, 'og:audio:title');
+    final resolvedSingerId = _idFrom(singerLink?.attributes['href'], 'singer') ?? song.singerId;
+    final resolved = song.merge(Song(
+      id: song.id,
+      title: rawTitle == null ? song.title : _stripPrefix(rawTitle),
+      singer: singerName ?? '',
+      singerId: resolvedSingerId,
+      album: albumName == null ? null : _stripPrefix(albumName),
+      image: cleanImage(_absolute(_meta(doc, 'og:image')), ownerId: resolvedSingerId),
+      durationSec: _durationFrom(_clean(doc.body?.text ?? '')),
+      audioUrl: _absolute(audio),
+    ));
+    _indexSongs([resolved]);
+    _extractSongs(doc); // related songs feed the search index
+    return resolved;
+  }
+
+  /// Songs the site lists as related on a song's page (used for "song radio").
+  Future<List<Song>> relatedSongs(String songId) async {
+    final body = await _getPage('/song/$songId.html', maxAge: const Duration(days: 60));
+    return _extractSongs(html_parser.parse(body)).where((s) => s.id != songId).toList();
+  }
+}

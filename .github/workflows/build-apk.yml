@@ -1,0 +1,55 @@
+name: Build MijWiz APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # Adds Flutter's standard Android files around our own (existing files are kept).
+      - name: Complete Android project
+        run: flutter create --project-name mijwiz --org com.khaledzaid --platforms android .
+
+      - run: flutter pub get
+
+      - name: Analyze (report only)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        continue-on-error: true
+
+      - name: Build APK
+        run: flutter build apk --release
+
+      - name: Rename APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk MijWiz-${{ github.run_number }}.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MijWiz-${{ github.run_number }}
+          path: MijWiz-${{ github.run_number }}.apk
+
+      # A release page gives the phone a direct download link.
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: MijWiz build ${{ github.run_number }}
+          body: Open this page on your phone and tap the .apk file to install.
+          files: MijWiz-${{ github.run_number }}.apk

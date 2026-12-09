@@ -1,0 +1,211 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../audio/audio_handler.dart';
+import '../../data/catalog_api.dart';
+import '../../data/library_store.dart';
+import '../../data/models.dart';
+import '../../theme/themes.dart';
+import '../widgets/artwork.dart';
+import '../widgets/common.dart';
+import '../widgets/song_tile.dart';
+import 'album_screen.dart';
+
+enum SongSort { site, popular, alphabetical, mostPlayed }
+
+List<Song> sortSongs(List<Song> songs, SongSort sort, LibraryStore library) {
+  final list = List.of(songs);
+  switch (sort) {
+    case SongSort.site:
+      break;
+    case SongSort.popular:
+      list.sort((a, b) => (b.listens ?? 0).compareTo(a.listens ?? 0));
+      break;
+    case SongSort.alphabetical:
+      list.sort((a, b) => a.title.compareTo(b.title));
+      break;
+    case SongSort.mostPlayed:
+      list.sort((a, b) => library.playCount(b.id).compareTo(library.playCount(a.id)));
+      break;
+  }
+  return list;
+}
+
+String sortLabel(SongSort s) => switch (s) {
+      SongSort.site => 'الأحدث',
+      SongSort.popular => 'الأكثر استماعاً',
+      SongSort.alphabetical => 'أبجدي',
+      SongSort.mostPlayed => 'الأكثر تشغيلاً لديك',
+    };
+
+class SortButton extends StatelessWidget {
+  const SortButton({super.key, required this.value, required this.onChanged, this.options = SongSort.values});
+
+  final SongSort value;
+  final ValueChanged<SongSort> onChanged;
+  final List<SongSort> options;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.mij;
+    return PopupMenuButton<SongSort>(
+      tooltip: 'ترتيب',
+      initialValue: value,
+      onSelected: onChanged,
+      itemBuilder: (_) => [
+        for (final o in options) PopupMenuItem(value: o, child: Text(sortLabel(o))),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.sort_rounded, size: 20, color: t.muted),
+            const SizedBox(width: 4),
+            Text(sortLabel(value), style: TextStyle(color: t.muted, fontSize: 13)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class SingerScreen extends StatefulWidget {
+  const SingerScreen({super.key, required this.singerId, this.initialName = ''});
+
+  final String singerId;
+  final String initialName;
+
+  @override
+  State<SingerScreen> createState() => _SingerScreenState();
+}
+
+class _SingerScreenState extends State<SingerScreen> {
+  late Future<SingerDetails> _future;
+  SongSort _sort = SongSort.site;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = context.read<CatalogApi>().singer(widget.singerId);
+  }
+
+  void _reload() => setState(() {
+        _future = context.read<CatalogApi>().singer(widget.singerId, refresh: true);
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    final handler = context.read<MijwizAudioHandler>();
+    final library = context.watch<LibraryStore>();
+    final t = context.mij;
+    return PageScaffold(
+      title: widget.initialName,
+      body: FutureBuilder<SingerDetails>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) return const LoadingView();
+          if (snap.hasError) return ErrorView(message: '${snap.error}', onRetry: _reload);
+          final d = snap.data!;
+          final songs = sortSongs(d.songs, _sort, library);
+          return RefreshIndicator(
+            onRefresh: () async => _reload(),
+            child: ListView.builder(
+              itemCount: songs.length + 1,
+              itemBuilder: (context, i) {
+                if (i == 0) {
+                  return Column(
+                    children: [
+                      const SizedBox(height: 8),
+                      Artwork(url: d.singer.image, size: 150, circle: true, label: d.singer.name),
+                      const SizedBox(height: 14),
+                      Text(d.singer.name,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${d.songs.length} أغنية${d.albums.isEmpty ? '' : ' • ${d.albums.length} ألبوم'}',
+                        style: TextStyle(color: t.muted),
+                      ),
+                      PlayShuffleRow(
+                        onPlay: songs.isEmpty ? null : () => handler.playSongs(songs),
+                        onShuffle: songs.isEmpty ? null : () => handler.playSongs(songs, shuffle: true),
+                        trailing: SortButton(
+                          value: _sort,
+                          onChanged: (s) => setState(() => _sort = s),
+                        ),
+                      ),
+                      if (d.albums.isNotEmpty) ...[
+                        const SectionHeader('الألبومات'),
+                        SizedBox(
+                          height: 168,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            itemCount: d.albums.length,
+                            separatorBuilder: (_, __) => const SizedBox(width: 12),
+                            itemBuilder: (context, j) {
+                              final a = d.albums[j];
+                              return AlbumCard(
+                                album: a,
+                                fallbackImage: d.singer.image,
+                                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                                  builder: (_) => AlbumScreen(albumId: a.id, initialTitle: a.title),
+                                )),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                      const SectionHeader('الأغاني'),
+                    ],
+                  );
+                }
+                final song = songs[i - 1];
+                return SongTile(
+                  song: song,
+                  showImage: false,
+                  showSinger: false,
+                  number: i,
+                  onTap: () => handler.playSongs(songs, startIndex: i - 1),
+                );
+              },
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class AlbumCard extends StatelessWidget {
+  const AlbumCard({super.key, required this.album, required this.onTap, this.fallbackImage});
+
+  final Album album;
+  final VoidCallback onTap;
+  final String? fallbackImage;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.mij;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox(
+        width: 120,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Artwork(url: album.image ?? fallbackImage, size: 120, radius: 10, label: album.title),
+            const SizedBox(height: 6),
+            Text(album.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+            if (album.year != null) Text(album.year!, style: TextStyle(color: t.muted, fontSize: 12)),
+          ],
+        ),
+      ),
+    );
+  }
+}

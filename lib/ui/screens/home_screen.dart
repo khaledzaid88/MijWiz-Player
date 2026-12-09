@@ -1,0 +1,309 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../audio/audio_handler.dart';
+import '../../data/catalog_api.dart';
+import '../../data/library_store.dart';
+import '../../data/models.dart';
+import '../../theme/themes.dart';
+import '../widgets/artwork.dart';
+import '../widgets/common.dart';
+import '../widgets/mij_logo.dart';
+import '../widgets/song_tile.dart';
+import 'album_screen.dart';
+import 'category_screen.dart';
+import 'settings_screen.dart';
+import 'singer_screen.dart';
+import 'song_list_screen.dart';
+
+class _HomeData {
+  _HomeData(this.latest, this.singers, this.albums);
+  final List<Song> latest;
+  final List<Singer> singers;
+  final List<Album> albums;
+}
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  late Future<_HomeData> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Future<_HomeData> _load({bool refresh = false}) async {
+    final api = context.read<CatalogApi>();
+    final latest = await api.latestSongs(refresh: refresh);
+    List<Singer> singers = const [];
+    List<Album> albums = const [];
+    try {
+      singers = await api.categorySingers('1', refresh: refresh);
+    } catch (_) {}
+    try {
+      albums = await api.latestAlbums(refresh: refresh);
+    } catch (_) {}
+    return _HomeData(latest, singers, albums);
+  }
+
+  String _greeting() {
+    final h = DateTime.now().hour;
+    if (h < 5) return 'سهرة سعيدة';
+    if (h < 12) return 'صباح الخير';
+    if (h < 18) return 'مساء الخير';
+    return 'سهرة سعيدة';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.mij;
+    final library = context.watch<LibraryStore>();
+    final handler = context.read<MijwizAudioHandler>();
+    return SafeArea(
+      child: RefreshIndicator(
+        onRefresh: () async {
+          final f = _load(refresh: true);
+          setState(() => _future = f);
+          await f.catchError((_) => _HomeData(const [], const [], const []));
+        },
+        child: FutureBuilder<_HomeData>(
+          future: _future,
+          builder: (context, snap) {
+            final children = <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
+                child: Row(
+                  children: [
+                    const MijIcon(size: 36),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(_greeting(), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                    ),
+                    IconButton(
+                      tooltip: 'الإعدادات',
+                      icon: const Icon(Icons.settings_outlined),
+                      onPressed: () => Navigator.of(context)
+                          .push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
+                    ),
+                  ],
+                ),
+              ),
+            ];
+
+            if (library.recent.isNotEmpty) {
+              final recent = library.recent.take(12).toList();
+              children.addAll([
+                SectionHeader('استمعت مؤخراً',
+                    actionLabel: 'الكل',
+                    onAction: () => Navigator.of(context)
+                        .push(MaterialPageRoute<void>(builder: (_) => const SongListScreen.recent()))),
+                SizedBox(
+                  height: 190,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    itemCount: recent.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 12),
+                    itemBuilder: (context, i) => _SongCard(
+                      song: recent[i],
+                      onTap: () => handler.playSongs(recent, startIndex: i),
+                    ),
+                  ),
+                ),
+              ]);
+            }
+
+            if (snap.connectionState != ConnectionState.done) {
+              children.add(const Padding(padding: EdgeInsets.only(top: 48), child: LoadingView()));
+            } else if (snap.hasError) {
+              children.add(ErrorView(
+                message: '${snap.error}',
+                onRetry: () => setState(() => _future = _load(refresh: true)),
+              ));
+            } else {
+              final d = snap.data!;
+              final latest = d.latest.take(12).toList();
+              children.addAll([
+                SectionHeader('أحدث الأغاني',
+                    actionLabel: 'عرض الكل',
+                    onAction: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => SongListScreen.fixed(title: 'أحدث الأغاني', songs: d.latest),
+                        ))),
+                for (var i = 0; i < latest.length; i++)
+                  SongTile(song: latest[i], onTap: () => handler.playSongs(d.latest, startIndex: i)),
+              ]);
+              if (d.singers.isNotEmpty) {
+                final singers = d.singers.take(20).toList();
+                children.addAll([
+                  SectionHeader('فنانون',
+                      actionLabel: 'الكل',
+                      onAction: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                            builder: (_) => CategoryScreen(category: CatalogApi.categories.first),
+                          ))),
+                  SizedBox(
+                    height: 132,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: singers.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 14),
+                      itemBuilder: (context, i) {
+                        final s = singers[i];
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(48),
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                            builder: (_) => SingerScreen(singerId: s.id, initialName: s.name),
+                          )),
+                          child: SizedBox(
+                            width: 92,
+                            child: Column(
+                              children: [
+                                Artwork(url: s.image, size: 88, circle: true, label: s.name),
+                                const SizedBox(height: 6),
+                                Text(s.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(fontSize: 13)),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ]);
+              }
+              if (d.albums.isNotEmpty) {
+                final albums = d.albums.take(20).toList();
+                children.addAll([
+                  const SectionHeader('ألبومات جديدة'),
+                  SizedBox(
+                    height: 168,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: albums.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
+                      itemBuilder: (context, i) => AlbumCard(
+                        album: albums[i],
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => AlbumScreen(albumId: albums[i].id, initialTitle: albums[i].title),
+                        )),
+                      ),
+                    ),
+                  ),
+                ]);
+              }
+            }
+
+            children.addAll([
+              const SectionHeader('تصفح حسب النوع'),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: CategoryGrid(accent: t.accent),
+              ),
+              const SizedBox(height: 24),
+            ]);
+
+            return ListView(children: children);
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _SongCard extends StatelessWidget {
+  const _SongCard({required this.song, required this.onTap});
+
+  final Song song;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.mij;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox(
+        width: 132,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Artwork(url: song.image, size: 132, radius: 10, label: song.title),
+            const SizedBox(height: 6),
+            Text(song.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+            Text(song.singer,
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.muted, fontSize: 12)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class CategoryGrid extends StatelessWidget {
+  const CategoryGrid({super.key, required this.accent});
+
+  final Color accent;
+
+  static const List<IconData> _icons = [
+    Icons.music_note_rounded,
+    Icons.radio_rounded,
+    Icons.festival_rounded,
+    Icons.landscape_rounded,
+    Icons.mic_external_on_rounded,
+    Icons.public_rounded,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.mij;
+    const cats = CatalogApi.categories;
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: cats.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: 2.6,
+      ),
+      itemBuilder: (context, i) => Material(
+        color: t.surface,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => CategoryScreen(category: cats[i]),
+          )),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                Icon(_icons[i % _icons.length], color: accent),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(cats[i].name,
+                      maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

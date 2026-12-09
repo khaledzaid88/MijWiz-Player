@@ -1,0 +1,140 @@
+import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:provider/provider.dart';
+
+import '../../theme/themes.dart';
+import '../widgets/common.dart';
+import '../widgets/mij_logo.dart';
+
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  bool? _batteryOk;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkBattery();
+  }
+
+  Future<void> _checkBattery() async {
+    try {
+      final ok = await Permission.ignoreBatteryOptimizations.isGranted;
+      if (mounted) setState(() => _batteryOk = ok);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<ThemeController>();
+    final t = context.mij;
+    return PageScaffold(
+      title: 'الإعدادات',
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          const SectionHeader('المظهر'),
+          SizedBox(
+            height: 150,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: mijThemes.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (context, i) {
+                final th = mijThemes[i];
+                final selected = th.id == controller.theme.id;
+                return GestureDetector(
+                  onTap: () => controller.select(th),
+                  child: Container(
+                    width: 120,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: th.bg,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: selected ? th.accent : th.surface, width: selected ? 3 : 1),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          height: 46,
+                          decoration: BoxDecoration(color: th.surface, borderRadius: BorderRadius.circular(8)),
+                          alignment: Alignment.center,
+                          child: Icon(Icons.music_note_rounded, color: th.accent),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(height: 4, width: 70, color: th.accent),
+                        const Spacer(),
+                        Text(th.nameAr,
+                            style: TextStyle(color: th.text, fontWeight: FontWeight.w700, fontSize: 13)),
+                        Text(th.nameEn, style: TextStyle(color: th.muted, fontSize: 11)),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SectionHeader('التشغيل في الخلفية'),
+          ListTile(
+            leading: Icon(
+              _batteryOk == true ? Icons.battery_full_rounded : Icons.battery_alert_rounded,
+              color: _batteryOk == true ? t.accent : t.muted,
+            ),
+            title: const Text('السماح بالعمل دون قيود البطارية'),
+            subtitle: Text(
+              _batteryOk == true
+                  ? 'مفعّل: لن يوقف الهاتف الموسيقى عند قفل الشاشة.'
+                  : 'مهم لهواتف سامسونج حتى لا تتوقف الموسيقى عند قفل الشاشة.',
+              style: TextStyle(color: t.muted, fontSize: 12.5),
+            ),
+            onTap: () async {
+              await Permission.ignoreBatteryOptimizations.request();
+              await _checkBattery();
+            },
+          ),
+          ExpansionTile(
+            leading: const Icon(Icons.phone_android_rounded),
+            title: const Text('نصيحة لهواتف سامسونج'),
+            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            children: [
+              Text(
+                'الإعدادات ← البطارية ← حدود الاستخدام في الخلفية ← التطبيقات التي لا تدخل في وضع السكون أبداً ← أضف MijWiz.',
+                style: TextStyle(color: t.muted, height: 1.6),
+              ),
+            ],
+          ),
+          const SectionHeader('Android Auto'),
+          ExpansionTile(
+            leading: const Icon(Icons.directions_car_rounded),
+            title: const Text('تفعيل MijWiz في السيارة'),
+            subtitle: Text('مرة واحدة فقط', style: TextStyle(color: t.muted, fontSize: 12)),
+            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            children: [
+              Text(
+                '1. افتح إعدادات Android Auto على الهاتف (الإعدادات ← التطبيقات ← Android Auto).\n'
+                '2. اضغط على "الإصدار" عشر مرات حتى تظهر رسالة تفعيل وضع المطوّر.\n'
+                '3. من القائمة (⋮) اختر "إعدادات المطوّر".\n'
+                '4. فعّل "مصادر غير معروفة" (Unknown sources).\n'
+                '5. أعد توصيل الهاتف بالسيارة، وسيظهر MijWiz مع تطبيقات الموسيقى.',
+                style: TextStyle(color: t.muted, height: 1.7),
+              ),
+            ],
+          ),
+          const SectionHeader('حول التطبيق'),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Center(child: MijLockup(iconSize: 64)),
+          ),
+          Center(child: Text('الإصدار 1.0', style: TextStyle(color: t.muted, fontSize: 12))),
+        ],
+      ),
+    );
+  }
+}

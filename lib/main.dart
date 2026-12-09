@@ -1,0 +1,63 @@
+import 'package:audio_service/audio_service.dart';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
+
+import 'app.dart';
+import 'audio/audio_handler.dart';
+import 'data/catalog_api.dart';
+import 'data/library_store.dart';
+import 'theme/themes.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final api = CatalogApi();
+  await api.init();
+  await _prepareFallbackArt();
+  final library = LibraryStore();
+  await library.load();
+  final themeController = ThemeController();
+  await themeController.load();
+
+  final handler = await AudioService.init<MijwizAudioHandler>(
+    builder: () => MijwizAudioHandler(api, library),
+    config: const AudioServiceConfig(
+      androidNotificationChannelId: 'com.khaledzaid.mijwiz.playback',
+      androidNotificationChannelName: 'MijWiz',
+      androidNotificationChannelDescription: 'التحكم في التشغيل',
+      androidNotificationIcon: 'drawable/ic_stat_mijwiz',
+      androidNotificationOngoing: true,
+      androidStopForegroundOnPause: true,
+      notificationColor: Color(0xFFC6F432),
+      preloadArtwork: true,
+    ),
+  );
+
+  runApp(MultiProvider(
+    providers: [
+      Provider<CatalogApi>.value(value: api),
+      ChangeNotifierProvider<LibraryStore>.value(value: library),
+      ChangeNotifierProvider<ThemeController>.value(value: themeController),
+      Provider<MijwizAudioHandler>.value(value: handler),
+    ],
+    child: const MijwizApp(),
+  ));
+}
+
+/// Copies the MijWiz artwork to a file so the lock screen, notification and
+/// Android Auto can show it for songs without a picture.
+Future<void> _prepareFallbackArt() async {
+  try {
+    final dir = await getApplicationSupportDirectory();
+    final file = File('${dir.path}/mijwiz_art.png');
+    if (!await file.exists()) {
+      final data = await rootBundle.load('assets/mijwiz_art.png');
+      await file.writeAsBytes(data.buffer.asUint8List(), flush: true);
+    }
+    CatalogApi.fallbackArtUri = Uri.file(file.path);
+  } catch (_) {}
+}
