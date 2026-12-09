@@ -81,14 +81,14 @@ class _SongListScreenState extends State<SongListScreen> {
         PopupMenuButton<String>(
           onSelected: (v) async {
             if (v == 'rename') {
-              final name = await askForName(context, title: 'إعادة تسمية', initial: pl!.name);
-              if (name != null) library.renamePlaylist(pl!.id, name);
+              final name = await askForName(context, title: 'إعادة تسمية', initial: pl.name);
+              if (name != null) library.renamePlaylist(pl.id, name);
             } else if (v == 'delete') {
               final ok = await showDialog<bool>(
                 context: context,
                 builder: (ctx) => AlertDialog(
                   title: const Text('حذف القائمة؟'),
-                  content: Text('سيتم حذف "${pl!.name}" نهائياً.'),
+                  content: Text('سيتم حذف "${pl.name}" نهائياً.'),
                   actions: [
                     TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
                     FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف')),
@@ -96,7 +96,7 @@ class _SongListScreenState extends State<SongListScreen> {
                 ),
               );
               if (ok == true) {
-                library.deletePlaylist(pl!.id);
+                library.deletePlaylist(pl.id);
                 if (context.mounted) Navigator.of(context).pop();
               }
             }
@@ -150,11 +150,11 @@ class _SongListScreenState extends State<SongListScreen> {
       body = ReorderableListView.builder(
         header: header,
         itemCount: songs.length,
-        onReorder: (a, b) => library.reorderPlaylist(pl!.id, a, b),
+        onReorder: (a, b) => library.reorderPlaylist(pl.id, a, b),
         itemBuilder: (context, i) => SongTile(
           key: ValueKey('pl-${songs[i].id}'),
           song: songs[i],
-          playlistId: pl!.id,
+          playlistId: pl.id,
           onTap: () => handler.playSongs(songs, startIndex: i),
         ),
       );
