@@ -158,7 +158,7 @@ const String singerProfilesData = '''
 فلاح المسردي|gulf|sheilat|10s|
 غريب آل مخلص/غريب ال مخلص|gulf|sheilat|10s|
 صالح اليامي|gulf|sheilat|10s|
-مشاري العفاسي|gulf|nasheed|00s,10s|
+مشاري العفاسي/مشاري راشد العفاسي|gulf|nasheed|00s,10s|
 حمود الخضر|gulf|nasheed|10s|
 ماهر زين|intl|nasheed|10s|
 سامي يوسف|intl|nasheed|00s,10s|
@@ -207,4 +207,130 @@ const String singerProfilesData = '''
 فيصل علوي|ye|tarab|80s,90s|
 حسين محب|ye|pop|00s,10s|
 عمار العزكي|ye|pop|10s|
+رامي جمال|eg|pop|10s,new|romantic
+مهرجانات|eg|mahr|10s,new|
+حمو المرشدي|eg|mahr|new|
+تووليت|eg|mahr|new|
+محمود العسيلي|eg|pop|10s|
+مصطفى كامل/مصطفي كامل|eg|shaabi,pop|90s,00s|
+حمادة هلال/حماده هلال|eg|pop|00s,10s|
+فضل شاكر|lev|pop|00s,10s|romantic
+إسلام كابونجا/اسلام كابونجا|eg|mahr|new|
+حودة بندق|eg|mahr|new|
+جنات|eg,mag|pop|10s|romantic
+رحمة محسن/رحمه محسن|eg|shaabi|new|
+تيتو وبندق|eg|mahr|10s,new|
+مصطفى حجاج/مصطفي حجاج|eg|shaabi|10s|
+محمد محي|eg|pop|90s|
+مصطفى الجن وهادي الصغير/مصطفي الجن وهادي الصغير|eg|mahr|new|
+حمو الطيخا|eg|mahr|new|
+اتحاد القمة وفيلو|eg|mahr|10s|
+أحمد موزة/احمد موزه|eg|mahr|new|
+أحمد كامل/احمد كامل|eg|pop|new|romantic
+السادات وفيفتي/السادات وفيفتى|eg|mahr|10s|
+محمد عدوية|eg|shaabi|00s,10s|
+أحمد بتشان/احمد بتشان|eg|pop|new|
+سودانية|sd||| 
+سعد المجرد|mag|pop|10s,new|
+كريم كرستيانو|eg|mahr|new|
+ليجي سي|eg|rap|new|
+أحمد عامر/احمد عامر|eg|shaabi|new|
+حسن الأسمر/حسن الاسمر|eg|shaabi|90s,00s|
+عمرو مصطفى/عمرو مصطفي|eg|pop|00s,10s|
+ساموزين|eg|pop|00s|
+هيثم شاكر|eg|pop|00s,10s|
+فريق الأحلام/فريق الاحلام|eg|mahr|10s|
+تيم الصواريخ|eg|mahr|new|
+أمين خطاب/امين خطاب|eg|shaabi|10s|
+ليل المحمدي|eg|mahr|new|
+خالد عجاج|eg|pop|90s,00s|
+طارق الشيخ|eg|shaabi|10s|
+ريشا كوستا وسماره/ريشا كوستا و سماره|eg|mahr|new|
+كارمن سليمان|eg|pop|10s|
+حسام حبيب|eg|pop|00s,10s|romantic
+أمير عيد/امير عيد|eg|pop|new|
+أحمد مكي/احمد مكى|eg|rap|10s|
+الجوكر|eg|rap|10s|
+أمينة/امينة|eg|shaabi|00s|
+دنيا سمير غانم|eg|pop|10s|
+المدفعجية|eg|mahr|10s|
+نداء شرارة|lev|pop|10s|
+كريم محسن|eg|pop|10s|romantic
+أدهم سليمان/ادهم سليمان|eg|pop|new|
+شارموفرز|eg|pop|new|
+مها فتوني/مهى فتوني|lev|pop|new|
+زياد برجي|lev|pop|10s|
+أحمد جمال/احمد جمال|eg|pop|10s|
+عفروتو|eg|rap|new|
+إسماعيل الليثي/اسماعيل الليثى|eg|shaabi|10s|
+محمد نور|eg|pop|00s,10s|
+سمسم شهاب|eg|mahr|10s|
+خالد سليم|eg|pop|00s|
+أكرم حسني/اكرم حسني|eg|pop|new|
+نوال الزغبي|lev|pop|90s,00s|
+لؤي|eg|pop|00s,10s|
+محمد شاهين|eg|pop|10s|
+سامر مدني|eg|shaabi|10s|
+أصيل هميم/اصيل هميم|gulf,iq|pop|10s|
+بيسان إسماعيل/بيسان اسماعيل|lev|pop|new|
+محمد الشحي|gulf|pop|10s|
+مجدي الزهار|eg|mahr|10s|
+سوما|eg|pop|00s|
+شواحة/شواحه|eg|mahr|new|
+زياد ظاظا|eg|rap|new|
+ياسر عبد الرحمن|eg|tv|90s,00s|calm
+أبيوسف/ابيوسف|eg|rap|new|
+سلطان العماني|gulf|pop|10s|
+ساندي|eg|pop|10s|
+زاب ثروت|eg|rap|10s|
+حمادة الأسمر/حمادة الاسمر|eg|shaabi|10s|
+حمادة الليثي/حماده الليثي|eg|shaabi|10s|
+واما|eg|pop|00s|
+سيف عامر|iq|pop|10s|
+أميمة طالب/اميمة طالب|mag|pop|10s|
+مودي أمين/مودي امين|eg|mahr|new|
+مسار إجباري/فرقة مسار اجباري|eg|pop|10s|
+أبو الشوق/ابو الشوق|eg|mahr|10s|
+كزبرة وحنجرة/كزبره وحنجره|eg|mahr|10s|
+سيف مجدي|eg|pop|new|
+حمو الجلاد|eg|mahr|new|
+بلطي|mag|rap|10s|
+نور الدين الطيار|eg|shaabi|10s|
+عبير نعمة|lev|tarab|10s|calm
+شيماء المغربي|eg|shaabi|10s|
+عيسى المرزوق/عيسي المرزوق|gulf|pop|10s|
+أحمد فهمي/احمد فهمى|eg|pop|10s|
+حجازي متقال|eg|shaabi|10s|
+رمضان البرنس|eg|mahr|10s|
+حلقولو|eg|mahr|10s|
+فيجو|eg|mahr|new|
+علي لوكا|eg|mahr|new|
+الباور العالي/الباور العالى|eg|mahr|10s|
+مي فاروق/مى فاروق|eg|tarab|10s|
+عبد الفتاح الجريني/عبد الفتاح الجرينى|mag|pop|00s,10s|
+إبراهيم الحكمي/ابراهيم الحكمى|gulf|pop|10s|
+حسام جنيد|lev|dabke|10s|
+مشروع ليلى|lev|pop|10s|
+ليلى غفران|mag,eg|pop|00s|
+سعاد حسني|eg|pop|golden|
+ياسين التهامي/ياسين التهامى|eg|nasheed|90s,00s|
+ريم نصري|lev|pop|10s|
+طلال سلامة|lev|pop|10s|
+جاد خليفة|lev|pop|10s|
+شاب مامي|mag|rai|90s,00s|
+الشاب بلال - Cheb Bilal|mag|rai|00s,10s|
+عبد الرحمن رشدي|eg|pop|new|
+لينا شاماميان|lev|tarab|10s|calm
+طارق الأطرش/طارق الاطرش|lev|pop|10s|
+باسكال مشعلاني/باسكال مشعلانى|lev|pop|90s,00s|
+عزيز مرقة|lev|pop|10s|
+أبو/ابو|eg|pop|10s|
+شاهيناز|eg|pop|new|
+إسراء الأصيل/اسراء الاصيل|iq|pop|10s|
+حسام حسني/حسام حسنى|eg|pop|90s|
+أوراس ستار/اوراس ستار|iq|pop|10s|
+شيماء الشايب|eg|shaabi|10s|
+حسن البرنس الصغير|eg|mahr|new|
+أحمد المصلاوي/احمد المصلاوي|iq|pop|new|
+مصطفى عاطف/مصطفي عاطف|eg|nasheed|10s,new|
 ''';

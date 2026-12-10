@@ -134,7 +134,7 @@ class Updater extends ChangeNotifier {
       final stamp = (asset['updated_at'] ?? '').toString();
       if (stamp.isEmpty || stamp == catalog.installedStamp) return false;
       final bytes = await _download(asset['url'].toString());
-      return catalog.installUpdate(bytes, stamp, api);
+      return await catalog.installUpdate(bytes, stamp, api);
     } catch (_) {
       return false;
     }

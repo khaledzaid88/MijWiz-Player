@@ -335,11 +335,62 @@ Map<String, _Profile> _parseCurated(String data) {
       'curated',
     );
     for (final name in parts[0].split('/')) {
-      final key = normalizeArabic(name);
-      if (key.isNotEmpty) map[key] = profile;
+      for (final key in _nameKeys(name)) {
+        map.putIfAbsent(key, () => profile);
+      }
     }
   }
   return map;
+}
+
+/// Ways a singer's name may be written: as is, without a Latin suffix
+/// ("الشاب بلال - Cheb Bilal"), and without spaces ("عبدالمجيد عبدالله").
+List<String> _nameKeys(String name) {
+  final base = normalizeArabic(name.split(' - ').first);
+  if (base.isEmpty) return const [];
+  final keys = <String>[base, base.replaceAll(' ', '')];
+  if (base.startsWith('الشاب ')) keys.add(base.substring(6).replaceAll(' ', ''));
+  if (base.startsWith('شاب ')) keys.add(base.substring(4).replaceAll(' ', ''));
+  return keys;
+}
+
+/// Songs numbered from here on were uploaded as they came out (about 2018).
+const int _liveFromId = 10000;
+
+/// Rough release year of a song uploaded after the site's back catalogue,
+/// from known songs: 10000 ≈ 2018, 20000 ≈ 2020, 30500 ≈ 2022, 33500 ≈ 2023.
+int _yearFromId(int id) {
+  const anchors = [
+    [10000, 2018], [15500, 2019], [20000, 2020], [26000, 2021], [30500, 2022], [33500, 2023], [56000, 2026],
+  ];
+  if (id <= anchors.first[0]) return anchors.first[1];
+  for (var i = 1; i < anchors.length; i++) {
+    final a = anchors[i - 1], b = anchors[i];
+    if (id <= b[0]) return a[1] + ((id - a[0]) * (b[1] - a[1]) ~/ (b[0] - a[0]));
+  }
+  return anchors.last[1];
+}
+
+const List<String> _eraOrder = ['golden', '80s', '90s', '00s', '10s', 'new'];
+
+/// Which decade a song belongs to.
+List<String> _songEras(int id, List<String> singerEras, List<int> singerBackCatalog) {
+  final known = singerEras.where(_eraOrder.contains).toList()
+    ..sort((a, b) => _eraOrder.indexOf(a).compareTo(_eraOrder.indexOf(b)));
+  if (id >= _liveFromId) {
+    final d = _decadeOf(_yearFromId(id))!;
+    // A singer whose career ended long before is more likely re-uploading an old song.
+    if (known.isNotEmpty && _eraOrder.indexOf(d) - _eraOrder.indexOf(known.last) >= 2) return [known.last];
+    return [d];
+  }
+  // Back catalogue: spread the singer's older songs across their decades, in upload order.
+  final old = known.where((e) => e != 'new').toList();
+  if (old.isEmpty) return const [];
+  if (old.length == 1 || singerBackCatalog.length < 2) return [old.first];
+  final pos = singerBackCatalog.indexOf(id);
+  if (pos < 0) return [old.first];
+  final slot = (pos * old.length) ~/ singerBackCatalog.length;
+  return [old[slot.clamp(0, old.length - 1)]];
 }
 
 String? _decadeOf(int year) {
@@ -388,6 +439,8 @@ _CatalogData _buildCatalog(Uint8List gz, String curatedData, String overridesJso
   final songs = <Song>[];
   final normTitles = <String>[];
   final tokens = <List<Set<String>>>[];
+  final normMain = <String>[];
+  final tokensMain = <List<Set<String>>>[];
   final dialectCounts = <String, Map<String, int>>{};
   for (final r in rows) {
     final row = r as List;
@@ -409,14 +462,27 @@ _CatalogData _buildCatalog(Uint8List gz, String curatedData, String overridesJso
     final tk = titleTokens(norm);
     normTitles.add(norm);
     tokens.add(tk);
+    // The main title, without "- from the film …" or "- with …".
+    final main = normalizeArabic(title.split(' - ').first);
+    normMain.add(main);
+    tokensMain.add(main == norm ? tk : titleTokens(main));
     countDialect(tk, dialectCounts[singerId] ??= <String, int>{});
   }
 
   // Thresholds for "new releases" and "trending".
   final ids = songs.map((s) => int.tryParse(s.id) ?? 0).toList()..sort();
   int pct(double p) => ids.isEmpty ? 0 : ids[(ids.length * p).floor().clamp(0, ids.length - 1)];
-  final newThreshold = pct(0.94);
   final trendingThreshold = pct(0.90);
+
+  // Back-catalogue songs (uploaded in bulk before ~2018) per singer, in order.
+  final backCatalog = <String, List<int>>{};
+  for (final s in songs) {
+    final id = int.tryParse(s.id) ?? 0;
+    if (id < _liveFromId && s.singerId != null) (backCatalog[s.singerId!] ??= <int>[]).add(id);
+  }
+  for (final l in backCatalog.values) {
+    l.sort();
+  }
 
   // Effective singer profiles.
   final profiles = <String, SingerProfile>{};
@@ -426,13 +492,18 @@ _CatalogData _buildCatalog(Uint8List gz, String curatedData, String overridesJso
       profiles[s.id] = SingerProfile.fromJson(Map<String, dynamic>.from(own as Map));
       continue;
     }
-    final c = curated[normalizeArabic(s.name)];
+    _Profile? c;
+    for (final key in _nameKeys(s.name)) {
+      c = curated[key];
+      if (c != null) break;
+    }
     if (c != null) {
       profiles[s.id] = SingerProfile(
           regions: c.regions, styles: c.styles, eras: c.eras, flags: c.flags, source: 'curated');
       continue;
     }
-    final cats = singerCats[s.id] ?? const <String>[];
+    var cats = singerCats[s.id] ?? const <String>[];
+    if (cats.length >= 4) cats = const <String>[]; // listed everywhere (a sidebar), not a real category
     final regions = <String>[];
     final styles = <String>[];
     final eras = <String>[];
@@ -450,7 +521,7 @@ _CatalogData _buildCatalog(Uint8List gz, String curatedData, String overridesJso
     if (regions.isEmpty) {
       final counts = dialectCounts[s.id] ?? const <String, int>{};
       final ranked = counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-      if (ranked.isNotEmpty && ranked.first.value >= 3) {
+      if (ranked.isNotEmpty && ranked.first.value >= 2) {
         final second = ranked.length > 1 ? ranked[1].value : 0;
         if (ranked.first.value >= second * 2) regions.add(ranked.first.key.substring(2));
       }
@@ -478,15 +549,31 @@ _CatalogData _buildCatalog(Uint8List gz, String curatedData, String overridesJso
       ...p.styles.map((x) => 's:$x'),
       ...p.eras.map((e) => 'e:$e'),
     };
-    final kw = p.regions.contains('intl') ? <String>{} : keywordTags(normTitles[i], tokens[i]);
+    final intl = p.regions.contains('intl');
+    // Moods (and patriotic songs) come from the main title only; film,
+    // series, live and remix notes come from the full title.
+    final kw = intl ? <String>{} : keywordTags(normMain[i], tokensMain[i]);
+    final kwFull = intl ? <String>{} : keywordTags(normTitles[i], tokens[i]);
     final styles = p.styles.toSet();
-    final eras = p.eras.toSet();
     final dur = s.durationSec ?? 0;
     final id = int.tryParse(s.id) ?? 0;
     final sad = kw.contains('m:sad');
 
+    // Era of this song.
+    t.removeWhere((x) => x.startsWith('e:'));
+    final eras = _songEras(id, p.eras, backCatalog[s.singerId] ?? const <int>[]);
+    t.addAll(eras.map((e) => 'e:$e'));
+
     for (final k in kw) {
-      if (k.startsWith('s:') || k == 'm:sad' || k == 'm:calm' || k == 'm:ramadan') t.add(k);
+      if (k == 'm:sad' || k == 'm:calm' || k == 'm:ramadan' || k == 's:patriotic') t.add(k);
+    }
+    for (final k in kwFull) {
+      if (k == 's:tv' || k == 's:live' || k == 's:remix') t.add(k);
+    }
+    // "مهرجان" in a title means an Egyptian mahraganat track.
+    if (kwFull.contains('s:mahr')) {
+      t.addAll(const ['s:mahr', 'm:party']);
+      if (!t.any((x) => x.startsWith('r:'))) t.add('r:eg');
     }
     if (kw.contains('m:romantic') || (p.flags.contains('romantic') && !sad && !kw.contains('m:party'))) {
       t.add('m:romantic');
@@ -512,7 +599,6 @@ _CatalogData _buildCatalog(Uint8List gz, String curatedData, String overridesJso
         (s.listens ?? 0) >= 10000) {
       t.add('m:drive');
     }
-    if (id >= newThreshold) t.add('e:new');
     if (dur >= 900) t.add('c:long');
 
     final own = songOverrides[s.id];
