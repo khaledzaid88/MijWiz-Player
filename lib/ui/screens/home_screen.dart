@@ -204,8 +204,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ]);
               }
-              if (d.albums.isNotEmpty) {
-                final albums = d.albums.take(20).toList();
+              final visibleAlbums = d.albums.where((a) => !library.isAlbumHidden(a.id)).toList();
+              if (visibleAlbums.isNotEmpty) {
+                final albums = visibleAlbums.take(20).toList();
                 children.addAll([
                   const SectionHeader('ألبومات جديدة'),
                   SizedBox(

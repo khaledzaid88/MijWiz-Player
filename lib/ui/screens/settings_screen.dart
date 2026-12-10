@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/library_store.dart';
 import '../../theme/themes.dart';
 import '../../update/update_ui.dart';
 import '../../update/updater.dart';
@@ -129,6 +130,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
+          if (context.watch<LibraryStore>().hiddenAlbums.isNotEmpty) ...[
+            const SectionHeader('الألبومات المخفية'),
+            for (final e in context.watch<LibraryStore>().hiddenAlbums.entries.toList())
+              ListTile(
+                leading: const Icon(Icons.visibility_off_rounded),
+                title: Text(e.value),
+                trailing: TextButton(
+                  onPressed: () => context.read<LibraryStore>().unhideAlbum(e.key),
+                  child: Text('إظهار', style: TextStyle(color: t.accent)),
+                ),
+              ),
+          ],
           const SectionHeader('التحديثات'),
           UpdateSettingsSection(updater: context.read<Updater>()),
           const SectionHeader('حول التطبيق'),

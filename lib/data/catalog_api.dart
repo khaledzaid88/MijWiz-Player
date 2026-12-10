@@ -362,11 +362,16 @@ class CatalogApi {
     }
   }
 
+  /// Album links that belong to the site's menu (shown on every page), not to
+  /// a singer: "سبوع", "عيد ميلاد", "اغانى شهر رمضان"… More are learned from
+  /// category pages (which list no albums of their own) and from the catalogue.
+  static final Set<String> menuAlbumIds = {'444', '1024', '1051'};
+
   List<Album> _extractAlbums(Document doc) {
     final byId = <String, List<Element>>{};
     for (final a in doc.querySelectorAll('a[href*="/album/"]')) {
       final id = _idFrom(a.attributes['href'], 'album');
-      if (id != null) (byId[id] ??= <Element>[]).add(a);
+      if (id != null && !menuAlbumIds.contains(id)) (byId[id] ??= <Element>[]).add(a);
     }
     final albums = <Album>[];
     byId.forEach((id, anchors) {
@@ -440,6 +445,7 @@ class CatalogApi {
   /// Lets search and singer lookups use the full catalogue once it's loaded.
   void attachCatalog(CatalogStore catalog) {
     _catalog = catalog;
+    menuAlbumIds.addAll(catalog.menuAlbumIds);
     if (catalog.singers.isNotEmpty) _allSingers = catalog.singers.values.toList();
   }
 
@@ -486,7 +492,13 @@ class CatalogApi {
 
   Future<List<Singer>> categorySingers(String categoryId, {bool refresh = false}) async {
     final body = await _getPage('/cat/$categoryId.html', maxAge: const Duration(days: 3), refresh: refresh);
-    final singers = _extractSingers(html_parser.parse(body), categoryId: categoryId);
+    final doc = html_parser.parse(body);
+    // Category pages list singers only, so any album link here is the menu.
+    for (final a in doc.querySelectorAll('a[href*="/album/"]')) {
+      final id = _idFrom(a.attributes['href'], 'album');
+      if (id != null) menuAlbumIds.add(id);
+    }
+    final singers = _extractSingers(doc, categoryId: categoryId);
     unawaited(_saveBlockedImages());
     return singers;
   }

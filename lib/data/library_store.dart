@@ -14,11 +14,13 @@ class LibraryStore extends ChangeNotifier {
   final List<Playlist> playlists = [];
   final Map<String, int> playCounts = {};
   final Set<String> _likedIds = {};
+  final Map<String, String> hiddenAlbums = {}; // id -> title
 
   static const _kLiked = 'lib_liked';
   static const _kRecent = 'lib_recent';
   static const _kPlaylists = 'lib_playlists';
   static const _kCounts = 'lib_counts';
+  static const _kHiddenAlbums = 'lib_hidden_albums';
 
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
@@ -38,6 +40,13 @@ class LibraryStore extends ChangeNotifier {
         for (final e in jsonDecode(rawPl) as List) {
           playlists.add(Playlist.fromJson(Map<String, dynamic>.from(e as Map)));
         }
+      } catch (_) {}
+    }
+    hiddenAlbums.clear();
+    final rawHidden = _prefs.getString(_kHiddenAlbums);
+    if (rawHidden != null) {
+      try {
+        (jsonDecode(rawHidden) as Map).forEach((k, v) => hiddenAlbums[k.toString()] = v.toString());
       } catch (_) {}
     }
     playCounts.clear();
@@ -79,6 +88,22 @@ class LibraryStore extends ChangeNotifier {
       liked.insert(0, song);
     }
     _writeSongs(_kLiked, liked);
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------- hidden albums
+
+  bool isAlbumHidden(String albumId) => hiddenAlbums.containsKey(albumId);
+
+  void hideAlbum(Album album) {
+    hiddenAlbums[album.id] = album.title;
+    _prefs.setString(_kHiddenAlbums, jsonEncode(hiddenAlbums));
+    notifyListeners();
+  }
+
+  void unhideAlbum(String albumId) {
+    hiddenAlbums.remove(albumId);
+    _prefs.setString(_kHiddenAlbums, jsonEncode(hiddenAlbums));
     notifyListeners();
   }
 

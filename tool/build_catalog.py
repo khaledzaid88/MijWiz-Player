@@ -186,6 +186,7 @@ def main():
     started = time.time()
 
     singers = {}  # id -> {name, cats:set, image}
+    menu_albums = set()  # album links on category pages = the site's menu
     for cat in CATEGORIES:
         pages = [f"/cat/{cat}.html"]
         seen_pages = set()
@@ -198,6 +199,10 @@ def main():
             if not html:
                 continue
             soup = BeautifulSoup(html, "html.parser")
+            for a in soup.select('a[href*="/album/"]'):
+                aid = id_from(a.get("href"), "album")
+                if aid:
+                    menu_albums.add(aid)
             for a in soup.select('a[href*="/singer/"]'):
                 sid = id_from(a.get("href"), "singer")
                 name = strip_prefix(a.get_text(" "))
@@ -213,6 +218,7 @@ def main():
         print(f"category {cat}: {len(seen_pages)} page(s), singers so far {len(singers)}", flush=True)
 
     songs, albums = {}, {}
+    album_seen_on = defaultdict(set)  # album id -> singers whose page links it
     ids = sorted(singers, key=int)
     if limit:
         ids = ids[:limit]
@@ -236,6 +242,7 @@ def main():
                 songs.setdefault(k, v)
             for k, v in page_albums.items():
                 albums.setdefault(k, v)
+                album_seen_on[k].add(sid)
             for link in page_links(soup, rf"/singer/{sid}([/_-]\d+|\.html\?|\?)"):
                 path = re.sub(r"^https?://[^/]+", "", link)
                 if path not in seen_pages:
@@ -257,11 +264,20 @@ def main():
             s["image"] = None
             stats["placeholder_images_dropped"] += 1
 
+    # An "album" linked from many different singers' pages is a menu link.
+    for aid, seen in album_seen_on.items():
+        if len(seen) >= 5:
+            menu_albums.add(aid)
+    for aid in menu_albums:
+        albums.pop(aid, None)
+    stats["menu_albums"] = len(menu_albums)
+
     out = {
         "v": 1,
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "singers": [[int(k), v["name"], sorted(v["cats"], key=int), v["image"]] for k, v in sorted(singers.items(), key=lambda x: int(x[0]))],
         "albums": sorted(albums.values()),
+        "menuAlbums": sorted(int(a) for a in menu_albums),
         "songs": sorted(songs.values()),
     }
     raw = json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode("utf-8")

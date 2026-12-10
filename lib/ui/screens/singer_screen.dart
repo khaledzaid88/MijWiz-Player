@@ -112,6 +112,7 @@ class _SingerScreenState extends State<SingerScreen> {
           if (snap.hasError) return ErrorView(message: '${snap.error}', onRetry: _reload);
           final d = snap.data!;
           final songs = sortSongs(d.songs, _sort, library);
+          final albums = d.albums.where((a) => !library.isAlbumHidden(a.id)).toList();
           return RefreshIndicator(
             onRefresh: () async => _reload(),
             child: ListView.builder(
@@ -132,7 +133,7 @@ class _SingerScreenState extends State<SingerScreen> {
                           style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 4),
                       Text(
-                        '${d.songs.length} أغنية${d.albums.isEmpty ? '' : ' • ${d.albums.length} ألبوم'}',
+                        '${d.songs.length} أغنية${albums.isEmpty ? '' : ' • ${albums.length} ألبوم'}',
                         style: TextStyle(color: t.muted),
                       ),
                       _SingerTags(singerId: widget.singerId, name: d.singer.name),
@@ -144,17 +145,17 @@ class _SingerScreenState extends State<SingerScreen> {
                           onChanged: (s) => setState(() => _sort = s),
                         ),
                       ),
-                      if (d.albums.isNotEmpty) ...[
+                      if (albums.isNotEmpty) ...[
                         const SectionHeader('الألبومات'),
                         SizedBox(
                           height: 168,
                           child: ListView.separated(
                             scrollDirection: Axis.horizontal,
                             padding: const EdgeInsets.symmetric(horizontal: 16),
-                            itemCount: d.albums.length,
+                            itemCount: albums.length,
                             separatorBuilder: (_, __) => const SizedBox(width: 12),
                             itemBuilder: (context, j) {
-                              final a = d.albums[j];
+                              final a = albums[j];
                               return AlbumCard(
                                 album: a,
                                 fallbackImage: d.singer.image,
@@ -199,6 +200,7 @@ class AlbumCard extends StatelessWidget {
     final t = context.mij;
     return InkWell(
       onTap: onTap,
+      onLongPress: () => confirmHideAlbum(context, album),
       borderRadius: BorderRadius.circular(10),
       child: SizedBox(
         width: 120,
@@ -265,4 +267,32 @@ class _SingerTags extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Long-press on an album: hide it everywhere (it can be restored in Settings).
+Future<void> confirmHideAlbum(BuildContext context, Album album) async {
+  final ok = await showModalBottomSheet<bool>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            title: Text(album.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text('يمكنك إظهاره مجدداً من الإعدادات', style: TextStyle(color: ctx.mij.muted, fontSize: 12.5)),
+          ),
+          ListTile(
+            leading: const Icon(Icons.visibility_off_rounded),
+            title: const Text('إخفاء هذا الألبوم من كل مكان'),
+            onTap: () => Navigator.of(ctx).pop(true),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  context.read<LibraryStore>().hideAlbum(album);
+  showMessage(context, 'تم إخفاء "${album.title}"');
 }

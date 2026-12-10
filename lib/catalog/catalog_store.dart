@@ -49,6 +49,7 @@ class _CatalogData {
     required this.searchSkel,
     required this.trendingThreshold,
     required this.generated,
+    required this.menuAlbums,
   });
 
   final List<Song> songs;
@@ -59,6 +60,7 @@ class _CatalogData {
   final List<String> searchSkel;
   final int trendingThreshold;
   final String generated;
+  final List<String> menuAlbums;
 }
 
 /// MijWiz's own catalogue: every song with its region, style, mood and era.
@@ -80,6 +82,7 @@ class CatalogStore extends ChangeNotifier {
   List<String> _searchNorm = const [];
   List<String> _searchSkel = const [];
   int _trendingThreshold = 0;
+  Set<String> menuAlbumIds = const {};
 
   Uint8List? _raw;
   SharedPreferences? _prefs;
@@ -136,6 +139,7 @@ class CatalogStore extends ChangeNotifier {
     _searchNorm = data.searchNorm;
     _searchSkel = data.searchSkel;
     _trendingThreshold = data.trendingThreshold;
+    menuAlbumIds = data.menuAlbums.toSet();
     singers
       ..clear()
       ..addEntries(data.singers.map((s) => MapEntry(s.id, s)));
@@ -464,9 +468,10 @@ _CatalogData _buildCatalog(Uint8List gz, String curatedData, String overridesJso
 
   // Album years per singer, for guessing the era.
   final albumYears = <String, List<int>>{};
+  final menuAlbums = (json['menuAlbums'] as List? ?? const []).map((e) => e.toString()).toSet();
   for (final r in (json['albums'] as List? ?? const [])) {
     final row = r as List;
-    if (row[2] == null) continue;
+    if (row[2] == null || menuAlbums.contains(row[0].toString())) continue;
     (albumYears[row[3].toString()] ??= <int>[]).add((row[2] as num).toInt());
   }
 
@@ -658,5 +663,6 @@ _CatalogData _buildCatalog(Uint8List gz, String curatedData, String overridesJso
     searchSkel: searchSkel,
     trendingThreshold: trendingThreshold,
     generated: (json['generated'] ?? '').toString(),
+    menuAlbums: (json['menuAlbums'] as List? ?? const []).map((e) => e.toString()).toList(),
   );
 }
