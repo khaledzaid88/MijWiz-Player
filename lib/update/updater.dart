@@ -86,8 +86,10 @@ class Updater extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
+      // GitHub's release list isn't in date order, so read the whole list
+      // (and "latest" too) and pick the highest build number.
       final resp = await http
-          .get(Uri.parse('https://api.github.com/repos/$repo/releases?per_page=5'), headers: _headers)
+          .get(Uri.parse('https://api.github.com/repos/$repo/releases?per_page=100'), headers: _headers)
           .timeout(const Duration(seconds: 20));
       if (resp.statusCode == 401) throw Exception('مفتاح GitHub المحفوظ غير صالح');
       if (resp.statusCode == 403) throw Exception('تم تجاوز عدد مرات التحقق مؤقتاً، حاول بعد قليل');
@@ -95,7 +97,17 @@ class Updater extends ChangeNotifier {
       if (resp.statusCode != 200) throw Exception('تعذر التحقق من التحديثات (${resp.statusCode})');
       await _prefs.setInt(_kLastCheck, DateTime.now().millisecondsSinceEpoch);
       UpdateInfo? best;
-      for (final r in (jsonDecodeList(resp.body))) {
+      final releases = List<Map<String, dynamic>>.of(jsonDecodeList(resp.body));
+      try {
+        final latest = await http
+            .get(Uri.parse('https://api.github.com/repos/$repo/releases/latest'), headers: _headers)
+            .timeout(const Duration(seconds: 20));
+        if (latest.statusCode == 200) {
+          final m = jsonDecode(latest.body);
+          if (m is Map) releases.add(Map<String, dynamic>.from(m));
+        }
+      } catch (_) {}
+      for (final r in releases) {
         final tag = (r['tag_name'] ?? '').toString();
         final m = RegExp(r'build-(\d+)').firstMatch(tag);
         if (m == null) continue;
