@@ -67,6 +67,11 @@ jobs:
           rm -f "$RUNNER_TEMP/mijwiz.jks"
           "$ANDROID_HOME/build-tools/$BT/apksigner" verify "$OUT" && echo "Signed with the MijWiz key"
 
+      # Same file under a fixed name, so one link always gives the newest build:
+      # https://github.com/<owner>/<repo>/releases/latest/download/MijWiz.apk
+      - name: Copy APK under a fixed name
+        run: cp MijWiz-${{ github.run_number }}.apk MijWiz.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: MijWiz-${{ github.run_number }}
@@ -79,4 +84,6 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: MijWiz build ${{ github.run_number }}
           body: Open this page on your phone and tap the .apk file to install.
-          files: MijWiz-${{ github.run_number }}.apk
+          files: |
+            MijWiz-${{ github.run_number }}.apk
+            MijWiz.apk
