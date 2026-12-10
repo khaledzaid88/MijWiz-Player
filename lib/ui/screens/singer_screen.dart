@@ -121,7 +121,11 @@ class _SingerScreenState extends State<SingerScreen> {
                   return Column(
                     children: [
                       const SizedBox(height: 8),
-                      Artwork(url: d.singer.image, size: 150, circle: true, label: d.singer.name),
+                      Artwork(
+                          url: d.singer.image ?? context.read<CatalogStore>().singerImage(singerId: widget.singerId),
+                          size: 150,
+                          circle: true,
+                          label: d.singer.name),
                       const SizedBox(height: 14),
                       Text(d.singer.name,
                           textAlign: TextAlign.center,
@@ -201,13 +205,21 @@ class AlbumCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Artwork(url: album.image ?? fallbackImage, size: 120, radius: 10, label: album.title),
+            Artwork(
+                url: album.image ??
+                    fallbackImage ??
+                    context.watch<CatalogStore>().singerImage(singerName: album.singerName),
+                size: 120,
+                radius: 10,
+                label: album.title),
             const SizedBox(height: 6),
             Text(album.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-            if (album.year != null) Text(album.year!, style: TextStyle(color: t.muted, fontSize: 12)),
+            if (album.singerName != null || album.year != null)
+              Text([if (album.singerName != null) album.singerName!, if (album.year != null) album.year!].join(' • '),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.muted, fontSize: 12)),
           ],
         ),
       ),

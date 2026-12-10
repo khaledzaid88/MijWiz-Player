@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../catalog/catalog_store.dart';
 import '../../audio/audio_handler.dart';
 import '../../data/catalog_api.dart';
 import '../../data/library_store.dart';
@@ -56,7 +57,12 @@ class _AlbumScreenState extends State<AlbumScreen> {
                 return Column(
                   children: [
                     const SizedBox(height: 8),
-                    Artwork(url: d.image, size: 190, radius: 14, label: d.album.title),
+                    Artwork(
+                        url: d.image ??
+                            context.read<CatalogStore>().singerImage(singerId: d.singerId, singerName: d.singerName),
+                        size: 190,
+                        radius: 14,
+                        label: d.album.title),
                     const SizedBox(height: 14),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24),

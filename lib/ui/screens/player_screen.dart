@@ -2,6 +2,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../catalog/catalog_store.dart';
 import '../../audio/audio_handler.dart';
 import '../../data/library_store.dart';
 import '../../data/models.dart';
@@ -309,7 +310,7 @@ void _showQueue(BuildContext context, MijwizAudioHandler handler) {
                     final isCurrent = i == current;
                     return ListTile(
                       key: ValueKey('q-$i-${s.id}'),
-                      leading: Artwork(url: s.image, size: 42, label: s.title),
+                      leading: Artwork(url: ctx.read<CatalogStore>().imageForSong(s), size: 42, label: s.title),
                       title: Text(s.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

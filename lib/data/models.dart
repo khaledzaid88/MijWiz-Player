@@ -91,12 +91,13 @@ class Singer {
 }
 
 class Album {
-  const Album({required this.id, required this.title, this.year, this.image});
+  const Album({required this.id, required this.title, this.year, this.image, this.singerName});
 
   final String id;
   final String title;
   final String? year;
   final String? image;
+  final String? singerName;
 }
 
 class Category {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../catalog/catalog_store.dart';
 import '../audio/audio_handler.dart';
 import '../data/library_store.dart';
 import '../data/models.dart';
@@ -26,7 +27,7 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: Artwork(url: song.image, size: 52, label: song.title),
+              leading: Artwork(url: sheetContext.read<CatalogStore>().imageForSong(song), size: 52, label: song.title),
               title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
               subtitle: Text(song.singer, style: TextStyle(color: t.muted)),
             ),

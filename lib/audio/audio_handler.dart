@@ -117,7 +117,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   MediaItem toMediaItem(Song s, {String? id}) {
-    final image = CatalogApi.displayImage(s.image);
+    final image = CatalogApi.displayImage(s.image) ?? catalog?.imageForSong(s);
     return MediaItem(
         id: id ?? s.id,
         title: s.title,

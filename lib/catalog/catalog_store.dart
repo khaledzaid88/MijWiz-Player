@@ -72,6 +72,7 @@ class CatalogStore extends ChangeNotifier {
   final Map<String, Singer> singers = {};
   final Map<String, List<int>> _singerSongs = {};
   final Map<String, int> _songIndexById = {};
+  final Map<String, String> _singerIdByName = {};
   List<Set<String>> _songTags = const [];
   Map<String, SingerProfile> _profiles = const {};
   final Map<String, List<int>> _tagIndex = {};
@@ -138,6 +139,13 @@ class CatalogStore extends ChangeNotifier {
     singers
       ..clear()
       ..addEntries(data.singers.map((s) => MapEntry(s.id, s)));
+    _singerIdByName.clear();
+    for (final s in data.singers) {
+      final key = normalizeArabic(s.name);
+      final existing = _singerIdByName[key];
+      // Prefer the entry that has a real photo when two singers share a name.
+      if (existing == null || (singers[existing]?.image == null && s.image != null)) _singerIdByName[key] = s.id;
+    }
     _singerSongs.clear();
     _songIndexById.clear();
     _tagIndex.clear();
@@ -242,6 +250,34 @@ class CatalogStore extends ChangeNotifier {
       ...p.styles.map((s) => 's:$s'),
       ...p.eras.map((e) => 'e:$e'),
     ];
+  }
+
+  // ---------------------------------------------------------------- pictures
+
+  /// A singer's real photo from the catalogue (never the source's logo).
+  String? singerImage({String? singerId, String? singerName}) {
+    if (singerId != null) {
+      final img = singers[singerId]?.image;
+      if (img != null) return img;
+    }
+    if (singerName != null && singerName.isNotEmpty) {
+      final id = _singerIdByName[normalizeArabic(singerName.split(' - ').first)];
+      if (id != null) return singers[id]?.image;
+    }
+    return null;
+  }
+
+  /// The best picture for a song: its own, else its singer's photo.
+  String? imageForSong(Song s) {
+    final own = CatalogApi.displayImage(s.image);
+    if (own != null) return own;
+    final i = _songIndexById[s.id];
+    if (i != null) {
+      final img = songs[i].image;
+      if (img != null) return img;
+      return singerImage(singerId: songs[i].singerId, singerName: songs[i].singer);
+    }
+    return singerImage(singerId: s.singerId, singerName: s.singer);
   }
 
   // ---------------------------------------------------------------- search

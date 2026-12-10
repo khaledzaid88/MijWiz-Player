@@ -184,7 +184,11 @@ class _HomeScreenState extends State<HomeScreen> {
                             width: 92,
                             child: Column(
                               children: [
-                                Artwork(url: s.image, size: 88, circle: true, label: s.name),
+                                Artwork(
+                                    url: s.image ?? catalog.singerImage(singerId: s.id, singerName: s.name),
+                                    size: 88,
+                                    circle: true,
+                                    label: s.name),
                                 const SizedBox(height: 6),
                                 Text(s.name,
                                     maxLines: 1,
@@ -267,7 +271,7 @@ class _SongCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Artwork(url: song.image, size: 132, radius: 10, label: song.title),
+            Artwork(url: context.watch<CatalogStore>().imageForSong(song), size: 132, radius: 10, label: song.title),
             const SizedBox(height: 6),
             Text(song.title,
                 maxLines: 1,

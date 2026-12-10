@@ -2,6 +2,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../catalog/catalog_store.dart';
 import '../../audio/audio_handler.dart';
 import '../../data/models.dart';
 import '../../theme/themes.dart';
@@ -43,7 +44,7 @@ class SongTile extends StatelessWidget {
         final isCurrent = snap.data?.id == song.id;
         Widget leading;
         if (showImage) {
-          leading = Artwork(url: song.image, size: 48, label: song.title);
+          leading = Artwork(url: context.watch<CatalogStore>().imageForSong(song), size: 48, label: song.title);
         } else {
           leading = SizedBox(
             width: 32,

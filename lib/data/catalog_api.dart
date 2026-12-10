@@ -346,20 +346,57 @@ class CatalogApi {
     return songs;
   }
 
+  /// Climbs from a link to the largest ancestor that still holds only one album.
+  static Element _albumContainer(Element start) {
+    var current = start;
+    while (true) {
+      final parent = current.parent;
+      if (parent == null || parent.localName == 'body' || parent.localName == 'html') return current;
+      final ids = parent
+          .querySelectorAll('a[href*="/album/"]')
+          .map((e) => _idFrom(e.attributes['href'], 'album'))
+          .whereType<String>()
+          .toSet();
+      if (ids.length > 1) return current;
+      current = parent;
+    }
+  }
+
   List<Album> _extractAlbums(Document doc) {
-    final seen = <String>{};
-    final albums = <Album>[];
+    final byId = <String, List<Element>>{};
     for (final a in doc.querySelectorAll('a[href*="/album/"]')) {
       final id = _idFrom(a.attributes['href'], 'album');
-      if (id == null || seen.contains(id)) continue;
-      final raw = _clean(a.text);
-      if (raw.isEmpty) continue;
-      seen.add(id);
+      if (id != null) (byId[id] ??= <Element>[]).add(a);
+    }
+    final albums = <Album>[];
+    byId.forEach((id, anchors) {
+      var raw = '';
+      for (final a in anchors) {
+        final t = _clean(a.text);
+        if (t.length > raw.length) raw = t;
+      }
+      // The cover usually sits next to the link, not inside it.
+      final container = _albumContainer(anchors.first);
+      if (raw.isEmpty) raw = _clean(container.querySelector('img')?.attributes['alt'] ?? '');
+      if (raw.isEmpty) return;
       final year = RegExp(r'(19|20)\d{2}').allMatches(raw).map((m) => m.group(0)).lastOrNull;
       var title = _stripPrefix(raw);
       if (year != null && title.endsWith(year)) title = title.substring(0, title.length - year.length).trim();
-      albums.add(Album(id: id, title: title.isEmpty ? raw : title, year: year, image: _imageOf(a)));
-    }
+      // "هلق شو - باسكال مشعلانى": album title, then the singer.
+      String? singerName;
+      final dash = title.lastIndexOf(' - ');
+      if (dash > 0) {
+        singerName = _stripPrefix(title.substring(dash + 3));
+        title = title.substring(0, dash).trim();
+      }
+      albums.add(Album(
+        id: id,
+        title: title.isEmpty ? raw : title,
+        year: year,
+        image: _imageOf(container),
+        singerName: (singerName == null || singerName.isEmpty) ? null : singerName,
+      ));
+    });
     return albums;
   }
 

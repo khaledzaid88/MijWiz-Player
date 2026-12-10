@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../catalog/catalog_store.dart';
 import '../../data/arabic_search.dart';
 import '../../data/catalog_api.dart';
 import '../../data/models.dart';
@@ -64,7 +65,11 @@ class _CategoryScreenState extends State<CategoryScreen> {
                         itemBuilder: (context, i) {
                           final s = list[i];
                           return ListTile(
-                            leading: Artwork(url: s.image, size: 48, circle: true, label: s.name),
+                            leading: Artwork(
+                                url: s.image ?? context.watch<CatalogStore>().singerImage(singerId: s.id, singerName: s.name),
+                                size: 48,
+                                circle: true,
+                                label: s.name),
                             title: Text(s.name),
                             trailing: Icon(Icons.chevron_left_rounded, color: t.muted),
                             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(

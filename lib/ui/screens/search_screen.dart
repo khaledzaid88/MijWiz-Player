@@ -136,7 +136,11 @@ class _SearchScreenState extends State<SearchScreen> {
                         const SectionHeader('فنانون'),
                         for (final s in _singers.take(8))
                           ListTile(
-                            leading: Artwork(url: s.image, size: 48, circle: true, label: s.name),
+                            leading: Artwork(
+                                url: s.image ?? context.read<CatalogStore>().singerImage(singerId: s.id, singerName: s.name),
+                                size: 48,
+                                circle: true,
+                                label: s.name),
                             title: Text(s.name),
                             subtitle: Text('فنان', style: TextStyle(color: t.muted, fontSize: 12)),
                             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
