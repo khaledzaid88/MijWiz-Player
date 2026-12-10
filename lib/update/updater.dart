@@ -12,15 +12,18 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class UpdateInfo {
-  const UpdateInfo({required this.build, required this.assetUrl, required this.size});
+  const UpdateInfo({required this.build, required this.assetUrl, required this.downloadUrl, required this.size});
 
   final int build;
-  final String assetUrl;
+  final String assetUrl; // API address (needs the token if the repository is private)
+  final String downloadUrl; // direct link (works without a token for a public repository)
   final int size;
 }
 
-/// Checks the private GitHub repository for a newer build and installs it
-/// over the current app (same signing key, so liked songs and playlists stay).
+/// Checks the GitHub repository for a newer build and installs it over the
+/// current app (same signing key, so liked songs and playlists stay).
+/// The repository is public, so no token is needed; an optional token is
+/// still used if one was saved (for a private repository).
 class Updater extends ChangeNotifier {
   static const String repo = 'khaledzaid88/MijWiz-Player';
   static const _kToken = 'gh_token';
@@ -63,24 +66,18 @@ class Updater extends ChangeNotifier {
 
   /// True when an automatic check is due (at most twice a day).
   bool get autoCheckDue {
-    if (!hasToken) return false;
     final last = _prefs.getInt(_kLastCheck) ?? 0;
     return DateTime.now().millisecondsSinceEpoch - last > const Duration(hours: 12).inMilliseconds;
   }
 
   Map<String, String> get _headers => {
-        'Authorization': 'Bearer $_token',
+        if (hasToken) 'Authorization': 'Bearer $_token',
         'Accept': 'application/vnd.github+json',
         'X-GitHub-Api-Version': '2022-11-28',
       };
 
   /// Returns the newer build if there is one.
   Future<UpdateInfo?> check() async {
-    if (!hasToken) {
-      error = 'أضف مفتاح GitHub أولاً';
-      notifyListeners();
-      return null;
-    }
     checking = true;
     error = null;
     notifyListeners();
@@ -88,9 +85,9 @@ class Updater extends ChangeNotifier {
       final resp = await http
           .get(Uri.parse('https://api.github.com/repos/$repo/releases?per_page=5'), headers: _headers)
           .timeout(const Duration(seconds: 20));
-      if (resp.statusCode == 401 || resp.statusCode == 403 || resp.statusCode == 404) {
-        throw Exception('مفتاح GitHub غير صالح أو لا يملك صلاحية قراءة المستودع');
-      }
+      if (resp.statusCode == 401) throw Exception('مفتاح GitHub المحفوظ غير صالح');
+      if (resp.statusCode == 403) throw Exception('تم تجاوز عدد مرات التحقق مؤقتاً، حاول بعد قليل');
+      if (resp.statusCode == 404) throw Exception('المستودع غير متاح (ربما أصبح خاصاً: أضف مفتاح GitHub)');
       if (resp.statusCode != 200) throw Exception('تعذر التحقق من التحديثات (${resp.statusCode})');
       await _prefs.setInt(_kLastCheck, DateTime.now().millisecondsSinceEpoch);
       UpdateInfo? best;
@@ -104,7 +101,12 @@ class Updater extends ChangeNotifier {
           final name = (a['name'] ?? '').toString();
           if (!name.endsWith('.apk')) continue;
           if (best == null || build > best.build) {
-            best = UpdateInfo(build: build, assetUrl: a['url'].toString(), size: (a['size'] as num?)?.toInt() ?? 0);
+            best = UpdateInfo(
+              build: build,
+              assetUrl: a['url'].toString(),
+              downloadUrl: (a['browser_download_url'] ?? '').toString(),
+              size: (a['size'] as num?)?.toInt() ?? 0,
+            );
           }
         }
       }
@@ -121,7 +123,6 @@ class Updater extends ChangeNotifier {
 
   /// Downloads the newest weekly catalogue if it changed since the last one.
   Future<bool> updateCatalog(CatalogStore catalog, CatalogApi api) async {
-    if (!hasToken) return false;
     try {
       final resp = await http
           .get(Uri.parse('https://api.github.com/repos/$repo/releases/tags/catalog'), headers: _headers)
@@ -133,16 +134,21 @@ class Updater extends ChangeNotifier {
       if (asset == null) return false;
       final stamp = (asset['updated_at'] ?? '').toString();
       if (stamp.isEmpty || stamp == catalog.installedStamp) return false;
-      final bytes = await _download(asset['url'].toString());
+      final bytes = await _download(asset['url'].toString(), (asset['browser_download_url'] ?? '').toString());
       return await catalog.installUpdate(bytes, stamp, api);
     } catch (_) {
       return false;
     }
   }
 
-  Future<Uint8List> _download(String assetUrl) async {
+  Future<Uint8List> _download(String assetUrl, String directUrl) async {
     final client = http.Client();
     try {
+      if (!hasToken && directUrl.isNotEmpty) {
+        final r = await client.get(Uri.parse(directUrl));
+        if (r.statusCode != 200) throw Exception('download failed (${r.statusCode})');
+        return r.bodyBytes;
+      }
       final first = http.Request('GET', Uri.parse(assetUrl))
         ..followRedirects = false
         ..headers.addAll({'Authorization': 'Bearer $_token', 'Accept': 'application/octet-stream'});
@@ -167,12 +173,18 @@ class Updater extends ChangeNotifier {
     notifyListeners();
     final client = http.Client();
     try {
-      final first = http.Request('GET', Uri.parse(u.assetUrl))
-        ..followRedirects = false
-        ..headers.addAll({'Authorization': 'Bearer $_token', 'Accept': 'application/octet-stream'});
-      var resp = await client.send(first);
-      // GitHub answers with a redirect to a temporary download link that must
-      // be fetched without the GitHub key.
+      http.StreamedResponse resp;
+      if (!hasToken && u.downloadUrl.isNotEmpty) {
+        // Public repository: the direct link works as it is.
+        resp = await client.send(http.Request('GET', Uri.parse(u.downloadUrl)));
+      } else {
+        final first = http.Request('GET', Uri.parse(u.assetUrl))
+          ..followRedirects = false
+          ..headers.addAll({'Authorization': 'Bearer $_token', 'Accept': 'application/octet-stream'});
+        resp = await client.send(first);
+      }
+      // With a token, GitHub answers with a redirect to a temporary download
+      // link that must be fetched without the key.
       if (resp.statusCode >= 300 && resp.statusCode < 400) {
         final location = resp.headers['location'];
         await resp.stream.drain<void>();

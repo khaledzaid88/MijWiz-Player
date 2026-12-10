@@ -126,19 +126,13 @@ class UpdateSettingsSection extends StatelessWidget {
               leading: const Icon(Icons.system_update_rounded),
               title: const Text('التحقق من التحديثات'),
               subtitle: Text(
-                updater.hasToken
-                    ? 'الإصدار الحالي ${updater.currentBuild}${updater.available != null ? ' • يتوفر الإصدار ${updater.available!.build}' : ''}'
-                    : 'اربط حساب GitHub أولاً حتى يحدّث التطبيق نفسه',
+                'الإصدار الحالي ${updater.currentBuild}${updater.available != null ? ' • يتوفر الإصدار ${updater.available!.build}' : ' • يتحقق تلقائياً مرتين يومياً'}',
                 style: TextStyle(color: t.muted, fontSize: 12.5),
               ),
               trailing: updater.checking
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
                   : null,
               onTap: () async {
-                if (!updater.hasToken) {
-                  await showTokenDialog(context, updater);
-                  return;
-                }
                 final info = await updater.check();
                 if (!context.mounted) return;
                 if (updater.error != null) {
@@ -150,10 +144,18 @@ class UpdateSettingsSection extends StatelessWidget {
                 }
               },
             ),
-            ListTile(
+            // Only needed if the repository is made private again.
+            ExpansionTile(
               leading: const Icon(Icons.key_rounded),
-              title: Text(updater.hasToken ? 'تغيير مفتاح GitHub' : 'ربط حساب GitHub'),
-              onTap: () => showTokenDialog(context, updater),
+              title: const Text('متقدم'),
+              children: [
+                ListTile(
+                  title: Text(updater.hasToken ? 'تغيير مفتاح GitHub' : 'إضافة مفتاح GitHub (للمستودع الخاص فقط)'),
+                  onTap: () => showTokenDialog(context, updater),
+                ),
+                if (updater.hasToken)
+                  ListTile(title: const Text('حذف المفتاح'), onTap: updater.clearToken),
+              ],
             ),
           ],
         );
