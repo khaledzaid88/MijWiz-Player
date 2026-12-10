@@ -94,10 +94,10 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
         if (playing) MediaControl.pause else MediaControl.play,
         MediaControl.skipToNext,
       ],
+      // No seekForward/seekBackward: cars and widgets would show ±10 s buttons
+      // instead of previous / next.
       systemActions: const {
         MediaAction.seek,
-        MediaAction.seekForward,
-        MediaAction.seekBackward,
         MediaAction.skipToQueueItem,
         MediaAction.setShuffleMode,
         MediaAction.setRepeatMode,
