@@ -11,6 +11,7 @@ import 'audio/audio_handler.dart';
 import 'data/catalog_api.dart';
 import 'data/library_store.dart';
 import 'theme/themes.dart';
+import 'update/updater.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +23,8 @@ Future<void> main() async {
   await library.load();
   final themeController = ThemeController();
   await themeController.load();
+  final updater = Updater();
+  await updater.init();
 
   final handler = await AudioService.init<MijwizAudioHandler>(
     builder: () => MijwizAudioHandler(api, library),
@@ -43,6 +46,7 @@ Future<void> main() async {
       ChangeNotifierProvider<LibraryStore>.value(value: library),
       ChangeNotifierProvider<ThemeController>.value(value: themeController),
       Provider<MijwizAudioHandler>.value(value: handler),
+      ChangeNotifierProvider<Updater>.value(value: updater),
     ],
     child: const MijwizApp(),
   ));

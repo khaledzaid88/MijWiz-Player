@@ -1,0 +1,178 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:open_filex/open_filex.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class UpdateInfo {
+  const UpdateInfo({required this.build, required this.assetUrl, required this.size});
+
+  final int build;
+  final String assetUrl;
+  final int size;
+}
+
+/// Checks the private GitHub repository for a newer build and installs it
+/// over the current app (same signing key, so liked songs and playlists stay).
+class Updater extends ChangeNotifier {
+  static const String repo = 'khaledzaid88/MijWiz-Player';
+  static const _kToken = 'gh_token';
+  static const _kLastCheck = 'update_last_check';
+
+  late SharedPreferences _prefs;
+  String? _token;
+  int currentBuild = 0;
+  String currentVersion = '';
+
+  UpdateInfo? available;
+  bool checking = false;
+  double? progress; // 0..1 while downloading
+  String? error;
+
+  bool get hasToken => _token != null && _token!.isNotEmpty;
+
+  Future<void> init() async {
+    _prefs = await SharedPreferences.getInstance();
+    _token = _prefs.getString(_kToken);
+    try {
+      final info = await PackageInfo.fromPlatform();
+      currentBuild = int.tryParse(info.buildNumber) ?? 0;
+      currentVersion = info.version;
+    } catch (_) {}
+  }
+
+  Future<void> setToken(String token) async {
+    _token = token.trim();
+    await _prefs.setString(_kToken, _token!);
+    notifyListeners();
+  }
+
+  Future<void> clearToken() async {
+    _token = null;
+    available = null;
+    await _prefs.remove(_kToken);
+    notifyListeners();
+  }
+
+  /// True when an automatic check is due (at most twice a day).
+  bool get autoCheckDue {
+    if (!hasToken) return false;
+    final last = _prefs.getInt(_kLastCheck) ?? 0;
+    return DateTime.now().millisecondsSinceEpoch - last > const Duration(hours: 12).inMilliseconds;
+  }
+
+  Map<String, String> get _headers => {
+        'Authorization': 'Bearer $_token',
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+      };
+
+  /// Returns the newer build if there is one.
+  Future<UpdateInfo?> check() async {
+    if (!hasToken) {
+      error = 'أضف مفتاح GitHub أولاً';
+      notifyListeners();
+      return null;
+    }
+    checking = true;
+    error = null;
+    notifyListeners();
+    try {
+      final resp = await http
+          .get(Uri.parse('https://api.github.com/repos/$repo/releases?per_page=5'), headers: _headers)
+          .timeout(const Duration(seconds: 20));
+      if (resp.statusCode == 401 || resp.statusCode == 403 || resp.statusCode == 404) {
+        throw Exception('مفتاح GitHub غير صالح أو لا يملك صلاحية قراءة المستودع');
+      }
+      if (resp.statusCode != 200) throw Exception('تعذر التحقق من التحديثات (${resp.statusCode})');
+      await _prefs.setInt(_kLastCheck, DateTime.now().millisecondsSinceEpoch);
+      UpdateInfo? best;
+      for (final r in (jsonDecodeList(resp.body))) {
+        final tag = (r['tag_name'] ?? '').toString();
+        final m = RegExp(r'build-(\d+)').firstMatch(tag);
+        if (m == null) continue;
+        final build = int.parse(m.group(1)!);
+        final assets = (r['assets'] as List? ?? const []);
+        for (final a in assets) {
+          final name = (a['name'] ?? '').toString();
+          if (!name.endsWith('.apk')) continue;
+          if (best == null || build > best.build) {
+            best = UpdateInfo(build: build, assetUrl: a['url'].toString(), size: (a['size'] as num?)?.toInt() ?? 0);
+          }
+        }
+      }
+      available = (best != null && best.build > currentBuild) ? best : null;
+      return available;
+    } catch (e) {
+      error = e.toString().replaceFirst('Exception: ', '');
+      return null;
+    } finally {
+      checking = false;
+      notifyListeners();
+    }
+  }
+
+  /// Downloads the APK and opens Android's installer.
+  Future<bool> downloadAndInstall(UpdateInfo u) async {
+    error = null;
+    progress = 0;
+    notifyListeners();
+    final client = http.Client();
+    try {
+      final first = http.Request('GET', Uri.parse(u.assetUrl))
+        ..followRedirects = false
+        ..headers.addAll({'Authorization': 'Bearer $_token', 'Accept': 'application/octet-stream'});
+      var resp = await client.send(first);
+      // GitHub answers with a redirect to a temporary download link that must
+      // be fetched without the GitHub key.
+      if (resp.statusCode >= 300 && resp.statusCode < 400) {
+        final location = resp.headers['location'];
+        await resp.stream.drain<void>();
+        if (location == null) throw Exception('رابط التنزيل غير متوفر');
+        resp = await client.send(http.Request('GET', Uri.parse(location)));
+      }
+      if (resp.statusCode != 200) throw Exception('تعذر تنزيل التحديث (${resp.statusCode})');
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/MijWiz-update.apk');
+      final sink = file.openWrite();
+      final total = resp.contentLength ?? u.size;
+      var received = 0;
+      await for (final chunk in resp.stream) {
+        sink.add(chunk);
+        received += chunk.length;
+        if (total > 0) {
+          progress = received / total;
+          notifyListeners();
+        }
+      }
+      await sink.close();
+      progress = null;
+      notifyListeners();
+      final result = await OpenFilex.open(file.path, type: 'application/vnd.android.package-archive');
+      if (result.type != ResultType.done) throw Exception(result.message);
+      return true;
+    } catch (e) {
+      progress = null;
+      error = e.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
+    } finally {
+      client.close();
+    }
+  }
+}
+
+List<Map<String, dynamic>> jsonDecodeList(String body) {
+  Object? decoded;
+  try {
+    decoded = jsonDecode(body);
+  } catch (_) {
+    return const [];
+  }
+  if (decoded is! List) return const [];
+  return decoded.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+}

@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'audio/audio_handler.dart';
 import 'theme/themes.dart';
+import 'update/update_ui.dart';
+import 'update/updater.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/screens/library_screen.dart';
 import 'ui/screens/search_screen.dart';
@@ -48,7 +50,10 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _firstRun());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _firstRun();
+      if (mounted) await _autoUpdateCheck();
+    });
     context.read<MijwizAudioHandler>().errors.listen((msg) {
       if (mounted) showMessage(context, msg);
     });
@@ -84,6 +89,13 @@ class _AppShellState extends State<AppShell> {
       await Permission.ignoreBatteryOptimizations.request();
     } catch (_) {}
     await prefs.setBool('onboarded_v1', true);
+  }
+
+  Future<void> _autoUpdateCheck() async {
+    final updater = context.read<Updater>();
+    if (!updater.autoCheckDue) return;
+    final info = await updater.check();
+    if (info != null && mounted) await showUpdateDialog(context, updater, info);
   }
 
   @override

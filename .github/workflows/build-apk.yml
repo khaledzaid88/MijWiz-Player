@@ -36,10 +36,30 @@ jobs:
 
       # One APK per chip type keeps the download small; modern phones (Samsung included) use arm64.
       - name: Build APK
-        run: flutter build apk --release --split-per-abi
+        run: flutter build apk --release --split-per-abi --build-number ${{ github.run_number }} --build-name 1.0.${{ github.run_number }}
 
-      - name: Rename APK
-        run: cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk MijWiz-${{ github.run_number }}.apk
+      # Every build is signed with the same permanent key (kept in the repository's
+      # Actions secrets), so Android installs new versions as updates and keeps your data.
+      - name: Sign APK with the MijWiz key
+        env:
+          KS_B64: ${{ secrets.MIJWIZ_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.MIJWIZ_KEYSTORE_PASSWORD }}
+        run: |
+          OUT=MijWiz-${{ github.run_number }}.apk
+          SRC=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then
+            echo "::warning::Signing secrets are missing, so this APK can't update an existing install."
+            cp "$SRC" "$OUT"
+            exit 0
+          fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/mijwiz.jks"
+          BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          "$ANDROID_HOME/build-tools/$BT/apksigner" sign \
+            --ks "$RUNNER_TEMP/mijwiz.jks" --ks-key-alias mijwiz \
+            --ks-pass env:KS_PASS --key-pass env:KS_PASS \
+            --out "$OUT" "$SRC"
+          rm -f "$RUNNER_TEMP/mijwiz.jks"
+          "$ANDROID_HOME/build-tools/$BT/apksigner" verify "$OUT" && echo "Signed with the MijWiz key"
 
       - uses: actions/upload-artifact@v4
         with:

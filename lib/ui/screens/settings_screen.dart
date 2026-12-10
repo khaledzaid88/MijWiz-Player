@@ -3,6 +3,8 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
 import '../../theme/themes.dart';
+import '../../update/update_ui.dart';
+import '../../update/updater.dart';
 import '../widgets/common.dart';
 import '../widgets/mij_logo.dart';
 
@@ -127,12 +129,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
+          const SectionHeader('التحديثات'),
+          UpdateSettingsSection(updater: context.read<Updater>()),
           const SectionHeader('حول التطبيق'),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Center(child: MijLockup(iconSize: 64)),
           ),
-          Center(child: Text('الإصدار 1.0', style: TextStyle(color: t.muted, fontSize: 12))),
+          Center(
+            child: Text('الإصدار ${context.watch<Updater>().currentVersion}',
+                style: TextStyle(color: t.muted, fontSize: 12)),
+          ),
         ],
       ),
     );
