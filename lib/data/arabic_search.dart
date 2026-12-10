@@ -112,3 +112,17 @@ int matchScore(String query, String target) {
   if (ts.contains(qs)) return 35;
   return 0;
 }
+
+/// Same as [matchScore], with the query and target already normalised and
+/// reduced to skeletons (used to search the whole catalogue quickly).
+int matchScorePrepared(String q, String qs, String t, String ts) {
+  if (q.isEmpty) return 0;
+  if (t == q) return 100;
+  if (t.startsWith(q)) return 85;
+  if (t.contains(' $q')) return 75;
+  if (t.contains(q)) return 60;
+  if (qs.length < 2 || ts.isEmpty) return 0;
+  if (ts.startsWith(qs)) return 45;
+  if (ts.contains(qs)) return 35;
+  return 0;
+}

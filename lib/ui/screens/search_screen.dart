@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../audio/audio_handler.dart';
+import '../../catalog/catalog_store.dart';
 import '../../data/arabic_search.dart';
 import '../../data/catalog_api.dart';
 import '../../data/library_store.dart';
 import '../../data/models.dart';
 import '../../theme/themes.dart';
 import '../widgets/artwork.dart';
+import '../widgets/browse_tiles.dart';
 import '../widgets/common.dart';
 import '../widgets/song_tile.dart';
 import 'home_screen.dart';
@@ -92,7 +94,7 @@ class _SearchScreenState extends State<SearchScreen> {
               textInputAction: TextInputAction.search,
               onSubmitted: (v) => _run(v.trim()),
               decoration: InputDecoration(
-                hintText: 'ابحث عن فنان أو أغنية… (يمكنك الكتابة بالعربيزي)',
+                hintText: 'ابحث عن فنان أو أغنية… (حتى بالعربيزي)',
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: _query.isEmpty
                     ? null
@@ -110,11 +112,15 @@ class _SearchScreenState extends State<SearchScreen> {
             child: _query.isEmpty
                 ? ListView(
                     children: [
-                      const SectionHeader('تصفح حسب النوع'),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: CategoryGrid(accent: t.accent),
-                      ),
+                      if (context.watch<CatalogStore>().ready)
+                        const BrowseSections()
+                      else ...[
+                        const SectionHeader('تصفح حسب النوع'),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: CategoryGrid(accent: t.accent),
+                        ),
+                      ],
                       Padding(
                         padding: const EdgeInsets.all(20),
                         child: Text(

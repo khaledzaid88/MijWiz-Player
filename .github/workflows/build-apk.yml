@@ -28,6 +28,12 @@ jobs:
       - name: Complete Android project
         run: flutter create --project-name mijwiz --org com.khaledzaid --platforms android .
 
+      # Bundle the newest weekly catalogue (categories, charts, full search).
+      - name: Bundle the catalogue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download catalog --pattern catalog.json.gz --dir assets --clobber --repo ${{ github.repository }} || echo "No catalogue published yet"
+
       - run: flutter pub get
 
       - name: Analyze (report only)

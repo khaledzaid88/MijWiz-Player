@@ -9,6 +9,10 @@ import '../../theme/themes.dart';
 import '../widgets/artwork.dart';
 import '../widgets/common.dart';
 import '../widgets/song_tile.dart';
+import '../../catalog/catalog_store.dart';
+import '../../catalog/taxonomy.dart';
+import '../tag_editor.dart';
+import '../widgets/browse_tiles.dart';
 import 'album_screen.dart';
 
 enum SongSort { site, popular, alphabetical, mostPlayed }
@@ -127,6 +131,7 @@ class _SingerScreenState extends State<SingerScreen> {
                         '${d.songs.length} أغنية${d.albums.isEmpty ? '' : ' • ${d.albums.length} ألبوم'}',
                         style: TextStyle(color: t.muted),
                       ),
+                      _SingerTags(singerId: widget.singerId, name: d.singer.name),
                       PlayShuffleRow(
                         onPlay: songs.isEmpty ? null : () => handler.playSongs(songs),
                         onShuffle: songs.isEmpty ? null : () => handler.playSongs(songs, shuffle: true),
@@ -205,6 +210,46 @@ class AlbumCard extends StatelessWidget {
             if (album.year != null) Text(album.year!, style: TextStyle(color: t.muted, fontSize: 12)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Region, style and era chips under the singer's name, with an edit button.
+class _SingerTags extends StatelessWidget {
+  const _SingerTags({required this.singerId, required this.name});
+
+  final String singerId;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final catalog = context.watch<CatalogStore>();
+    if (!catalog.ready) return const SizedBox.shrink();
+    final t = context.mij;
+    final cats = catalog.singerTags(singerId).map(categoryByTag).whereType<TagCategory>().toList();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final c in cats)
+            ActionChip(
+              label: Text(c.nameAr, style: const TextStyle(color: Colors.white, fontSize: 12.5)),
+              backgroundColor: c.color,
+              side: BorderSide.none,
+              onPressed: () => openCategory(context, c),
+            ),
+          ActionChip(
+            avatar: Icon(Icons.edit_rounded, size: 16, color: t.accent),
+            label: Text(cats.isEmpty ? 'صنّف الفنان' : 'تعديل', style: TextStyle(color: t.accent, fontSize: 12.5)),
+            backgroundColor: t.surface,
+            side: BorderSide.none,
+            onPressed: () => showSingerProfileEditor(context, singerId, name),
+          ),
+        ],
       ),
     );
   }

@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../audio/audio_handler.dart';
+import '../../catalog/catalog_store.dart';
+import '../../catalog/taxonomy.dart';
 import '../../data/catalog_api.dart';
 import '../../data/library_store.dart';
 import '../../data/models.dart';
 import '../../theme/themes.dart';
 import '../widgets/artwork.dart';
+import '../widgets/browse_tiles.dart';
 import '../widgets/common.dart';
 import '../widgets/mij_logo.dart';
 import '../widgets/song_tile.dart';
@@ -120,6 +123,22 @@ class _HomeScreenState extends State<HomeScreen> {
               ]);
             }
 
+            final catalog = context.watch<CatalogStore>();
+            if (catalog.ready) {
+              final trending = catalog.songsFor('c:trending').take(8).toList();
+              children.addAll([
+                const SectionHeader('اكتشف حسب المزاج'),
+                const CategoryRow(dimension: Dimension.mood),
+                if (trending.isNotEmpty) ...[
+                  SectionHeader('الرائج الآن',
+                      actionLabel: 'عرض الكل',
+                      onAction: () => openCategory(context, categoryByTag('c:trending')!)),
+                  for (var i = 0; i < trending.length; i++)
+                    SongTile(song: trending[i], onTap: () => handler.playSongs(trending, startIndex: i)),
+                ],
+              ]);
+            }
+
             if (snap.connectionState != ConnectionState.done) {
               children.add(const Padding(padding: EdgeInsets.only(top: 48), child: LoadingView()));
             } else if (snap.hasError) {
@@ -204,14 +223,24 @@ class _HomeScreenState extends State<HomeScreen> {
               }
             }
 
-            children.addAll([
-              const SectionHeader('تصفح حسب النوع'),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: CategoryGrid(accent: t.accent),
-              ),
-              const SizedBox(height: 24),
-            ]);
+            if (catalog.ready) {
+              children.addAll([
+                const SectionHeader('حسب اللهجة'),
+                const CategoryRow(dimension: Dimension.region),
+                const SectionHeader('حسب الزمن'),
+                const CategoryRow(dimension: Dimension.era),
+                const SizedBox(height: 24),
+              ]);
+            } else {
+              children.addAll([
+                const SectionHeader('تصفح حسب النوع'),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: CategoryGrid(accent: t.accent),
+                ),
+                const SizedBox(height: 24),
+              ]);
+            }
 
             return ListView(children: children);
           },

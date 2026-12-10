@@ -1,0 +1,540 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../data/arabic_search.dart';
+import '../data/catalog_api.dart';
+import '../data/models.dart';
+import 'singer_profiles.dart';
+import 'taxonomy.dart';
+
+/// Region, style and era of a singer, plus where that came from.
+class SingerProfile {
+  const SingerProfile({
+    this.regions = const [],
+    this.styles = const [],
+    this.eras = const [],
+    this.flags = const [],
+    this.source = 'auto',
+  });
+
+  final List<String> regions; // "eg", "gulf"…
+  final List<String> styles; // "pop", "tarab"…
+  final List<String> eras; // "90s", "golden"…
+  final List<String> flags; // "calm", "romantic", "patriotic"
+  final String source; // "mine", "curated" or "auto"
+
+  Map<String, dynamic> toJson() => {'r': regions, 's': styles, 'e': eras};
+
+  factory SingerProfile.fromJson(Map<String, dynamic> j) => SingerProfile(
+        regions: List<String>.from(j['r'] as List? ?? const []),
+        styles: List<String>.from(j['s'] as List? ?? const []),
+        eras: List<String>.from(j['e'] as List? ?? const []),
+        source: 'mine',
+      );
+}
+
+class _CatalogData {
+  _CatalogData({
+    required this.songs,
+    required this.singers,
+    required this.tags,
+    required this.profiles,
+    required this.searchNorm,
+    required this.searchSkel,
+    required this.trendingThreshold,
+    required this.generated,
+  });
+
+  final List<Song> songs;
+  final List<Singer> singers;
+  final List<List<String>> tags;
+  final Map<String, SingerProfile> profiles;
+  final List<String> searchNorm;
+  final List<String> searchSkel;
+  final int trendingThreshold;
+  final String generated;
+}
+
+/// MijWiz's own catalogue: every song with its region, style, mood and era.
+class CatalogStore extends ChangeNotifier {
+  static const _kOverrides = 'tag_overrides_v1';
+  static const _kCatalogStamp = 'catalog_stamp';
+
+  bool ready = false;
+  String generated = '';
+  List<Song> songs = const [];
+  final Map<String, Singer> singers = {};
+  final Map<String, List<int>> _singerSongs = {};
+  final Map<String, int> _songIndexById = {};
+  List<Set<String>> _songTags = const [];
+  Map<String, SingerProfile> _profiles = const {};
+  final Map<String, List<int>> _tagIndex = {};
+  final Map<String, List<Song>> _sortedCache = {};
+  List<String> _searchNorm = const [];
+  List<String> _searchSkel = const [];
+  int _trendingThreshold = 0;
+
+  Uint8List? _raw;
+  SharedPreferences? _prefs;
+  Map<String, dynamic> _overrides = {'songs': <String, dynamic>{}, 'singers': <String, dynamic>{}};
+
+  int get songCount => songs.length;
+
+  // ---------------------------------------------------------------- loading
+
+  Future<File> _otaFile() async {
+    final dir = await getApplicationSupportDirectory();
+    return File('${dir.path}/catalog.json.gz');
+  }
+
+  Future<void> load(CatalogApi api) async {
+    _prefs = await SharedPreferences.getInstance();
+    final rawOverrides = _prefs!.getString(_kOverrides);
+    if (rawOverrides != null) {
+      try {
+        _overrides = Map<String, dynamic>.from(jsonDecode(rawOverrides) as Map);
+      } catch (_) {}
+    }
+    Uint8List? bytes;
+    try {
+      final ota = await _otaFile();
+      if (await ota.exists()) bytes = await ota.readAsBytes();
+    } catch (_) {}
+    if (bytes == null) {
+      try {
+        final data = await rootBundle.load('assets/catalog.json.gz');
+        bytes = data.buffer.asUint8List();
+      } catch (_) {}
+    }
+    if (bytes == null || bytes.length < 40) return; // no catalogue bundled yet
+    _raw = bytes;
+    await _rebuild(api);
+  }
+
+  Future<void> _rebuild(CatalogApi? api) async {
+    final raw = _raw;
+    if (raw == null) return;
+    final overrides = jsonEncode(_overrides);
+    _CatalogData data;
+    try {
+      data = await _buildInBackground(raw, overrides);
+    } catch (_) {
+      return;
+    }
+    if (data.songs.isEmpty) return;
+    songs = data.songs;
+    generated = data.generated;
+    _songTags = data.tags.map((t) => t.toSet()).toList();
+    _profiles = data.profiles;
+    _searchNorm = data.searchNorm;
+    _searchSkel = data.searchSkel;
+    _trendingThreshold = data.trendingThreshold;
+    singers
+      ..clear()
+      ..addEntries(data.singers.map((s) => MapEntry(s.id, s)));
+    _singerSongs.clear();
+    _songIndexById.clear();
+    _tagIndex.clear();
+    for (var i = 0; i < songs.length; i++) {
+      final s = songs[i];
+      _songIndexById[s.id] = i;
+      if (s.singerId != null) (_singerSongs[s.singerId!] ??= <int>[]).add(i);
+      for (final t in _songTags[i]) {
+        (_tagIndex[t] ??= <int>[]).add(i);
+      }
+    }
+    _sortedCache.clear();
+    api?.attachCatalog(this);
+    ready = true;
+    notifyListeners();
+  }
+
+  /// Replaces the catalogue with a newer download (over-the-air update).
+  Future<bool> installUpdate(Uint8List bytes, String stamp, CatalogApi api) async {
+    if (bytes.length < 40) return false;
+    final file = await _otaFile();
+    await file.writeAsBytes(bytes, flush: true);
+    await _prefs?.setString(_kCatalogStamp, stamp);
+    _raw = bytes;
+    await _rebuild(api);
+    return true;
+  }
+
+  String? get installedStamp => _prefs?.getString(_kCatalogStamp);
+
+  // ---------------------------------------------------------------- queries
+
+  List<Song> _byListens(Iterable<int> idx) {
+    final list = idx.map((i) => songs[i]).toList();
+    list.sort((a, b) => (b.listens ?? 0).compareTo(a.listens ?? 0));
+    return list;
+  }
+
+  /// Songs in a category, most listened first.
+  List<Song> songsFor(String tag) {
+    final cached = _sortedCache[tag];
+    if (cached != null) return cached;
+    List<Song> result;
+    switch (tag) {
+      case 'c:top':
+        result = _byListens(Iterable<int>.generate(songs.length)).take(500).toList();
+        break;
+      case 'c:trending':
+        result = _byListens([
+          for (var i = 0; i < songs.length; i++)
+            if ((int.tryParse(songs[i].id) ?? 0) >= _trendingThreshold) i,
+        ]).take(300).toList();
+        break;
+      case 'c:classics':
+        result = _byListens({...?_tagIndex['e:golden'], ...?_tagIndex['e:80s']}).take(500).toList();
+        break;
+      default:
+        result = _byListens(_tagIndex[tag] ?? const <int>[]);
+    }
+    _sortedCache[tag] = result;
+    return result;
+  }
+
+  int countFor(String tag) => tag.startsWith('c:') ? songsFor(tag).length : (_tagIndex[tag]?.length ?? 0);
+
+  /// Newest songs in a category (highest ids first).
+  List<Song> newestFor(String tag, {int limit = 40}) {
+    final base = tag.startsWith('c:') ? songsFor(tag) : (_tagIndex[tag] ?? const <int>[]).map((i) => songs[i]).toList();
+    final list = List<Song>.of(base)..sort((a, b) => (int.tryParse(b.id) ?? 0).compareTo(int.tryParse(a.id) ?? 0));
+    return list.take(limit).toList();
+  }
+
+  /// Singers with the most listens within a category.
+  List<Singer> topSingersFor(String tag, {int limit = 20}) {
+    final totals = <String, int>{};
+    for (final s in songsFor(tag)) {
+      final id = s.singerId;
+      if (id == null) continue;
+      totals[id] = (totals[id] ?? 0) + (s.listens ?? 0);
+    }
+    final ids = totals.keys.toList()..sort((a, b) => totals[b]!.compareTo(totals[a]!));
+    return ids.map((id) => singers[id]).whereType<Singer>().take(limit).toList();
+  }
+
+  List<Song> songsOfSinger(String singerId) => (_singerSongs[singerId] ?? const <int>[]).map((i) => songs[i]).toList();
+
+  Set<String> tagsOfSong(String songId) {
+    final i = _songIndexById[songId];
+    return i == null ? <String>{} : Set<String>.of(_songTags[i]);
+  }
+
+  bool hasSong(String songId) => _songIndexById.containsKey(songId);
+
+  SingerProfile? profileOf(String singerId) => _profiles[singerId];
+
+  /// Tags of a singer, for chips on the singer page.
+  List<String> singerTags(String singerId) {
+    final p = _profiles[singerId];
+    if (p == null) return const [];
+    return [
+      ...p.regions.map((r) => 'r:$r'),
+      ...p.styles.map((s) => 's:$s'),
+      ...p.eras.map((e) => 'e:$e'),
+    ];
+  }
+
+  // ---------------------------------------------------------------- search
+
+  List<Song> search(String query, {int limit = 80}) {
+    if (!ready) return const [];
+    final q = normalizeArabic(query);
+    if (q.isEmpty) return const [];
+    final qs = skeleton(isLatinQuery(q) ? arabiziToArabic(q) : q);
+    final scored = <MapEntry<int, int>>[];
+    for (var i = 0; i < songs.length; i++) {
+      final score = matchScorePrepared(q, qs, _searchNorm[i], _searchSkel[i]);
+      if (score > 0) scored.add(MapEntry(i, score));
+    }
+    scored.sort((a, b) {
+      final c = b.value.compareTo(a.value);
+      if (c != 0) return c;
+      return (songs[b.key].listens ?? 0).compareTo(songs[a.key].listens ?? 0);
+    });
+    return scored.take(limit).map((e) => songs[e.key]).toList();
+  }
+
+  // ---------------------------------------------------------------- your corrections
+
+  void _saveOverrides() => _prefs?.setString(_kOverrides, jsonEncode(_overrides));
+
+  /// Adds or removes one tag on one song.
+  void setSongTag(String songId, String tag, bool on) {
+    final i = _songIndexById[songId];
+    final songsMap = Map<String, dynamic>.from(_overrides['songs'] as Map? ?? {});
+    final entry = Map<String, dynamic>.from(songsMap[songId] as Map? ?? {});
+    final add = Set<String>.from(entry['add'] as List? ?? const []);
+    final rm = Set<String>.from(entry['rm'] as List? ?? const []);
+    if (on) {
+      add.add(tag);
+      rm.remove(tag);
+    } else {
+      rm.add(tag);
+      add.remove(tag);
+    }
+    songsMap[songId] = {'add': add.toList(), 'rm': rm.toList()};
+    _overrides['songs'] = songsMap;
+    _saveOverrides();
+    if (i != null) {
+      if (on) {
+        if (_songTags[i].add(tag)) (_tagIndex[tag] ??= <int>[]).add(i);
+      } else {
+        if (_songTags[i].remove(tag)) _tagIndex[tag]?.remove(i);
+      }
+      _sortedCache.clear();
+    }
+    notifyListeners();
+  }
+
+  /// Replaces a singer's region, style and era with your own choice.
+  Future<void> setSingerProfile(String singerId, SingerProfile profile) async {
+    final map = Map<String, dynamic>.from(_overrides['singers'] as Map? ?? {});
+    map[singerId] = profile.toJson();
+    _overrides['singers'] = map;
+    _saveOverrides();
+    await _rebuild(null);
+  }
+}
+
+// ==================================================================== isolate work
+
+/// Runs the heavy decoding and tagging off the main thread.
+Future<_CatalogData> _buildInBackground(Uint8List raw, String overrides) =>
+    Isolate.run(() => _buildCatalog(raw, singerProfilesData, overrides));
+
+class _Profile {
+  _Profile(this.regions, this.styles, this.eras, this.flags, this.source);
+  final List<String> regions;
+  final List<String> styles;
+  final List<String> eras;
+  final List<String> flags;
+  final String source;
+}
+
+Map<String, _Profile> _parseCurated(String data) {
+  final map = <String, _Profile>{};
+  for (final line in const LineSplitter().convert(data)) {
+    final parts = line.split('|');
+    if (parts.length < 4) continue;
+    List<String> list(String s) => s.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    final profile = _Profile(
+      list(parts[1]),
+      list(parts[2]),
+      list(parts[3]),
+      parts.length > 4 ? list(parts[4]) : const [],
+      'curated',
+    );
+    for (final name in parts[0].split('/')) {
+      final key = normalizeArabic(name);
+      if (key.isNotEmpty) map[key] = profile;
+    }
+  }
+  return map;
+}
+
+String? _decadeOf(int year) {
+  if (year < 1980) return 'golden';
+  if (year < 1990) return '80s';
+  if (year < 2000) return '90s';
+  if (year < 2010) return '00s';
+  if (year < 2020) return '10s';
+  return 'new';
+}
+
+_CatalogData _buildCatalog(Uint8List gz, String curatedData, String overridesJson) {
+  final json = jsonDecode(utf8.decode(GZipCodec().decode(gz))) as Map<String, dynamic>;
+  final overrides = jsonDecode(overridesJson) as Map<String, dynamic>;
+  final singerOverrides = Map<String, dynamic>.from(overrides['singers'] as Map? ?? {});
+  final songOverrides = Map<String, dynamic>.from(overrides['songs'] as Map? ?? {});
+  final curated = _parseCurated(curatedData);
+
+  // Singers.
+  final singerRows = (json['singers'] as List? ?? const []);
+  final singers = <Singer>[];
+  final singerCats = <String, List<String>>{};
+  for (final r in singerRows) {
+    final row = r as List;
+    final id = row[0].toString();
+    final image = row.length > 3 ? row[3] as String? : null;
+    singers.add(Singer(
+      id: id,
+      name: CatalogApi.debrand(row[1].toString()),
+      image: CatalogApi.displayImage(image),
+    ));
+    singerCats[id] = List<String>.from((row[2] as List).map((e) => e.toString()));
+  }
+  final singerById = {for (final s in singers) s.id: s};
+
+  // Album years per singer, for guessing the era.
+  final albumYears = <String, List<int>>{};
+  for (final r in (json['albums'] as List? ?? const [])) {
+    final row = r as List;
+    if (row[2] == null) continue;
+    (albumYears[row[3].toString()] ??= <int>[]).add((row[2] as num).toInt());
+  }
+
+  // Songs (with prepared title data).
+  final rows = (json['songs'] as List? ?? const []);
+  final songs = <Song>[];
+  final normTitles = <String>[];
+  final tokens = <List<Set<String>>>[];
+  final dialectCounts = <String, Map<String, int>>{};
+  for (final r in rows) {
+    final row = r as List;
+    final singerId = row[2].toString();
+    final singer = singerById[singerId];
+    final dur = (row[3] as num?)?.toInt() ?? 0;
+    final listens = (row[4] as num?)?.toInt() ?? 0;
+    final title = CatalogApi.debrand(row[1].toString());
+    songs.add(Song(
+      id: row[0].toString(),
+      title: title,
+      singer: singer?.name ?? '',
+      singerId: singerId,
+      image: singer?.image,
+      durationSec: dur > 0 ? dur : null,
+      listens: listens > 0 ? listens : null,
+    ));
+    final norm = normalizeArabic(title);
+    final tk = titleTokens(norm);
+    normTitles.add(norm);
+    tokens.add(tk);
+    countDialect(tk, dialectCounts[singerId] ??= <String, int>{});
+  }
+
+  // Thresholds for "new releases" and "trending".
+  final ids = songs.map((s) => int.tryParse(s.id) ?? 0).toList()..sort();
+  int pct(double p) => ids.isEmpty ? 0 : ids[(ids.length * p).floor().clamp(0, ids.length - 1)];
+  final newThreshold = pct(0.94);
+  final trendingThreshold = pct(0.90);
+
+  // Effective singer profiles.
+  final profiles = <String, SingerProfile>{};
+  for (final s in singers) {
+    final own = singerOverrides[s.id];
+    if (own != null) {
+      profiles[s.id] = SingerProfile.fromJson(Map<String, dynamic>.from(own as Map));
+      continue;
+    }
+    final c = curated[normalizeArabic(s.name)];
+    if (c != null) {
+      profiles[s.id] = SingerProfile(
+          regions: c.regions, styles: c.styles, eras: c.eras, flags: c.flags, source: 'curated');
+      continue;
+    }
+    final cats = singerCats[s.id] ?? const <String>[];
+    final regions = <String>[];
+    final styles = <String>[];
+    final eras = <String>[];
+    if (cats.contains('3')) regions.add('sd');
+    if (cats.contains('13')) regions.add('mag');
+    if (cats.contains('12')) {
+      regions.add('gulf');
+      styles.add('sheilat');
+    }
+    if (cats.contains('11')) regions.add('intl');
+    if (cats.contains('2')) {
+      eras.add('golden');
+      styles.add('tarab');
+    }
+    if (regions.isEmpty) {
+      final counts = dialectCounts[s.id] ?? const <String, int>{};
+      final ranked = counts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+      if (ranked.isNotEmpty && ranked.first.value >= 3) {
+        final second = ranked.length > 1 ? ranked[1].value : 0;
+        if (ranked.first.value >= second * 2) regions.add(ranked.first.key.substring(2));
+      }
+    }
+    if (eras.isEmpty) {
+      final years = albumYears[s.id];
+      if (years != null && years.isNotEmpty) {
+        years.sort();
+        final d = _decadeOf(years[years.length ~/ 2]);
+        if (d != null) eras.add(d);
+      }
+    }
+    profiles[s.id] = SingerProfile(regions: regions, styles: styles, eras: eras, source: 'auto');
+  }
+
+  // Song tags.
+  final tags = <List<String>>[];
+  final searchNorm = <String>[];
+  final searchSkel = <String>[];
+  for (var i = 0; i < songs.length; i++) {
+    final s = songs[i];
+    final p = profiles[s.singerId] ?? const SingerProfile();
+    final t = <String>{
+      ...p.regions.map((r) => 'r:$r'),
+      ...p.styles.map((x) => 's:$x'),
+      ...p.eras.map((e) => 'e:$e'),
+    };
+    final kw = p.regions.contains('intl') ? <String>{} : keywordTags(normTitles[i], tokens[i]);
+    final styles = p.styles.toSet();
+    final eras = p.eras.toSet();
+    final dur = s.durationSec ?? 0;
+    final id = int.tryParse(s.id) ?? 0;
+    final sad = kw.contains('m:sad');
+
+    for (final k in kw) {
+      if (k.startsWith('s:') || k == 'm:sad' || k == 'm:calm' || k == 'm:ramadan') t.add(k);
+    }
+    if (kw.contains('m:romantic') || (p.flags.contains('romantic') && !sad && !kw.contains('m:party'))) {
+      t.add('m:romantic');
+    }
+    if (kw.contains('m:wedding') || styles.contains('dabke')) t.add('m:wedding');
+    if (kw.contains('m:party') ||
+        styles.any(const {'mahr', 'rai', 'dabke'}.contains) ||
+        t.contains('s:remix') ||
+        (styles.contains('shaabi') && eras.any(const {'10s', 'new'}.contains))) {
+      t.add('m:party');
+    }
+    if (kw.contains('m:sahra') ||
+        (styles.contains('tarab') && eras.any(const {'golden', '80s'}.contains)) ||
+        dur >= 600 ||
+        (t.contains('s:live') && styles.contains('tarab'))) {
+      t.add('m:sahra');
+    }
+    if (p.flags.contains('calm')) t.add('m:calm');
+    if (styles.contains('nasheed')) t.add('m:ramadan');
+    if (styles.any(const {'pop', 'mahr', 'rai', 'rap', 'dabke', 'shaabi'}.contains) &&
+        !sad &&
+        (eras.any(const {'90s', '00s', '10s', 'new'}.contains) || id >= trendingThreshold) &&
+        (s.listens ?? 0) >= 10000) {
+      t.add('m:drive');
+    }
+    if (id >= newThreshold) t.add('e:new');
+    if (dur >= 900) t.add('c:long');
+
+    final own = songOverrides[s.id];
+    if (own != null) {
+      final m = Map<String, dynamic>.from(own as Map);
+      t.addAll(List<String>.from(m['add'] as List? ?? const []));
+      t.removeAll(List<String>.from(m['rm'] as List? ?? const []));
+    }
+    tags.add(t.toList());
+    final n = normalizeArabic('${s.singer} ${s.title}');
+    searchNorm.add(n);
+    searchSkel.add(skeleton(n));
+  }
+
+  return _CatalogData(
+    songs: songs,
+    singers: singers,
+    tags: tags,
+    profiles: profiles,
+    searchNorm: searchNorm,
+    searchSkel: searchSkel,
+    trendingThreshold: trendingThreshold,
+    generated: (json['generated'] ?? '').toString(),
+  );
+}

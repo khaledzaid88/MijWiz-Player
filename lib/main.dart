@@ -1,4 +1,5 @@
 import 'package:audio_service/audio_service.dart';
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import 'app.dart';
 import 'audio/audio_handler.dart';
+import 'catalog/catalog_store.dart';
 import 'data/catalog_api.dart';
 import 'data/library_store.dart';
 import 'theme/themes.dart';
@@ -25,6 +27,7 @@ Future<void> main() async {
   await themeController.load();
   final updater = Updater();
   await updater.init();
+  final catalog = CatalogStore();
 
   final handler = await AudioService.init<MijwizAudioHandler>(
     builder: () => MijwizAudioHandler(api, library),
@@ -40,6 +43,10 @@ Future<void> main() async {
     ),
   );
 
+  handler.catalog = catalog;
+  // The catalogue loads in the background so the app opens instantly.
+  unawaited(catalog.load(api));
+
   runApp(MultiProvider(
     providers: [
       Provider<CatalogApi>.value(value: api),
@@ -47,6 +54,7 @@ Future<void> main() async {
       ChangeNotifierProvider<ThemeController>.value(value: themeController),
       Provider<MijwizAudioHandler>.value(value: handler),
       ChangeNotifierProvider<Updater>.value(value: updater),
+      ChangeNotifierProvider<CatalogStore>.value(value: catalog),
     ],
     child: const MijwizApp(),
   ));

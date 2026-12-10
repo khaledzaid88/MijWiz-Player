@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'audio/audio_handler.dart';
+import 'catalog/catalog_store.dart';
+import 'data/catalog_api.dart';
 import 'theme/themes.dart';
 import 'update/update_ui.dart';
 import 'update/updater.dart';
@@ -93,9 +95,12 @@ class _AppShellState extends State<AppShell> {
 
   Future<void> _autoUpdateCheck() async {
     final updater = context.read<Updater>();
+    final catalog = context.read<CatalogStore>();
+    final api = context.read<CatalogApi>();
     if (!updater.autoCheckDue) return;
     final info = await updater.check();
     if (info != null && mounted) await showUpdateDialog(context, updater, info);
+    await updater.updateCatalog(catalog, api);
   }
 
   @override
@@ -116,7 +121,7 @@ class _AppShellState extends State<AppShell> {
               NavigationDestination(
                   icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'الرئيسية'),
               NavigationDestination(
-                  icon: Icon(Icons.search_rounded), selectedIcon: Icon(Icons.manage_search_rounded), label: 'بحث'),
+                  icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore_rounded), label: 'اكتشف'),
               NavigationDestination(
                   icon: Icon(Icons.library_music_outlined),
                   selectedIcon: Icon(Icons.library_music_rounded),

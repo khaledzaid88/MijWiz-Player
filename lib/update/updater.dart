@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+
+import '../catalog/catalog_store.dart';
+import '../data/catalog_api.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -113,6 +116,47 @@ class Updater extends ChangeNotifier {
     } finally {
       checking = false;
       notifyListeners();
+    }
+  }
+
+  /// Downloads the newest weekly catalogue if it changed since the last one.
+  Future<bool> updateCatalog(CatalogStore catalog, CatalogApi api) async {
+    if (!hasToken) return false;
+    try {
+      final resp = await http
+          .get(Uri.parse('https://api.github.com/repos/$repo/releases/tags/catalog'), headers: _headers)
+          .timeout(const Duration(seconds: 20));
+      if (resp.statusCode != 200) return false;
+      final release = jsonDecode(resp.body) as Map<String, dynamic>;
+      final assets = (release['assets'] as List? ?? const []).whereType<Map>().toList();
+      final asset = assets.where((a) => a['name'] == 'catalog.json.gz').firstOrNull;
+      if (asset == null) return false;
+      final stamp = (asset['updated_at'] ?? '').toString();
+      if (stamp.isEmpty || stamp == catalog.installedStamp) return false;
+      final bytes = await _download(asset['url'].toString());
+      return catalog.installUpdate(bytes, stamp, api);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<Uint8List> _download(String assetUrl) async {
+    final client = http.Client();
+    try {
+      final first = http.Request('GET', Uri.parse(assetUrl))
+        ..followRedirects = false
+        ..headers.addAll({'Authorization': 'Bearer $_token', 'Accept': 'application/octet-stream'});
+      var resp = await client.send(first);
+      if (resp.statusCode >= 300 && resp.statusCode < 400) {
+        final location = resp.headers['location'];
+        await resp.stream.drain<void>();
+        if (location == null) throw Exception('no download link');
+        resp = await client.send(http.Request('GET', Uri.parse(location)));
+      }
+      if (resp.statusCode != 200) throw Exception('download failed (${resp.statusCode})');
+      return await resp.stream.toBytes();
+    } finally {
+      client.close();
     }
   }
 

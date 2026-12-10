@@ -7,6 +7,7 @@ import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import '../catalog/catalog_store.dart';
 import 'arabic_search.dart';
 import 'models.dart';
 
@@ -50,6 +51,7 @@ class CatalogApi {
   final Map<String, _Cached> _memory = {};
   final Map<String, Song> _songIndex = {};
   List<Singer>? _allSingers;
+  CatalogStore? _catalog;
   Future<List<Singer>>? _allSingersLoading;
   Directory? _cacheDir;
   File? _indexFile;
@@ -398,7 +400,26 @@ class CatalogApi {
 
   int get indexedSongCount => _songIndex.length;
 
+  /// Lets search and singer lookups use the full catalogue once it's loaded.
+  void attachCatalog(CatalogStore catalog) {
+    _catalog = catalog;
+    if (catalog.singers.isNotEmpty) _allSingers = catalog.singers.values.toList();
+  }
+
   List<Song> searchSongsLocal(String query, {int limit = 60}) {
+    final catalog = _catalog;
+    if (catalog != null && catalog.ready) {
+      // The catalogue knows every song; add any newer ones seen since.
+      final found = catalog.search(query, limit: limit);
+      final ids = found.map((s) => s.id).toSet();
+      for (final s in _songIndex.values) {
+        if (found.length >= limit + 20) break;
+        if (!ids.contains(s.id) && !catalog.hasSong(s.id) && matchScore(query, '${s.singer} ${s.title}') > 0) {
+          found.add(s);
+        }
+      }
+      return found;
+    }
     final scored = <MapEntry<Song, int>>[];
     for (final s in _songIndex.values) {
       final a = matchScore(query, s.title);

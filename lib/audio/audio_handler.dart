@@ -5,6 +5,8 @@ import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart' as session;
 import 'package:just_audio/just_audio.dart';
 
+import '../catalog/catalog_store.dart';
+import '../catalog/taxonomy.dart';
 import '../data/catalog_api.dart';
 import '../data/library_store.dart';
 import '../data/models.dart';
@@ -17,6 +19,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   final CatalogApi api;
+  CatalogStore? catalog;
   final LibraryStore library;
   final AudioPlayer _player = AudioPlayer();
   final StreamController<String> _errors = StreamController<String>.broadcast();
@@ -370,6 +373,13 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
           MediaItem(id: 'recent', title: 'استمعت مؤخراً', playable: false),
           MediaItem(id: 'playlists', title: 'قوائم التشغيل', playable: false),
           MediaItem(id: 'latest', title: 'أحدث الأغاني', playable: false),
+          if (catalog?.ready ?? false) MediaItem(id: 'browse', title: 'اكتشف', playable: false),
+        ];
+      case 'browse':
+        return [
+          for (final c in allCategories)
+            if (c.dimension == Dimension.mood || c.dimension == Dimension.chart || c.dimension == Dimension.region)
+              if ((catalog?.countFor(c.tag) ?? 0) > 0) MediaItem(id: 'tag:${c.tag}', title: c.nameAr, playable: false),
         ];
       case AudioService.recentRootId:
         final last = currentSong ?? (library.recent.isEmpty ? null : library.recent.first);
@@ -394,6 +404,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
         return [];
       }
     }
+    if (ctx.startsWith('tag:')) return (catalog?.songsFor(ctx.substring(4)) ?? const <Song>[]).take(200).toList();
     if (ctx.startsWith('pl:')) return List.of(library.playlistById(ctx.substring(3))?.songs ?? const <Song>[]);
     return [];
   }

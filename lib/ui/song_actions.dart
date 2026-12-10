@@ -6,6 +6,7 @@ import '../data/library_store.dart';
 import '../data/models.dart';
 import '../theme/themes.dart';
 import 'screens/singer_screen.dart';
+import 'tag_editor.dart';
 import 'widgets/artwork.dart';
 import 'widgets/common.dart';
 
@@ -63,6 +64,14 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
               onTap: () {
                 close();
                 showAddToPlaylist(context, song);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.sell_outlined),
+              title: const Text('تعديل التصنيف (المزاج، النوع…)'),
+              onTap: () {
+                close();
+                showSongTagEditor(context, song);
               },
             ),
             if (playlistId != null)
