@@ -137,7 +137,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Center(child: MijLockup(iconSize: 64)),
           ),
           Center(
-            child: Text('الإصدار ${context.watch<Updater>().currentVersion}',
+            child: Text('الإصدار ${context.watch<Updater>().currentBuild}',
                 style: TextStyle(color: t.muted, fontSize: 12)),
           ),
         ],

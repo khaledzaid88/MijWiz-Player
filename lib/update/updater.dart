@@ -46,8 +46,12 @@ class Updater extends ChangeNotifier {
     _token = _prefs.getString(_kToken);
     try {
       final info = await PackageInfo.fromPlatform();
-      currentBuild = int.tryParse(info.buildNumber) ?? 0;
       currentVersion = info.version;
+      // The version name is "1.0.<build>". The version code can't be used as is:
+      // Flutter adds 1000 × (chip type) to it in per-chip APKs (arm64 → +2000).
+      final fromName = int.tryParse(info.version.split('.').last);
+      final code = int.tryParse(info.buildNumber) ?? 0;
+      currentBuild = fromName ?? (code % 1000);
     } catch (_) {}
   }
 

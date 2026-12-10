@@ -144,19 +144,7 @@ class UpdateSettingsSection extends StatelessWidget {
                 }
               },
             ),
-            // Only needed if the repository is made private again.
-            ExpansionTile(
-              leading: const Icon(Icons.key_rounded),
-              title: const Text('متقدم'),
-              children: [
-                ListTile(
-                  title: Text(updater.hasToken ? 'تغيير مفتاح GitHub' : 'إضافة مفتاح GitHub (للمستودع الخاص فقط)'),
-                  onTap: () => showTokenDialog(context, updater),
-                ),
-                if (updater.hasToken)
-                  ListTile(title: const Text('حذف المفتاح'), onTap: updater.clearToken),
-              ],
-            ),
+
           ],
         );
       },
