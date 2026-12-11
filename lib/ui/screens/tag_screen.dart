@@ -44,9 +44,9 @@ class TagScreen extends StatelessWidget {
       if (shuffle) {
         // A shuffled mix of the most listened part of the category.
         final pool = songs.take(400).toList()..shuffle(Random());
-        handler.playSongs(pool.take(150).toList());
+        handler.playSongs(pool.take(150).toList(), inspirationTag: category.tag);
       } else {
-        handler.playSongs(songs.take(200).toList());
+        handler.playSongs(songs.take(200).toList(), inspirationTag: category.tag);
       }
     }
 
@@ -133,14 +133,14 @@ class TagScreen extends StatelessWidget {
           ),
           SliverList.builder(
             itemCount: min(top.length, 20),
-            itemBuilder: (context, i) => SongTile(song: top[i], onTap: () => handler.playSongs(top, startIndex: i)),
+            itemBuilder: (context, i) => SongTile(song: top[i], onTap: () => handler.playSongs(top, startIndex: i, inspirationTag: category.tag)),
           ),
           if (newest.isNotEmpty) ...[
             const SliverToBoxAdapter(child: SectionHeader('الأحدث')),
             SliverList.builder(
               itemCount: newest.length,
               itemBuilder: (context, i) =>
-                  SongTile(song: newest[i], onTap: () => handler.playSongs(newest, startIndex: i)),
+                  SongTile(song: newest[i], onTap: () => handler.playSongs(newest, startIndex: i, inspirationTag: category.tag)),
             ),
           ],
           const SliverToBoxAdapter(child: SizedBox(height: 24)),

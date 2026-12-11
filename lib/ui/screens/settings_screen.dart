@@ -84,6 +84,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
           ),
+          const SectionHeader('التشغيل'),
+          SwitchListTile(
+            secondary: const Icon(Icons.auto_awesome_rounded),
+            title: const Text('أغانٍ مشابهة بعد انتهاء القائمة'),
+            subtitle: Text('عندما تنتهي القائمة يكمل التشغيل بأغانٍ تشبهها، دون أن تختلط بها',
+                style: TextStyle(color: t.muted, fontSize: 12.5)),
+            value: context.watch<LibraryStore>().autoplay,
+            activeColor: t.accent,
+            onChanged: (v) => context.read<LibraryStore>().autoplay = v,
+          ),
           const SectionHeader('التشغيل في الخلفية'),
           ListTile(
             leading: Icon(

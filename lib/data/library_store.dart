@@ -21,6 +21,7 @@ class LibraryStore extends ChangeNotifier {
   static const _kPlaylists = 'lib_playlists';
   static const _kCounts = 'lib_counts';
   static const _kHiddenAlbums = 'lib_hidden_albums';
+  static const _kAutoplay = 'autoplay_similar';
 
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
@@ -88,6 +89,16 @@ class LibraryStore extends ChangeNotifier {
       liked.insert(0, song);
     }
     _writeSongs(_kLiked, liked);
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------- autoplay
+
+  /// Play similar songs after a list ends (on by default).
+  bool get autoplay => _prefs.getBool(_kAutoplay) ?? true;
+
+  set autoplay(bool on) {
+    _prefs.setBool(_kAutoplay, on);
     notifyListeners();
   }
 

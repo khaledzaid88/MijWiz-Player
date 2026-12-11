@@ -308,8 +308,7 @@ void _showQueue(BuildContext context, MijwizAudioHandler handler) {
                   itemBuilder: (ctx, i) {
                     final s = songs[i];
                     final isCurrent = i == current;
-                    return ListTile(
-                      key: ValueKey('q-$i-${s.id}'),
+                    final tile = ListTile(
                       leading: Artwork(url: ctx.read<CatalogStore>().imageForSong(s), size: 42, label: s.title),
                       title: Text(s.title,
                           maxLines: 1,
@@ -326,6 +325,25 @@ void _showQueue(BuildContext context, MijwizAudioHandler handler) {
                               onPressed: () => handler.removeFromQueue(i),
                             ),
                       onTap: () => handler.skipToQueueItem(i),
+                    );
+                    if (i != handler.autoplayFrom) return KeyedSubtree(key: ValueKey('q-$i-${s.id}'), child: tile);
+                    return Column(
+                      key: ValueKey('q-$i-${s.id}'),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                          child: Row(
+                            children: [
+                              Icon(Icons.auto_awesome_rounded, size: 18, color: t.accent),
+                              const SizedBox(width: 8),
+                              Text('مقترحة لك بعد انتهاء القائمة',
+                                  style: TextStyle(color: t.accent, fontWeight: FontWeight.w700)),
+                            ],
+                          ),
+                        ),
+                        tile,
+                      ],
                     );
                   },
                 ),

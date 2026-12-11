@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -282,6 +283,74 @@ class CatalogStore extends ChangeNotifier {
       return singerImage(singerId: songs[i].singerId, singerName: songs[i].singer);
     }
     return singerImage(singerId: s.singerId, singerName: s.singer);
+  }
+
+  // ---------------------------------------------------------------- similar songs
+
+  /// Songs that fit the spirit of [seed] (a playlist, category or singer's songs):
+  /// the same moods, regions, styles and eras, with a bonus for the seed's
+  /// singers and for popular songs. [tag] limits the choice to one category.
+  List<Song> similarTo(List<Song> seed, {String? tag, Set<String> exclude = const {}, int count = 25}) {
+    if (!ready) return const [];
+    final tagCounts = <String, int>{};
+    final singerCounts = <String, int>{};
+    for (final s in seed) {
+      final i = _songIndexById[s.id];
+      final tags = i != null ? _songTags[i] : singerTags(s.singerId ?? '').toSet();
+      for (final t in tags) {
+        if (t.startsWith('c:')) continue;
+        tagCounts[t] = (tagCounts[t] ?? 0) + 1;
+      }
+      final sid = i != null ? songs[i].singerId : s.singerId;
+      if (sid != null) singerCounts[sid] = (singerCounts[sid] ?? 0) + 1;
+    }
+    if (tagCounts.isEmpty && singerCounts.isEmpty && tag == null) return const [];
+
+    // Where to look.
+    Iterable<int> pool;
+    if (tag != null && tag.startsWith('c:')) {
+      pool = songsFor(tag).map((s) => _songIndexById[s.id]).whereType<int>();
+    } else if (tag != null) {
+      pool = _tagIndex[tag] ?? const <int>[];
+    } else {
+      final top = tagCounts.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+      final idx = <int>{};
+      for (final e in top.take(3)) {
+        idx.addAll(_tagIndex[e.key] ?? const <int>[]);
+      }
+      for (final sid in singerCounts.keys) {
+        idx.addAll(_singerSongs[sid] ?? const <int>[]);
+      }
+      pool = idx;
+    }
+
+    final n = seed.isEmpty ? 1 : seed.length;
+    final scored = <MapEntry<int, double>>[];
+    for (final i in pool) {
+      final s = songs[i];
+      if (exclude.contains(s.id)) continue;
+      var score = 0.0;
+      for (final t in _songTags[i]) {
+        final c = tagCounts[t];
+        if (c != null) score += c / n;
+      }
+      if (singerCounts.containsKey(s.singerId)) score += 0.6;
+      score += log(1 + (s.listens ?? 0)) / 12;
+      scored.add(MapEntry(i, score));
+    }
+    scored.sort((a, b) => b.value.compareTo(a.value));
+    // Variety: shuffle the best matches and allow at most 3 songs per singer.
+    final best = scored.take(max(count * 6, 120)).map((e) => songs[e.key]).toList()..shuffle(Random());
+    final perSinger = <String, int>{};
+    final out = <Song>[];
+    for (final s in best) {
+      final k = s.singerId ?? s.singer;
+      if ((perSinger[k] ?? 0) >= 3) continue;
+      perSinger[k] = (perSinger[k] ?? 0) + 1;
+      out.add(s);
+      if (out.length >= count) break;
+    }
+    return out;
   }
 
   // ---------------------------------------------------------------- search
