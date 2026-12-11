@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/download_store.dart';
 import '../../data/library_store.dart';
 import '../../data/models.dart';
 import '../../theme/themes.dart';
@@ -100,6 +101,18 @@ class _LibraryScreenState extends State<LibraryScreen> {
             onTap: () =>
                 Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SongListScreen.recent())),
           ),
+          Builder(builder: (context) {
+            final dl = context.watch<DownloadStore>();
+            return tile(
+              leading: box(Icons.download_for_offline_rounded),
+              title: 'التنزيلات',
+              subtitle: dl.count == 0
+                  ? 'استمع دون إنترنت'
+                  : '${dl.count} أغنية • ${formatBytes(dl.totalBytes)}${dl.busy ? ' • جاري التنزيل' : ''}',
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => const SongListScreen.downloads())),
+            );
+          }),
           if (playlists.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),

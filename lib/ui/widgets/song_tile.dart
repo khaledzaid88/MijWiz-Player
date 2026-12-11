@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../catalog/catalog_store.dart';
 import '../../audio/audio_handler.dart';
+import '../../data/download_store.dart';
 import '../../data/models.dart';
 import '../../theme/themes.dart';
 import '../song_actions.dart';
@@ -67,14 +68,36 @@ class SongTile extends StatelessWidget {
               fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
             ),
           ),
-          subtitle: details.isEmpty
-              ? null
-              : Text(
-                  details.join(' • '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: t.muted, fontSize: 12.5),
+          subtitle: Builder(builder: (context) {
+            final dl = context.watch<DownloadStore>();
+            final saved = dl.isDownloaded(song.id);
+            final queued = !saved && dl.isQueued(song.id);
+            if (details.isEmpty && !saved && !queued) return const SizedBox.shrink();
+            return Row(
+              children: [
+                if (saved) ...[
+                  Icon(Icons.download_done_rounded, size: 14, color: t.accent),
+                  const SizedBox(width: 4),
+                ],
+                if (queued) ...[
+                  SizedBox(
+                    width: 12,
+                    height: 12,
+                    child: CircularProgressIndicator(strokeWidth: 1.6, value: dl.progress[song.id]),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Expanded(
+                  child: Text(
+                    details.join(' • '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: t.muted, fontSize: 12.5),
+                  ),
                 ),
+              ],
+            );
+          }),
           trailing: IconButton(
             icon: const Icon(Icons.more_vert_rounded),
             tooltip: 'خيارات',

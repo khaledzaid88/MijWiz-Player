@@ -4,10 +4,12 @@ import 'dart:math';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart' as session;
 import 'package:just_audio/just_audio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../catalog/catalog_store.dart';
 import '../catalog/taxonomy.dart';
 import '../data/catalog_api.dart';
+import '../data/download_store.dart';
 import '../data/library_store.dart';
 import '../data/models.dart';
 
@@ -21,7 +23,12 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   final CatalogApi api;
   CatalogStore? catalog;
   final LibraryStore library;
-  final AudioPlayer _player = AudioPlayer();
+  /// The phone's equalizer, applied to everything MijWiz plays (Android).
+  final AndroidEqualizer equalizer = AndroidEqualizer();
+  late final AudioPlayer _player = AudioPlayer(
+    audioPipeline: AudioPipeline(androidAudioEffects: [equalizer]),
+  );
+  DownloadStore? downloads;
   final StreamController<String> _errors = StreamController<String>.broadcast();
 
   List<Song> _songs = [];
@@ -68,6 +75,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       },
     );
     _player.playingStream.listen((_) => _broadcast());
+    _player.positionStream.listen(_watchFade);
     _player.processingStateStream.listen((state) {
       if (state == ProcessingState.completed) _onCompleted();
     });
@@ -220,21 +228,40 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     mediaItem.add(toMediaItem(song));
     _broadcast();
     try {
-      if (_player.playing) await _player.pause();
-      final resolved = await api.resolveSong(song);
-      if (token != _loadToken) return;
-      _songs[i] = resolved;
-      final ui = _unshuffled?.indexOf(resolved) ?? -1;
-      if (ui >= 0) _unshuffled![ui] = resolved;
-      mediaItem.add(toMediaItem(resolved));
-      _publishQueue();
-      await _player.setAudioSource(
-        AudioSource.uri(Uri.parse(resolved.audioUrl!), headers: CatalogApi.audioHeaders, tag: resolved.id),
-      );
+      if (_player.playing) await _fadeOutAndPause();
+      _cancelRamp();
+      _fadingOut = false;
+      final local = downloads?.pathOf(song.id);
+      Song resolved;
+      if (local != null) {
+        // Downloaded: plays from the phone, no internet needed.
+        resolved = song;
+        await _player.setAudioSource(AudioSource.file(local, tag: song.id));
+      } else {
+        resolved = await api.resolveSong(song);
+        if (token != _loadToken) return;
+        _songs[i] = resolved;
+        final ui = _unshuffled?.indexOf(resolved) ?? -1;
+        if (ui >= 0) _unshuffled![ui] = resolved;
+        mediaItem.add(toMediaItem(resolved));
+        _publishQueue();
+        await _player.setAudioSource(
+          AudioSource.uri(Uri.parse(resolved.audioUrl!), headers: CatalogApi.audioHeaders, tag: resolved.id),
+        );
+      }
       if (token != _loadToken) return;
       _loading = false;
       _errorsInRow = 0;
-      unawaited(_player.play());
+      unawaited(_applySavedEqualizer());
+      final fade = library.fadeSeconds;
+      if (fade > 0) {
+        await _player.setVolume(0);
+        unawaited(_player.play());
+        unawaited(_ramp(1, Duration(seconds: fade)));
+      } else {
+        await _player.setVolume(1);
+        unawaited(_player.play());
+      }
       library.addRecent(resolved);
       unawaited(_prefetch(i + 1));
     } catch (e) {
@@ -257,6 +284,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
 
   Future<void> _prefetch(int i) async {
     if (i < 0 || i >= _songs.length || _songs[i].audioUrl != null) return;
+    if (downloads?.isDownloaded(_songs[i].id) ?? false) return;
     try {
       final r = await api.resolveSong(_songs[i]);
       if (i < _songs.length && _songs[i].id == r.id) _songs[i] = r;
@@ -267,6 +295,15 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     if (_handlingCompletion) return;
     _handlingCompletion = true;
     try {
+      if (_sleepAfterSong) {
+        // Sleep timer set to "end of this song".
+        _sleepAfterSong = false;
+        _sleepChanged.add(null);
+        await _player.pause();
+        await _player.seek(Duration.zero);
+        await _player.setVolume(1);
+        return;
+      }
       if (_repeat == AudioServiceRepeatMode.one) {
         await _player.seek(Duration.zero);
         unawaited(_player.play());
@@ -311,7 +348,14 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   @override
-  Future<void> seek(Duration position) => _player.seek(position);
+  Future<void> seek(Duration position) async {
+    if (_fadingOut) {
+      _cancelRamp();
+      _fadingOut = false;
+      await _player.setVolume(1);
+    }
+    await _player.seek(position);
+  }
 
   @override
   Future<void> skipToNext() async {
@@ -413,6 +457,145 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     if (!_player.playing) await stop();
   }
 
+  // ---------------------------------------------------------------- fades
+
+  Timer? _rampTimer;
+  Completer<void>? _rampDone;
+  bool _fadingOut = false;
+
+  void _cancelRamp() {
+    _rampTimer?.cancel();
+    _rampTimer = null;
+    if (_rampDone != null && !_rampDone!.isCompleted) _rampDone!.complete();
+    _rampDone = null;
+  }
+
+  /// Moves the volume smoothly to [target] over [over].
+  Future<void> _ramp(double target, Duration over) {
+    _cancelRamp();
+    final done = Completer<void>();
+    _rampDone = done;
+    final start = _player.volume;
+    final steps = max(1, over.inMilliseconds ~/ 100);
+    var step = 0;
+    _rampTimer = Timer.periodic(const Duration(milliseconds: 100), (t) {
+      step++;
+      final v = start + (target - start) * (step / steps);
+      _player.setVolume(v.clamp(0.0, 1.0).toDouble());
+      if (step >= steps) {
+        t.cancel();
+        if (!done.isCompleted) done.complete();
+      }
+    });
+    return done.future;
+  }
+
+  /// Fades the end of a song out when "smooth transitions" is on.
+  void _watchFade(Duration pos) {
+    final fade = library.fadeSeconds;
+    final d = _player.duration;
+    if (fade <= 0 || d == null || !_player.playing || _fadingOut) return;
+    if (d.inSeconds < fade * 3 || _repeat == AudioServiceRepeatMode.one || _sleepAfterSong) return;
+    final remaining = d - pos;
+    if (remaining <= Duration(seconds: fade) && remaining > Duration.zero) {
+      _fadingOut = true;
+      unawaited(_ramp(0, remaining));
+    }
+  }
+
+  Future<void> _fadeOutAndPause() async {
+    final fade = library.fadeSeconds;
+    if (fade > 0 && _player.volume > 0.05 && !_fadingOut) {
+      await _ramp(0, Duration(milliseconds: min(800, fade * 250)));
+    }
+    await _player.pause();
+  }
+
+  // ---------------------------------------------------------------- sleep timer
+
+  Timer? _sleepTimer;
+  DateTime? _sleepAt;
+  bool _sleepAfterSong = false;
+  final StreamController<void> _sleepChanged = StreamController<void>.broadcast();
+
+  /// Fires whenever the sleep timer is set, changed or finished.
+  Stream<void> get sleepChanges => _sleepChanged.stream;
+  DateTime? get sleepAt => _sleepAt;
+  bool get sleepAfterSong => _sleepAfterSong;
+  bool get sleepActive => _sleepAt != null || _sleepAfterSong;
+
+  /// [after] = stop after this long; [endOfSong] = stop when the current song ends;
+  /// both null/false = cancel.
+  void setSleepTimer({Duration? after, bool endOfSong = false}) {
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    _sleepAt = null;
+    _sleepAfterSong = endOfSong;
+    if (after != null) {
+      _sleepAt = DateTime.now().add(after);
+      _sleepTimer = Timer(after, _sleepNow);
+    }
+    _sleepChanged.add(null);
+  }
+
+  Future<void> _sleepNow() async {
+    _sleepTimer = null;
+    _sleepAt = null;
+    _sleepChanged.add(null);
+    if (_player.playing) {
+      await _ramp(0, const Duration(seconds: 8)); // gentle fade-out
+      await _player.pause();
+    }
+    _cancelRamp();
+    _fadingOut = false;
+    await _player.setVolume(1);
+  }
+
+  // ---------------------------------------------------------------- equalizer
+
+  static const _kEqOn = 'eq_enabled';
+  static const _kEqGains = 'eq_gains';
+  static const _kEqPreset = 'eq_preset';
+  bool _eqApplied = false;
+
+  /// Applies the saved equalizer once the audio output exists.
+  Future<void> _applySavedEqualizer() async {
+    if (_eqApplied) return;
+    _eqApplied = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final on = prefs.getBool(_kEqOn) ?? false;
+      final gains = (prefs.getStringList(_kEqGains) ?? const []).map(double.tryParse).toList();
+      final params = await equalizer.parameters.timeout(const Duration(seconds: 5));
+      for (var i = 0; i < params.bands.length && i < gains.length; i++) {
+        final g = gains[i];
+        if (g != null) await params.bands[i].setGain(g.clamp(params.minDecibels, params.maxDecibels).toDouble());
+      }
+      await equalizer.setEnabled(on);
+    } catch (_) {
+      _eqApplied = false; // try again with the next song
+    }
+  }
+
+  /// Saves and applies equalizer settings (called by the equalizer screen).
+  Future<void> saveEqualizer({required bool enabled, required List<double> gains, String? preset}) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kEqOn, enabled);
+    await prefs.setStringList(_kEqGains, gains.map((g) => g.toStringAsFixed(2)).toList());
+    if (preset != null) {
+      await prefs.setString(_kEqPreset, preset);
+    } else {
+      await prefs.remove(_kEqPreset);
+    }
+    await equalizer.setEnabled(enabled);
+  }
+
+  Future<String?> savedEqualizerPreset() async =>
+      (await SharedPreferences.getInstance()).getString(_kEqPreset);
+
+  Future<bool> savedEqualizerEnabled() async =>
+      (await SharedPreferences.getInstance()).getBool(_kEqOn) ?? false;
+
   // ---------------------------------------------------------------- Android Auto
 
   @override
@@ -423,6 +606,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
           MediaItem(id: 'liked', title: 'الأغاني المفضلة', playable: false),
           MediaItem(id: 'recent', title: 'استمعت مؤخراً', playable: false),
           MediaItem(id: 'playlists', title: 'قوائم التشغيل', playable: false),
+          if ((downloads?.count ?? 0) > 0) MediaItem(id: 'downloads', title: 'التنزيلات', playable: false),
           MediaItem(id: 'latest', title: 'أحدث الأغاني', playable: false),
           if (catalog?.ready ?? false) MediaItem(id: 'browse', title: 'اكتشف', playable: false),
         ];
@@ -448,6 +632,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<List<Song>> _listForContext(String ctx) async {
     if (ctx == 'liked') return List.of(library.liked);
     if (ctx == 'recent') return List.of(library.recent);
+    if (ctx == 'downloads') return List.of(downloads?.songs ?? const <Song>[]);
     if (ctx == 'latest') {
       try {
         return await api.latestSongs();

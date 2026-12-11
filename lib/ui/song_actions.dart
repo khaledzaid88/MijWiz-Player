@@ -6,6 +6,8 @@ import '../audio/audio_handler.dart';
 import '../data/library_store.dart';
 import '../data/models.dart';
 import '../theme/themes.dart';
+import '../data/download_store.dart';
+import 'screens/poster_screen.dart';
 import 'screens/singer_screen.dart';
 import 'tag_editor.dart';
 import 'widgets/artwork.dart';
@@ -23,7 +25,8 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
       final liked = library.isLiked(song.id);
       void close() => Navigator.of(sheetContext).pop();
       return SafeArea(
-        child: Column(
+        child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
@@ -39,6 +42,48 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
               onTap: () {
                 library.toggleLike(song);
                 close();
+              },
+            ),
+            Builder(builder: (_) {
+              final dl = sheetContext.watch<DownloadStore>();
+              if (dl.isDownloaded(song.id)) {
+                return ListTile(
+                  leading: Icon(Icons.download_done_rounded, color: t.accent),
+                  title: const Text('حذف من التنزيلات'),
+                  onTap: () {
+                    dl.remove(song.id);
+                    close();
+                  },
+                );
+              }
+              final p = dl.progress[song.id];
+              return ListTile(
+                leading: const Icon(Icons.download_rounded),
+                title: Text(dl.isQueued(song.id)
+                    ? 'جاري التنزيل${p == null ? '…' : ' ${(p * 100).round()}%'}'
+                    : 'تنزيل للاستماع دون إنترنت'),
+                onTap: dl.isQueued(song.id)
+                    ? null
+                    : () {
+                        dl.enqueue([song]);
+                        close();
+                      },
+              );
+            }),
+            ListTile(
+              leading: const Icon(Icons.share_rounded),
+              title: const Text('مشاركة'),
+              onTap: () {
+                close();
+                shareSongText(song);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.image_outlined),
+              title: const Text('صورة للمشاركة (ستوري)'),
+              onTap: () {
+                close();
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PosterScreen(song: song)));
               },
             ),
             ListTile(
@@ -97,6 +142,7 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
               ),
             const SizedBox(height: 8),
           ],
+        ),
         ),
       );
     },

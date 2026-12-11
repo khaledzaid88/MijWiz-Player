@@ -22,6 +22,7 @@ class LibraryStore extends ChangeNotifier {
   static const _kCounts = 'lib_counts';
   static const _kHiddenAlbums = 'lib_hidden_albums';
   static const _kAutoplay = 'autoplay_similar';
+  static const _kFade = 'fade_seconds';
 
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
@@ -99,6 +100,14 @@ class LibraryStore extends ChangeNotifier {
 
   set autoplay(bool on) {
     _prefs.setBool(_kAutoplay, on);
+    notifyListeners();
+  }
+
+  /// Seconds of fade between songs (0 = off).
+  int get fadeSeconds => _prefs.getInt(_kFade) ?? 0;
+
+  set fadeSeconds(int s) {
+    _prefs.setInt(_kFade, s);
     notifyListeners();
   }
 

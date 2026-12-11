@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'audio/audio_handler.dart';
 import 'catalog/catalog_store.dart';
 import 'data/catalog_api.dart';
+import 'data/download_store.dart';
 import 'theme/themes.dart';
 import 'update/update_ui.dart';
 import 'update/updater.dart';
@@ -57,6 +58,9 @@ class _AppShellState extends State<AppShell> {
       if (mounted) await _autoUpdateCheck();
     });
     context.read<MijwizAudioHandler>().errors.listen((msg) {
+      if (mounted) showMessage(context, msg);
+    });
+    context.read<DownloadStore>().messages.listen((msg) {
       if (mounted) showMessage(context, msg);
     });
   }

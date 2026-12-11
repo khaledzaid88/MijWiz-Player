@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../catalog/catalog_store.dart';
 import '../../audio/audio_handler.dart';
 import '../../data/catalog_api.dart';
+import '../../data/download_store.dart';
 import '../../data/library_store.dart';
 import '../../data/models.dart';
 import '../../theme/themes.dart';
@@ -91,7 +92,29 @@ class _AlbumScreenState extends State<AlbumScreen> {
                     PlayShuffleRow(
                       onPlay: songs.isEmpty ? null : () => handler.playSongs(songs),
                       onShuffle: songs.isEmpty ? null : () => handler.playSongs(songs, shuffle: true),
-                      trailing: SortButton(value: _sort, onChanged: (s) => setState(() => _sort = s)),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Builder(builder: (context) {
+                            final dl = context.watch<DownloadStore>();
+                            final missing = songs.where((s) => !dl.isDownloaded(s.id)).toList();
+                            return IconButton(
+                              tooltip: missing.isEmpty ? 'الألبوم منزّل' : 'تنزيل الألبوم',
+                              icon: Icon(
+                                missing.isEmpty ? Icons.download_done_rounded : Icons.download_for_offline_outlined,
+                                color: missing.isEmpty ? t.accent : null,
+                              ),
+                              onPressed: missing.isEmpty || songs.isEmpty
+                                  ? null
+                                  : () {
+                                      final n = dl.enqueue(missing);
+                                      if (n > 0) showMessage(context, 'جاري تنزيل $n أغنية…');
+                                    },
+                            );
+                          }),
+                          SortButton(value: _sort, onChanged: (s) => setState(() => _sort = s)),
+                        ],
+                      ),
                     ),
                   ],
                 );

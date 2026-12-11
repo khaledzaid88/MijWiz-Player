@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/download_store.dart';
 import '../../data/library_store.dart';
+import 'equalizer_screen.dart';
+import 'song_list_screen.dart';
 import '../../theme/themes.dart';
 import '../../update/update_ui.dart';
 import '../../update/updater.dart';
@@ -94,6 +97,63 @@ class _SettingsScreenState extends State<SettingsScreen> {
             activeColor: t.accent,
             onChanged: (v) => context.read<LibraryStore>().autoplay = v,
           ),
+          Builder(builder: (context) {
+            final lib = context.watch<LibraryStore>();
+            final s = lib.fadeSeconds;
+            return ListTile(
+              leading: const Icon(Icons.graphic_eq_rounded),
+              title: const Text('انتقال ناعم بين الأغاني'),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(s == 0 ? 'متوقف' : 'تخفت الأغنية في آخر $s ثوانٍ وتبدأ التالية تدريجياً',
+                      style: TextStyle(color: t.muted, fontSize: 12.5)),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Slider(
+                      min: 0,
+                      max: 10,
+                      divisions: 10,
+                      value: s.toDouble(),
+                      label: s == 0 ? 'متوقف' : '$s ث',
+                      onChanged: (v) => lib.fadeSeconds = v.round(),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+          ListTile(
+            leading: const Icon(Icons.equalizer_rounded),
+            title: const Text('المعادل الصوتي'),
+            subtitle: Text('طرب، صوت واضح، بيس، سهرة، سيارة…', style: TextStyle(color: t.muted, fontSize: 12.5)),
+            onTap: () =>
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EqualizerScreen())),
+          ),
+          const SectionHeader('التنزيلات'),
+          Builder(builder: (context) {
+            final dl = context.watch<DownloadStore>();
+            return Column(
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.wifi_rounded),
+                  title: const Text('التنزيل عبر Wi-Fi فقط'),
+                  subtitle: Text('لحماية باقة الإنترنت في الهاتف', style: TextStyle(color: t.muted, fontSize: 12.5)),
+                  value: dl.wifiOnly,
+                  activeColor: t.accent,
+                  onChanged: (v) => dl.wifiOnly = v,
+                ),
+                ListTile(
+                  leading: const Icon(Icons.sd_storage_rounded),
+                  title: const Text('المساحة المستخدمة'),
+                  subtitle: Text('${dl.count} أغنية • ${formatBytes(dl.totalBytes)}',
+                      style: TextStyle(color: t.muted, fontSize: 12.5)),
+                  onTap: () => Navigator.of(context)
+                      .push(MaterialPageRoute<void>(builder: (_) => const SongListScreen.downloads())),
+                ),
+              ],
+            );
+          }),
           const SectionHeader('التشغيل في الخلفية'),
           ListTile(
             leading: Icon(

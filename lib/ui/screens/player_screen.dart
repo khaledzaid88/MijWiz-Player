@@ -7,7 +7,10 @@ import '../../audio/audio_handler.dart';
 import '../../data/library_store.dart';
 import '../../data/models.dart';
 import '../../theme/themes.dart';
+import '../sleep_timer_sheet.dart';
 import '../song_actions.dart';
+import 'equalizer_screen.dart';
+import 'poster_screen.dart';
 import '../widgets/artwork.dart';
 import 'singer_screen.dart';
 
@@ -114,14 +117,29 @@ class PlayerScreen extends StatelessWidget {
                   _Controls(handler: handler),
                   const SizedBox(height: 12),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Row(
                       children: [
                         TextButton.icon(
                           onPressed: () => _showQueue(context, handler),
                           icon: Icon(Icons.queue_music_rounded, color: t.text),
-                          label: Text('قائمة الانتظار', style: TextStyle(color: t.text)),
+                          label: Text('الانتظار', style: TextStyle(color: t.text)),
                         ),
+                        const Spacer(),
+                        const SleepTimerButton(),
+                        IconButton(
+                          tooltip: 'المعادل الصوتي',
+                          icon: const Icon(Icons.equalizer_rounded),
+                          onPressed: () => Navigator.of(context)
+                              .push(MaterialPageRoute<void>(builder: (_) => const EqualizerScreen())),
+                        ),
+                        if (song != null)
+                          IconButton(
+                            tooltip: 'صورة للمشاركة',
+                            icon: const Icon(Icons.ios_share_rounded),
+                            onPressed: () => Navigator.of(context)
+                                .push(MaterialPageRoute<void>(builder: (_) => PosterScreen(song: song))),
+                          ),
                       ],
                     ),
                   ),
