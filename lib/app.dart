@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -8,6 +11,8 @@ import 'audio/audio_handler.dart';
 import 'catalog/catalog_store.dart';
 import 'data/catalog_api.dart';
 import 'data/download_store.dart';
+import 'data/models.dart';
+import 'ui/screens/player_screen.dart';
 import 'theme/themes.dart';
 import 'update/update_ui.dart';
 import 'update/updater.dart';
@@ -63,6 +68,28 @@ class _AppShellState extends State<AppShell> {
     context.read<DownloadStore>().messages.listen((msg) {
       if (mounted) showMessage(context, msg);
     });
+    // mijwiz://song/<id>?t=<title>&a=<singer> → play that song.
+    _links = AppLinks().uriLinkStream.listen(_openLink, onError: (_) {});
+  }
+
+  StreamSubscription<Uri>? _links;
+
+  @override
+  void dispose() {
+    _links?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _openLink(Uri uri) async {
+    if (uri.scheme != 'mijwiz' || uri.host != 'song') return;
+    final id = uri.pathSegments.isNotEmpty ? uri.pathSegments.first : uri.queryParameters['id'];
+    if (id == null || int.tryParse(id) == null) return;
+    final catalog = context.read<CatalogStore>();
+    final handler = context.read<MijwizAudioHandler>();
+    final song = catalog.songById(id) ??
+        Song(id: id, title: uri.queryParameters['t'] ?? 'أغنية', singer: uri.queryParameters['a'] ?? '');
+    await handler.playSongs([song]); // similar songs follow when it ends
+    if (mounted) openPlayer(context);
   }
 
   Future<void> _firstRun() async {

@@ -244,6 +244,11 @@ class CatalogStore extends ChangeNotifier {
 
   bool hasSong(String songId) => _songIndexById.containsKey(songId);
 
+  Song? songById(String songId) {
+    final i = _songIndexById[songId];
+    return i == null ? null : songs[i];
+  }
+
   SingerProfile? profileOf(String singerId) => _profiles[singerId];
 
   /// Tags of a singer, for chips on the singer page.

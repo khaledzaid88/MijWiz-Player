@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -15,10 +16,17 @@ import '../../theme/themes.dart';
 import '../widgets/common.dart';
 import '../widgets/mij_logo.dart';
 
+/// Web link that opens a song in MijWiz (or offers to install it).
+/// Carries only the song's number, title and singer, never the source site.
+String songLink(Song s) {
+  final q = <String, String>{'id': s.id, 't': s.title, if (s.singer.isNotEmpty) 'a': s.singer};
+  return Uri.https('khaledzaid88.github.io', '/MijWiz-Player/s/', q).toString();
+}
+
 /// Text shared with a song: never a link to the source site.
 String shareTextFor(Song s) {
   final singer = s.singer.isEmpty ? '' : ' لـ ${s.singer}';
-  return '🎶 أستمع الآن إلى «${s.title}»$singer على مِجوِز';
+  return '🎶 أستمع الآن إلى «${s.title}»$singer على مِجوِز\n${songLink(s)}';
 }
 
 Future<void> shareSongText(Song s) => Share.share(shareTextFor(s));
@@ -48,6 +56,7 @@ class _PosterScreenState extends State<PosterScreen> {
   ImageProvider? _image;
   bool _imageReady = false;
   bool _sharing = false;
+  bool _qr = true;
 
   @override
   void didChangeDependencies() {
@@ -110,7 +119,7 @@ class _PosterScreenState extends State<PosterScreen> {
                           width: 360,
                           height: 640,
                           child: _imageReady
-                              ? _Poster(song: widget.song, layout: _layout, palette: _palette, image: _image)
+                              ? _Poster(song: widget.song, layout: _layout, palette: _palette, image: _image, qr: _qr)
                               : ColoredBox(color: _palette.bg, child: const Center(child: CircularProgressIndicator())),
                         ),
                       ),
@@ -125,6 +134,17 @@ class _PosterScreenState extends State<PosterScreen> {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 children: [
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: FilterChip(
+                      label: const Text('رمز QR'),
+                      selected: _qr,
+                      selectedColor: t.accent,
+                      checkmarkColor: t.onAccent,
+                      labelStyle: TextStyle(color: _qr ? t.onAccent : t.text),
+                      onSelected: (v) => setState(() => _qr = v),
+                    ),
+                  ),
                   for (final l in PosterLayout.values)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(end: 8),
@@ -201,12 +221,51 @@ class _PosterScreenState extends State<PosterScreen> {
 }
 
 class _Poster extends StatelessWidget {
-  const _Poster({required this.song, required this.layout, required this.palette, required this.image});
+  const _Poster({required this.song, required this.layout, required this.palette, required this.image, required this.qr});
 
   final Song song;
   final PosterLayout layout;
   final MijTheme palette;
   final ImageProvider? image;
+  final bool qr;
+
+  /// Footer: the MijWiz brand, plus a QR code that opens the song.
+  Widget _footer(Color text, Color accent, Color mark, Color markBg) {
+    final brand = _brand(text, accent, mark, markBg);
+    if (!qr) return brand;
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                brand,
+                const SizedBox(height: 6),
+                Text('امسح الرمز للاستماع', style: TextStyle(color: text.withAlpha(180), fontSize: 12)),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+            child: QrImageView(
+              data: songLink(song),
+              size: 74,
+              padding: EdgeInsets.zero,
+              backgroundColor: Colors.white,
+              eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Color(0xFF0B0B0B)),
+              dataModuleStyle:
+                  const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: Color(0xFF0B0B0B)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _art(double size, {bool circle = false, double radius = 24}) {
     final p = palette;
@@ -274,7 +333,7 @@ class _Poster extends StatelessWidget {
               const SizedBox(height: 8),
               singer,
               const Spacer(),
-              _brand(p.text, p.accent, p.onAccent, p.accent),
+              _footer(p.text, p.accent, p.onAccent, p.accent),
             ],
           ),
         );
@@ -319,7 +378,7 @@ class _Poster extends StatelessWidget {
                   maxLines: 1,
                   style: TextStyle(color: onA.withAlpha(200), fontSize: 18, fontWeight: FontWeight.w600)),
               const Spacer(),
-              _brand(onA, onA, p.accent, onA),
+              _footer(onA, onA, p.accent, onA),
             ],
           ),
         );
@@ -350,7 +409,7 @@ class _Poster extends StatelessWidget {
                 ],
               ),
               const Spacer(),
-              Center(child: _brand(p.text, p.accent, p.onAccent, p.accent)),
+              qr ? _footer(p.text, p.accent, p.onAccent, p.accent) : Center(child: _brand(p.text, p.accent, p.onAccent, p.accent)),
             ],
           ),
         );
