@@ -43,6 +43,22 @@
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
         </activity>
 
+        <!-- "Share → MijWiz" from Anghami, Spotify, YouTube…: imports the playlist -->
+        <activity
+            android:name=".ShareActivity"
+            android:exported="true"
+            android:label="MijWiz"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <!-- Background playback, lock screen, Bluetooth and Android Auto -->
         <service
             android:name="com.ryanheise.audioservice.AudioService"

@@ -12,6 +12,8 @@ import 'catalog/catalog_store.dart';
 import 'data/catalog_api.dart';
 import 'data/download_store.dart';
 import 'data/models.dart';
+import 'import/share_intake.dart';
+import 'ui/screens/import_screen.dart';
 import 'ui/screens/player_screen.dart';
 import 'theme/themes.dart';
 import 'update/update_ui.dart';
@@ -70,13 +72,23 @@ class _AppShellState extends State<AppShell> {
     });
     // mijwiz://song/<id>?t=<title>&a=<singer> → play that song.
     _links = AppLinks().uriLinkStream.listen(_openLink, onError: (_) {});
+    // "Share → MijWiz" from another app → import that playlist.
+    _shares = ShareIntake.stream.listen(_openImport);
+    ShareIntake.start();
   }
 
   StreamSubscription<Uri>? _links;
+  StreamSubscription<String>? _shares;
+
+  void _openImport(String text) {
+    if (!mounted) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ImportScreen(initialText: text)));
+  }
 
   @override
   void dispose() {
     _links?.cancel();
+    _shares?.cancel();
     super.dispose();
   }
 

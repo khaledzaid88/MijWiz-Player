@@ -6,6 +6,7 @@ import '../../data/library_store.dart';
 import '../../data/models.dart';
 import '../../theme/themes.dart';
 import '../song_actions.dart';
+import 'import_screen.dart';
 import 'song_list_screen.dart';
 
 enum _PlaylistSort { recent, alphabetical, size }
@@ -113,6 +114,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   .push(MaterialPageRoute<void>(builder: (_) => const SongListScreen.downloads())),
             );
           }),
+          tile(
+            leading: box(Icons.playlist_add_rounded),
+            title: 'استيراد قائمة',
+            subtitle: 'من أنغامي، سبوتيفاي، يوتيوب وغيرها',
+            onTap: () =>
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ImportScreen())),
+          ),
           if (playlists.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),

@@ -191,6 +191,23 @@ class LibraryStore extends ChangeNotifier {
     return true;
   }
 
+  /// Adds many songs at once (skipping ones already there); returns how many were added.
+  int addAllToPlaylist(String id, Iterable<Song> songs) {
+    final p = playlistById(id);
+    if (p == null) return 0;
+    final have = p.songs.map((s) => s.id).toSet();
+    var added = 0;
+    for (final s in songs) {
+      if (have.add(s.id)) {
+        p.songs.add(s);
+        added++;
+      }
+    }
+    _writePlaylists();
+    notifyListeners();
+    return added;
+  }
+
   void removeFromPlaylist(String id, String songId) {
     final p = playlistById(id);
     if (p == null) return;
