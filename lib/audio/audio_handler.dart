@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart' as session;
 import 'package:just_audio/just_audio.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../catalog/catalog_store.dart';
@@ -26,7 +28,22 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   /// The phone's equalizer, applied to everything MijWiz plays (Android).
   final AndroidEqualizer equalizer = AndroidEqualizer();
   late final AudioPlayer _player = AudioPlayer(
+    // Interruptions are handled in _init, so that a car or headphones
+    // disconnecting always cancels an automatic resume.
+    handleInterruptions: false,
     audioPipeline: AudioPipeline(androidAudioEffects: [equalizer]),
+    // Keep up to 15 minutes ahead in memory (normally 50 s), so a whole song
+    // is loaded early and weak signal doesn't stop it.
+    audioLoadConfiguration: const AudioLoadConfiguration(
+      androidLoadControl: AndroidLoadControl(
+        minBufferDuration: Duration(minutes: 3),
+        maxBufferDuration: Duration(minutes: 15),
+        bufferForPlaybackDuration: Duration(milliseconds: 2500),
+        bufferForPlaybackAfterRebufferDuration: Duration(seconds: 8),
+        prioritizeTimeOverSizeThresholds: true,
+        backBufferDuration: Duration(seconds: 30),
+      ),
+    ),
   );
   DownloadStore? downloads;
   final StreamController<String> _errors = StreamController<String>.broadcast();
@@ -64,8 +81,14 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     try {
       final s = await session.AudioSession.instance;
       await s.configure(const session.AudioSessionConfiguration.music());
-      s.becomingNoisyEventStream.listen((_) => pause()); // headphones / car Bluetooth disconnected
+      // Headphones or the car disconnected: pause, and never resume by itself.
+      s.becomingNoisyEventStream.listen((_) => _pauseForDisconnect());
+      s.devicesChangedEventStream.listen((e) {
+        if (e.devicesRemoved.any((d) => d.isOutput && _isExternalOutput(d.type))) _pauseForDisconnect();
+      });
+      s.interruptionEventStream.listen(_onInterruption);
     } catch (_) {}
+    _player.bufferedPositionStream.listen(_watchBuffer);
 
     _player.playbackEventStream.listen(
       (_) => _broadcast(),
@@ -86,6 +109,64 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       }
     });
     _broadcast();
+  }
+
+  // ---------------------------------------------------------------- interruptions
+
+  bool _resumeAfterInterruption = false;
+  DateTime? _interruptedAt;
+  bool _ducked = false;
+
+  static bool _isExternalOutput(session.AudioDeviceType type) => !const {
+        'unknown',
+        'builtInEarpiece',
+        'builtInSpeaker',
+        'builtInSpeakerSafe',
+        'builtInMic',
+        'telephony',
+        'bluetoothSco', // calls in the car: ending a call must not pause the music
+        'remoteSubmix',
+        'echoReference',
+        'fm',
+        'fmTuner',
+        'tvTuner',
+      }.contains(type.name);
+
+  void _pauseForDisconnect() {
+    _resumeAfterInterruption = false;
+    _interruptedAt = null;
+    if (_player.playing) unawaited(_player.pause());
+  }
+
+  /// Calls, navigation prompts and other apps taking the sound.
+  void _onInterruption(session.AudioInterruptionEvent e) {
+    final type = e.type;
+    if (e.begin) {
+      if (type == session.AudioInterruptionType.duck) {
+        _ducked = true;
+        if (_rampTimer == null) _player.setVolume(0.3);
+      } else if (_player.playing) {
+        // A short interruption (a call) may resume; another app taking over may not.
+        _resumeAfterInterruption = type == session.AudioInterruptionType.pause;
+        _interruptedAt = DateTime.now();
+        unawaited(_player.pause());
+      }
+    } else {
+      if (type == session.AudioInterruptionType.duck) {
+        _ducked = false;
+        if (_rampTimer == null && !_fadingOut) _player.setVolume(1);
+      } else {
+        final at = _interruptedAt;
+        if (type == session.AudioInterruptionType.pause &&
+            _resumeAfterInterruption &&
+            at != null &&
+            DateTime.now().difference(at) < const Duration(minutes: 5)) {
+          unawaited(_player.play());
+        }
+        _resumeAfterInterruption = false;
+        _interruptedAt = null;
+      }
+    }
   }
 
   // ---------------------------------------------------------------- state
@@ -231,10 +312,10 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       if (_player.playing) await _fadeOutAndPause();
       _cancelRamp();
       _fadingOut = false;
-      final local = downloads?.pathOf(song.id);
+      final local = downloads?.pathOf(song.id) ?? await _prefetchedPath(song.id);
       Song resolved;
       if (local != null) {
-        // Downloaded: plays from the phone, no internet needed.
+        // Downloaded (or loaded ahead): plays from the phone, no internet needed.
         resolved = song;
         await _player.setAudioSource(AudioSource.file(local, tag: song.id));
       } else {
@@ -259,7 +340,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
         unawaited(_player.play());
         unawaited(_ramp(1, Duration(seconds: fade)));
       } else {
-        await _player.setVolume(1);
+        await _player.setVolume(_ducked ? 0.3 : 1);
         unawaited(_player.play());
       }
       library.addRecent(resolved);
@@ -289,6 +370,96 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       final r = await api.resolveSong(_songs[i]);
       if (i < _songs.length && _songs[i].id == r.id) _songs[i] = r;
     } catch (_) {}
+  }
+
+  // ---------------------------------------------------------------- loading ahead
+
+  int _aheadFor = -1;
+  String? _aheadLoading;
+  Directory? _aheadDir;
+
+  Future<Directory> _aheadDirectory() async {
+    final d = _aheadDir ??= Directory('${(await getTemporaryDirectory()).path}/ahead');
+    if (!await d.exists()) await d.create(recursive: true);
+    return d;
+  }
+
+  Future<String?> _prefetchedPath(String songId) async {
+    try {
+      final f = File('${(await _aheadDirectory()).path}/$songId.mp3');
+      return await f.exists() ? f.path : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Once the current song is fully loaded, quietly load the next one to the
+  /// phone so it starts at once and doesn't stop if the signal gets weak.
+  void _watchBuffer(Duration buffered) {
+    final d = _player.duration;
+    if (d == null || _loading || _aheadFor == _index) return;
+    if (buffered >= d - const Duration(seconds: 2)) {
+      _aheadFor = _index;
+      unawaited(_loadAhead(_index + 1));
+    }
+  }
+
+  Future<void> _loadAhead(int i) async {
+    if (i < 0 || i >= _songs.length) return;
+    final song = _songs[i];
+    if ((downloads?.isDownloaded(song.id) ?? false) || _aheadLoading == song.id) return;
+    if (await _prefetchedPath(song.id) != null) return;
+    _aheadLoading = song.id;
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+    File? part;
+    try {
+      final dir = await _aheadDirectory();
+      final r = await api.resolveSong(song);
+      if (i < _songs.length && _songs[i].id == r.id) _songs[i] = r;
+      final url = r.audioUrl;
+      if (url == null) return;
+      final req = await client.getUrl(Uri.parse(url));
+      CatalogApi.audioHeaders.forEach(req.headers.set);
+      final res = await req.close();
+      if (res.statusCode != 200) {
+        await res.drain<void>();
+        return;
+      }
+      part = File('${dir.path}/${song.id}.part');
+      await res.pipe(part.openWrite());
+      final size = await part.length();
+      if (size < 64 * 1024 || (res.contentLength > 0 && size != res.contentLength)) {
+        await part.delete();
+        return;
+      }
+      await part.rename('${dir.path}/${song.id}.mp3');
+      await _trimAhead(dir);
+    } catch (_) {
+      try {
+        if (part != null && await part.exists()) await part.delete();
+      } catch (_) {}
+    } finally {
+      client.close(force: true);
+      if (_aheadLoading == song.id) _aheadLoading = null;
+    }
+  }
+
+  /// Keeps only the few most recent songs loaded ahead.
+  Future<void> _trimAhead(Directory dir) async {
+    final files = await dir.list().where((e) => e is File && e.path.endsWith('.mp3')).cast<File>().toList();
+    if (files.length <= 6) return;
+    final stamped = <MapEntry<File, DateTime>>[];
+    for (final f in files) {
+      stamped.add(MapEntry(f, await f.lastModified()));
+    }
+    stamped.sort((a, b) => b.value.compareTo(a.value));
+    final current = currentSong?.id;
+    for (final e in stamped.skip(6)) {
+      if (current != null && e.key.path.endsWith('/$current.mp3')) continue;
+      try {
+        await e.key.delete();
+      } catch (_) {}
+    }
   }
 
   Future<void> _onCompleted() async {
@@ -338,7 +509,10 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   @override
-  Future<void> pause() => _player.pause();
+  Future<void> pause() {
+    _resumeAfterInterruption = false;
+    return _player.pause();
+  }
 
   @override
   Future<void> stop() async {
