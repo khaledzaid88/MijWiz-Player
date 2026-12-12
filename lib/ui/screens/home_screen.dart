@@ -14,6 +14,7 @@ import '../widgets/common.dart';
 import '../widgets/mij_logo.dart';
 import '../widgets/song_tile.dart';
 import 'album_screen.dart';
+import 'artists_screen.dart';
 import 'category_screen.dart';
 import 'settings_screen.dart';
 import 'singer_screen.dart';
@@ -45,11 +46,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<_HomeData> _load({bool refresh = false}) async {
     final api = context.read<CatalogApi>();
     final latest = await api.latestSongs(refresh: refresh);
-    List<Singer> singers = const [];
+    const singers = <Singer>[];
     List<Album> albums = const [];
-    try {
-      singers = await api.categorySingers('1', refresh: refresh);
-    } catch (_) {}
     try {
       albums = await api.latestAlbums(refresh: refresh);
     } catch (_) {}
@@ -158,13 +156,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 for (var i = 0; i < latest.length; i++)
                   SongTile(song: latest[i], onTap: () => handler.playSongs(d.latest, startIndex: i)),
               ]);
-              if (d.singers.isNotEmpty) {
-                final singers = d.singers.take(20).toList();
+              // MijWiz's own order: your artists first, then ones close to your taste.
+              final singers = catalog.rankedSingers(
+                  playCounts: library.playCounts, liked: library.liked, recent: library.recent);
+              if (singers.isNotEmpty) {
                 children.addAll([
                   SectionHeader('فنانون',
                       actionLabel: 'الكل',
                       onAction: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                            builder: (_) => CategoryScreen(category: CatalogApi.categories.first),
+                            builder: (_) => const ArtistsScreen(),
                           ))),
                   SizedBox(
                     height: 132,

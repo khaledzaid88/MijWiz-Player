@@ -15,6 +15,18 @@ import 'singer_profiles.dart';
 import 'taxonomy.dart';
 
 /// Region, style and era of a singer, plus where that came from.
+/// Site entries that look like singers but are collections or categories.
+const Set<String> _pseudoSingerNames = {
+  'منوعات', 'مهرجانات', 'مهرجان', 'حزينه', 'حزين', 'شيلات', 'ريمكس', 'ريمكسات', 'مغربيه', 'سودانيه',
+  'خليجيه', 'عراقيه', 'شاميه', 'لبنانيه', 'مصريه', 'وطنيه', 'وطنيه مصريه', 'موسيقي اجنبيه', 'موسيقي',
+  'اناشيد', 'اناشيد اسلاميه', 'اغاني', 'افلام', 'مسلسلات', 'رومانسيه', 'شعبي', 'افراح', 'اعراس', 'زفات',
+};
+
+bool isPseudoSingerName(String name) {
+  final n = normalizeArabic(name.split(' - ').first).trim();
+  return _pseudoSingerNames.contains(n) || n.startsWith('برنامج ') || n.startsWith('اغاني ');
+}
+
 class SingerProfile {
   const SingerProfile({
     this.regions = const [],
@@ -163,6 +175,7 @@ class CatalogStore extends ChangeNotifier {
       }
     }
     _sortedCache.clear();
+    _singerListens = null;
     api?.attachCatalog(this);
     ready = true;
     notifyListeners();
@@ -228,11 +241,112 @@ class CatalogStore extends ChangeNotifier {
     final totals = <String, int>{};
     for (final s in songsFor(tag)) {
       final id = s.singerId;
-      if (id == null) continue;
+      if (id == null || isPseudoSingerName(s.singer)) continue;
       totals[id] = (totals[id] ?? 0) + (s.listens ?? 0);
     }
     final ids = totals.keys.toList()..sort((a, b) => totals[b]!.compareTo(totals[a]!));
     return ids.map((id) => singers[id]).whereType<Singer>().take(limit).toList();
+  }
+
+  // ---------------------------------------------------------------- artists
+
+  Map<String, int>? _singerListens;
+
+  /// Total listens of each singer's songs.
+  Map<String, int> get singerListens => _singerListens ??= {
+        for (final e in _singerSongs.entries) e.key: e.value.fold<int>(0, (m, i) => m + (songs[i].listens ?? 0)),
+      };
+
+  /// A real singer: not a site collection posing as one ("منوعات", "شيلات"…)
+  /// and with at least a few songs.
+  bool isRealSinger(String id) {
+    final s = singers[id];
+    if (s == null || isPseudoSingerName(s.name)) return false;
+    return (_singerSongs[id]?.length ?? 0) >= 3;
+  }
+
+  /// Artists in MijWiz's own order: the ones you listen to most first, then
+  /// artists close to your taste and well-loved ones, varied by region and
+  /// reshuffled each day.
+  List<Singer> rankedSingers({
+    required Map<String, int> playCounts,
+    required List<Song> liked,
+    required List<Song> recent,
+    int count = 20,
+    int maxMine = 8,
+  }) {
+    if (!ready) return const [];
+    final affinity = <String, double>{};
+    void bump(String songId, String? singerId, double w) {
+      final id = songById(songId)?.singerId ?? singerId;
+      if (id == null || !isRealSinger(id)) return;
+      affinity[id] = (affinity[id] ?? 0) + w;
+    }
+
+    playCounts.forEach((id, c) => bump(id, null, c.toDouble()));
+    for (final s in liked) {
+      bump(s.id, s.singerId, 3);
+    }
+    for (final s in recent) {
+      bump(s.id, s.singerId, 1);
+    }
+    final personal = affinity.keys.toList()..sort((a, b) => affinity[b]!.compareTo(affinity[a]!));
+    final mine = personal.take(min(maxMine, count)).toList();
+    final mineSet = mine.toSet();
+
+    // Your taste: regions, styles and eras of the artists you play.
+    final taste = <String, double>{};
+    for (final id in personal.take(30)) {
+      final w = sqrt(affinity[id]!);
+      for (final t in singerTags(id)) {
+        taste[t] = (taste[t] ?? 0) + w;
+      }
+    }
+    final tasteTotal = taste.values.fold<double>(0, (a, b) => a + b);
+
+    final listens = singerListens;
+    final pool = listens.keys.where((id) => !mineSet.contains(id) && isRealSinger(id)).toList()
+      ..sort((a, b) => listens[b]!.compareTo(listens[a]!));
+    final top = pool.take(max(300, count * 3)).toList();
+    final day = DateTime.now().difference(DateTime(2024)).inDays;
+    final rnd = Random(day);
+    final scored = <MapEntry<String, double>>[];
+    for (var r = 0; r < top.length; r++) {
+      final id = top[r];
+      final pop = 1 - r / top.length;
+      var fit = 0.0;
+      if (tasteTotal > 0) {
+        for (final t in singerTags(id)) {
+          fit += taste[t] ?? 0;
+        }
+        fit = min(1.0, fit / tasteTotal);
+      }
+      final score = (tasteTotal > 0 ? 0.55 * fit + 0.3 * pop : 0.6 * pop) +
+          (affinity.containsKey(id) ? 0.25 : 0) +
+          rnd.nextDouble() * 0.35;
+      scored.add(MapEntry(id, score));
+    }
+    scored.sort((a, b) => b.value.compareTo(a.value));
+
+    final out = <Singer>[for (final id in mine) singers[id]!];
+    final perRegion = <String, int>{};
+    final cap = max(3, ((count - out.length) * 0.5).ceil());
+    final skipped = <String>[];
+    for (final e in scored) {
+      if (out.length >= count) break;
+      final region = _profiles[e.key]?.regions.firstOrNull ?? '-';
+      if ((perRegion[region] ?? 0) >= cap) {
+        skipped.add(e.key);
+        continue;
+      }
+      perRegion[region] = (perRegion[region] ?? 0) + 1;
+      out.add(singers[e.key]!);
+    }
+    for (final id in skipped) {
+      if (out.length >= count) break;
+      out.add(singers[id]!);
+    }
+    return out;
   }
 
   List<Song> songsOfSinger(String singerId) => (_singerSongs[singerId] ?? const <int>[]).map((i) => songs[i]).toList();
