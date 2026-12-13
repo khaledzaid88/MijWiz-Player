@@ -10,11 +10,30 @@ import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'app_channel.dart';
 
 class UpdateInfo {
-  const UpdateInfo({required this.build, required this.assetUrl, required this.downloadUrl, required this.size});
+  const UpdateInfo({
+    required this.build,
+    required this.assetUrl,
+    required this.downloadUrl,
+    required this.size,
+    this.version,
+    this.notes = const [],
+  });
 
+  /// Internal build number (what decides that it's newer).
   final int build;
+
+  /// The version people see, such as "2.1" (null for old "build-N" releases).
+  final String? version;
+
+  /// The release's "what's new" lines.
+  final List<String> notes;
+
+  String get label => version ?? '$build';
   final String assetUrl; // API address (needs the token if the repository is private)
   final String downloadUrl; // direct link (works without a token for a public repository)
   final int size;
@@ -28,6 +47,36 @@ class Updater extends ChangeNotifier {
   static const String repo = 'khaledzaid88/MijWiz-Player';
   static const _kToken = 'gh_token';
   static const _kLastCheck = 'update_last_check';
+  static const _kLastRun = 'last_run_version';
+  static const String whatsNewPage = 'https://khaledzaid88.github.io/MijWiz-Player/whats-new/';
+
+  /// The "ما الجديد؟" page, opened at [version] when given.
+  static Uri whatsNewUri([String? version]) =>
+      Uri.parse(version == null || version.isEmpty ? whatsNewPage : '$whatsNewPage#v$version');
+
+  static Future<void> openWhatsNew([String? version]) async {
+    try {
+      await launchUrl(whatsNewUri(version), mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
+
+  /// Phone notification when a new version is out (checked by Android every few hours).
+  bool notifyUpdates = true;
+
+  Future<void> setNotifyUpdates(bool on) async {
+    notifyUpdates = on;
+    notifyListeners();
+    await AppChannel.setUpdateNotifications(on);
+  }
+
+  /// The version this install was before, when MijWiz has just been updated.
+  String? updatedFrom;
+
+  /// "2.0", or the build number for old "1.0.<build>" versions.
+  String get currentLabel => currentVersion.split('.').length >= 3 ? '$currentBuild' : currentVersion;
+
+  /// The x.x version (null for old "1.0.<build>" versions).
+  String? get currentShortVersion => currentVersion.split('.').length >= 3 ? null : currentVersion;
 
   late SharedPreferences _prefs;
   String? _token;
@@ -47,12 +96,20 @@ class Updater extends ChangeNotifier {
     try {
       final info = await PackageInfo.fromPlatform();
       currentVersion = info.version;
-      // The version name is "1.0.<build>". The version code can't be used as is:
-      // Flutter adds 1000 × (chip type) to it in per-chip APKs (arm64 → +2000).
-      final fromName = int.tryParse(info.version.split('.').last);
+      // Old versions were named "1.0.<build>"; newer ones are "2.0", "2.1"… and the
+      // build comes from the version code, to which Flutter adds 1000 × (chip type)
+      // in per-chip APKs (arm64 → +2000).
       final code = int.tryParse(info.buildNumber) ?? 0;
-      currentBuild = fromName ?? (code % 1000);
+      final parts = info.version.split('.');
+      currentBuild = (parts.length >= 3 ? int.tryParse(parts.last) : null) ?? (code % 1000);
     } catch (_) {}
+    final last = _prefs.getString(_kLastRun);
+    if (currentVersion.isNotEmpty && last != currentVersion) {
+      // Older versions didn't record themselves: an onboarded install is an update.
+      if (last != null || (_prefs.getBool('onboarded_v1') ?? false)) updatedFrom = last ?? '';
+      await _prefs.setString(_kLastRun, currentVersion);
+    }
+    notifyUpdates = await AppChannel.updateNotificationsEnabled();
   }
 
   Future<void> setToken(String token) async {
@@ -112,6 +169,14 @@ class Updater extends ChangeNotifier {
         final m = RegExp(r'build-(\d+)').firstMatch(tag);
         if (m == null) continue;
         final build = int.parse(m.group(1)!);
+        final version = RegExp(r'^v(\d+(?:\.\d+)+)').firstMatch(tag)?.group(1);
+        final notes = (r['body'] ?? '')
+            .toString()
+            .split('\n')
+            .map((l) => l.trim())
+            .where((l) => l.startsWith('- '))
+            .map((l) => l.substring(2).trim())
+            .toList();
         final assets = (r['assets'] as List? ?? const []);
         for (final a in assets) {
           final name = (a['name'] ?? '').toString();
@@ -122,6 +187,8 @@ class Updater extends ChangeNotifier {
               assetUrl: a['url'].toString(),
               downloadUrl: (a['browser_download_url'] ?? '').toString(),
               size: (a['size'] as num?)?.toInt() ?? 0,
+              version: version,
+              notes: notes,
             );
           }
         }

@@ -3,6 +3,12 @@ name: Build MijWiz APK
 on:
   push:
     branches: [main]
+    # Editing the website or the catalogue tools doesn't make a new app version.
+    paths-ignore:
+      - 'docs/**'
+      - 'tool/build_catalog.py'
+      - '.github/workflows/catalog.yml'
+      - '**.md'
   workflow_dispatch:
 
 permissions:
@@ -40,9 +46,23 @@ jobs:
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
         continue-on-error: true
 
+      # The version people see (2.0, 2.1…) comes from version.txt; the run number
+      # stays the internal build number Android uses to accept updates.
+      # Every version needs its notes in docs/whats-new/versions.json.
+      - name: Read version and notes
+        id: ver
+        run: |
+          V=$(tr -d ' \r\n' < version.txt)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          python3 tool/release_notes.py "$V" > release_notes.md
+          if [ "${{ github.ref }}" = "refs/heads/main" ] && git ls-remote --tags origin "refs/tags/v$V-build-*" | grep -q .; then
+            echo "::error::Version $V was already released. Raise the number in version.txt."
+            exit 1
+          fi
+
       # One APK per chip type keeps the download small; modern phones (Samsung included) use arm64.
       - name: Build APK
-        run: flutter build apk --release --split-per-abi --build-number ${{ github.run_number }} --build-name 1.0.${{ github.run_number }}
+        run: flutter build apk --release --split-per-abi --build-number ${{ github.run_number }} --build-name ${{ steps.ver.outputs.version }}
 
       # Every build is signed with the same permanent key (kept in the repository's
       # Actions secrets), so Android installs new versions as updates and keeps your data.
@@ -51,7 +71,7 @@ jobs:
           KS_B64: ${{ secrets.MIJWIZ_KEYSTORE_B64 }}
           KS_PASS: ${{ secrets.MIJWIZ_KEYSTORE_PASSWORD }}
         run: |
-          OUT=MijWiz-${{ github.run_number }}.apk
+          OUT=MijWiz-${{ steps.ver.outputs.version }}.apk
           SRC=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
           if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then
             echo "::warning::Signing secrets are missing, so this APK can't update an existing install."
@@ -70,20 +90,23 @@ jobs:
       # Same file under a fixed name, so one link always gives the newest build:
       # https://github.com/<owner>/<repo>/releases/latest/download/MijWiz.apk
       - name: Copy APK under a fixed name
-        run: cp MijWiz-${{ github.run_number }}.apk MijWiz.apk
+        run: cp MijWiz-${{ steps.ver.outputs.version }}.apk MijWiz.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MijWiz-${{ github.run_number }}
-          path: MijWiz-${{ github.run_number }}.apk
+          name: MijWiz-${{ steps.ver.outputs.version }}-build-${{ github.run_number }}
+          path: MijWiz-${{ steps.ver.outputs.version }}.apk
 
-      # A release page gives the phone a direct download link.
+      # A release page gives the phone a direct download link. Only main publishes:
+      # other branches build for checking. The tag keeps "build-N" because apps up
+      # to build 20 only recognise updates by that part.
       - name: Publish release
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: build-${{ github.run_number }}
-          name: MijWiz build ${{ github.run_number }}
-          body: Open this page on your phone and tap the .apk file to install.
+          tag_name: v${{ steps.ver.outputs.version }}-build-${{ github.run_number }}
+          name: MijWiz ${{ steps.ver.outputs.version }}
+          body_path: release_notes.md
           files: |
-            MijWiz-${{ github.run_number }}.apk
+            MijWiz-${{ steps.ver.outputs.version }}.apk
             MijWiz.apk

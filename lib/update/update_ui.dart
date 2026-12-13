@@ -15,13 +15,34 @@ Future<void> showUpdateDialog(BuildContext context, Updater updater, UpdateInfo 
         final downloading = updater.progress != null;
         final sizeMb = info.size > 0 ? ' (${(info.size / 1048576).toStringAsFixed(0)} MB)' : '';
         return AlertDialog(
-          title: const Text('تحديث جديد متاح'),
-          content: Column(
+          title: Text(info.version != null ? 'تحديث جديد: MijWiz ${info.version}' : 'تحديث جديد متاح'),
+          content: SingleChildScrollView(
+           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('الإصدار ${info.build}$sizeMb جاهز للتثبيت. ستبقى أغانيك المفضلة وقوائمك كما هي.',
+              Text('الإصدار ${info.label}$sizeMb جاهز للتثبيت. ستبقى أغانيك المفضلة وقوائمك كما هي.',
                   style: TextStyle(color: t.muted, height: 1.6)),
+              if (info.notes.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                for (final n in info.notes.take(6))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('•  ', style: TextStyle(color: t.accent, fontWeight: FontWeight.w700)),
+                      Expanded(child: Text(n, style: const TextStyle(height: 1.5, fontSize: 14))),
+                    ]),
+                  ),
+              ],
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  onPressed: () => Updater.openWhatsNew(info.version),
+                  icon: const Icon(Icons.new_releases_outlined, size: 18),
+                  label: const Text('ما الجديد؟'),
+                ),
+              ),
               if (downloading) ...[
                 const SizedBox(height: 16),
                 Directionality(
@@ -37,6 +58,7 @@ Future<void> showUpdateDialog(BuildContext context, Updater updater, UpdateInfo 
                 Text(updater.error!, style: const TextStyle(color: Color(0xFFE5484D))),
               ],
             ],
+           ),
           ),
           actions: [
             TextButton(
@@ -126,7 +148,7 @@ class UpdateSettingsSection extends StatelessWidget {
               leading: const Icon(Icons.system_update_rounded),
               title: const Text('التحقق من التحديثات'),
               subtitle: Text(
-                'الإصدار الحالي ${updater.currentBuild}${updater.available != null ? ' • يتوفر الإصدار ${updater.available!.build}' : ' • يتحقق تلقائياً مرتين يومياً'}',
+                'الإصدار الحالي ${updater.currentLabel}${updater.available != null ? ' • يتوفر الإصدار ${updater.available!.label}' : ''}',
                 style: TextStyle(color: t.muted, fontSize: 12.5),
               ),
               trailing: updater.checking
@@ -143,6 +165,22 @@ class UpdateSettingsSection extends StatelessWidget {
                   showMessage(context, 'لديك أحدث إصدار');
                 }
               },
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.notifications_active_outlined),
+              title: const Text('إشعار عند توفر تحديث'),
+              subtitle: Text(
+                'يتحقق الهاتف كل بضع ساعات حتى والتطبيق مغلق',
+                style: TextStyle(color: t.muted, fontSize: 12.5),
+              ),
+              value: updater.notifyUpdates,
+              onChanged: updater.setNotifyUpdates,
+            ),
+            ListTile(
+              leading: const Icon(Icons.new_releases_outlined),
+              title: const Text('ما الجديد؟'),
+              subtitle: Text('التعديلات في كل إصدار', style: TextStyle(color: t.muted, fontSize: 12.5)),
+              onTap: () => Updater.openWhatsNew(updater.currentShortVersion),
             ),
 
           ],

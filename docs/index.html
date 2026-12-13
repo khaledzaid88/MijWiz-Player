@@ -56,6 +56,7 @@
     تحميل التطبيق لأندرويد
   </a>
   <div class="version" id="version"></div>
+  <div class="version"><a href="whats-new/" style="color:var(--lime)">ما الجديد؟</a></div>
 
   <h2>طريقة التثبيت</h2>
   <ol>
@@ -82,7 +83,9 @@
     .then(r => r.ok ? r.json() : null)
     .then(r => {
       if (!r) return;
-      const m = /build-(\d+)/.exec(r.tag_name || '');
+      const v = /^v(\d+(?:\.\d+)+)/.exec(r.tag_name || '');
+      const b = /build-(\d+)/.exec(r.tag_name || '');
+      const m = v || b;
       const date = new Date(r.published_at).toLocaleDateString('ar', { day: 'numeric', month: 'long', year: 'numeric' });
       const apk = (r.assets || []).find(a => a.name === 'MijWiz.apk');
       const size = apk ? ' • ' + Math.round(apk.size / 1048576) + ' ميغابايت' : '';

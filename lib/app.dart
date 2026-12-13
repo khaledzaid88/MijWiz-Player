@@ -16,6 +16,7 @@ import 'import/share_intake.dart';
 import 'ui/screens/import_screen.dart';
 import 'ui/screens/player_screen.dart';
 import 'theme/themes.dart';
+import 'update/app_channel.dart';
 import 'update/update_ui.dart';
 import 'update/updater.dart';
 import 'ui/screens/home_screen.dart';
@@ -62,6 +63,7 @@ class _AppShellState extends State<AppShell> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _firstRun();
+      _announceUpdate();
       if (mounted) await _autoUpdateCheck();
     });
     context.read<MijwizAudioHandler>().errors.listen((msg) {
@@ -75,6 +77,11 @@ class _AppShellState extends State<AppShell> {
     // "Share → MijWiz" from another app → import that playlist.
     _shares = ShareIntake.stream.listen(_openImport);
     ShareIntake.start();
+    // Opened from an "update available" notification.
+    _appActions = AppChannel.actions.listen((a) {
+      if (a == 'update') _openUpdateFromNotification();
+    });
+    AppChannel.start();
   }
 
   StreamSubscription<Uri>? _links;
@@ -89,6 +96,7 @@ class _AppShellState extends State<AppShell> {
   void dispose() {
     _links?.cancel();
     _shares?.cancel();
+    _appActions?.cancel();
     super.dispose();
   }
 
@@ -134,6 +142,34 @@ class _AppShellState extends State<AppShell> {
       await Permission.ignoreBatteryOptimizations.request();
     } catch (_) {}
     await prefs.setBool('onboarded_v1', true);
+  }
+
+  StreamSubscription<String>? _appActions;
+
+  Future<void> _openUpdateFromNotification() async {
+    final updater = context.read<Updater>();
+    final info = await updater.check();
+    if (!mounted) return;
+    if (info != null) {
+      await showUpdateDialog(context, updater, info);
+    } else if (updater.error != null) {
+      showMessage(context, updater.error!);
+    } else {
+      showMessage(context, 'لديك أحدث إصدار');
+    }
+  }
+
+  /// "MijWiz has been updated" once, right after an update.
+  void _announceUpdate() {
+    final updater = context.read<Updater>();
+    if (updater.updatedFrom == null || !mounted) return;
+    updater.updatedFrom = null;
+    final v = updater.currentShortVersion;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      duration: const Duration(seconds: 8),
+      content: Text(v != null ? 'تم تحديث MijWiz إلى الإصدار $v' : 'تم تحديث MijWiz'),
+      action: SnackBarAction(label: 'ما الجديد؟', onPressed: () => Updater.openWhatsNew(v)),
+    ));
   }
 
   Future<void> _autoUpdateCheck() async {
