@@ -92,6 +92,14 @@ def tunein(q):
     for it in data.get("body", []):
         if it.get("type") != "audio" or it.get("item") != "station":
             continue
+        # Only stations that TuneIn places in Palestine.
+        try:
+            info = json.loads(get("https://opml.radiotime.com/Describe.ashx?" + urllib.parse.urlencode({"id": it.get("guide_id", ""), "render": "json"}))[2])
+            loc = " ".join(str((b or {}).get("location", "")) for b in info.get("body", []))
+        except Exception:
+            loc = ""
+        if not re.search(r"Palestin|Ramallah|Jerusalem|Hebron|Nablus|Bethlehem|Gaza|Jenin|Qalqilya|Tulkarm|Jericho|فلسطين|القدس", loc, re.I):
+            continue
         try:
             tune = json.loads(get(it["URL"] + ("&" if "?" in it["URL"] else "?") + "render=json")[2])
             urls = [b.get("url") for b in tune.get("body", []) if b.get("url")]
@@ -147,6 +155,12 @@ for st in sources:
         tried.append(f"{c.get('name')} → {why}")
         if ok:
             found = (c, url)
+            break
+        # GitHub's machines can't reach some hosts (no IPv6) that phones can:
+        # trust the directory's own recent check then.
+        if "unreachable" in why and c.get("lastcheckok") and not str(c.get("stationuuid", "")).startswith(("orb:", "tunein:")):
+            found = (c, url)
+            tried.append("accepted on the directory's check")
             break
     if found:
         c, url = found

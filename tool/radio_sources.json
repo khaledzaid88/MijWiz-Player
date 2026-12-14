@@ -126,7 +126,8 @@
   "q": [
    "صوت الغد",
    "Sawt El Ghad",
-   "Watani"
+   "راديو وطني",
+   "Watani Radio"
   ],
   "must": [],
   "any": [
@@ -143,7 +144,8 @@
   "q": [
    "صوت الغد",
    "Sawt El Ghad",
-   "Sawt Al Ghad"
+   "راديو طرب",
+   "Tarab Radio"
   ],
   "must": [],
   "any": [
@@ -160,7 +162,8 @@
   "q": [
    "صوت الغد",
    "Sawt El Ghad",
-   "Sawt Al Ghad"
+   "راديو كلاسيك",
+   "Classic Radio"
   ],
   "must": [],
   "any": [
@@ -177,11 +180,13 @@
   "q": [
    "صوت الغد",
    "Sawt El Ghad",
-   "Sawt Al Ghad"
+   "راديو ألحان",
+   "Alhan Radio"
   ],
   "must": [],
   "any": [
    "ألحان",
+   "الحان",
    "Alhan"
   ]
  },
@@ -194,7 +199,9 @@
   "q": [
    "صوت الغد",
    "Sawt El Ghad",
-   "Sawt Al Ghad"
+   "راديو تراث",
+   "تراث",
+   "Turath"
   ],
   "must": [],
   "any": [
@@ -211,7 +218,8 @@
   "q": [
    "صوت الغد",
    "Sawt El Ghad",
-   "Sawt Al Ghad"
+   "راديو راب",
+   "Rap Radio"
   ],
   "must": [],
   "any": [
@@ -228,7 +236,8 @@
   "q": [
    "صوت الغد",
    "Sawt El Ghad",
-   "Sawt Al Ghad"
+   "راديو ترانس",
+   "Trance Radio"
   ],
   "must": [],
   "any": [
@@ -245,7 +254,8 @@
   "q": [
    "صوت الغد",
    "Sawt El Ghad",
-   "Sawt Al Ghad"
+   "إذاعة القرآن الكريم",
+   "Holy Quran Radio"
   ],
   "must": [],
   "any": [
@@ -413,9 +423,9 @@
   "freq": "96.9",
   "genre": "قرآن",
   "q": [
-   "Quran Radio",
-   "Holy Quran",
-   "القرآن"
+   "Quran Radio Station-Nablus",
+   "Quran Radio Nablus",
+   "إذاعة القرآن الكريم نابلس"
   ],
   "exclude": [
    "الغد",
