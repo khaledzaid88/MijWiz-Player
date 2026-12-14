@@ -11,6 +11,8 @@ import '../../theme/themes.dart';
 import '../../update/app_channel.dart';
 import '../../update/update_ui.dart';
 import '../../update/updater.dart';
+import '../../account/firebase_config.dart';
+import '../widgets/account_section.dart';
 import '../widgets/common.dart';
 import '../widgets/mij_logo.dart';
 
@@ -46,6 +48,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
+          if (FirebaseConfig.ready) ...[
+            const SectionHeader('الحساب'),
+            const AccountSection(),
+          ],
           const SectionHeader('المظهر'),
           SizedBox(
             height: 150,
@@ -273,7 +279,7 @@ class _BackupSection extends StatelessWidget {
     final library = context.read<LibraryStore>();
     final theme = context.read<ThemeController>();
     await Backup.restore(backup);
-    await library.load();
+    await library.reload();
     await theme.reload();
     if (context.mounted) showMessage(context, 'تمت الاستعادة. بعض تصحيحات التصنيف تظهر بعد إعادة فتح التطبيق.');
   }

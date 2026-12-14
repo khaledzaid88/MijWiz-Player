@@ -16,3 +16,4 @@ android/**/GeneratedPluginRegistrant.java
 android/key.properties
 *.jks
 *.keystore
+firebase_defines.json

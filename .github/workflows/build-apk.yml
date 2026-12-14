@@ -34,6 +34,13 @@ jobs:
       - name: Complete Android project
         run: flutter create --project-name mijwiz --org com.khaledzaid --platforms android .
 
+      # Firebase (accounts) needs Android 6.0 or newer.
+      - name: Minimum Android version for accounts
+        run: |
+          F=android/app/build.gradle.kts
+          sed -i -E 's/minSdk = flutter\.minSdkVersion/minSdk = maxOf(flutter.minSdkVersion, 23)/' "$F"
+          grep -n "minSdk" "$F"
+
       # Bundle the newest weekly catalogue (categories, charts, full search).
       - name: Bundle the catalogue
         env:
@@ -74,9 +81,16 @@ jobs:
             echo "Holiday icon on"
           fi
 
+      # Accounts: the Firebase project's settings come from the MIJWIZ_GOOGLE_SERVICES
+      # secret (its google-services.json); without it the app has no accounts.
+      - name: Firebase settings
+        env:
+          GS: ${{ secrets.MIJWIZ_GOOGLE_SERVICES }}
+        run: python3 tool/firebase_defines.py
+
       # One APK per chip type keeps the download small; modern phones (Samsung included) use arm64.
       - name: Build APK
-        run: flutter build apk --release --split-per-abi --build-number ${{ github.run_number }} --build-name ${{ steps.ver.outputs.version }}
+        run: flutter build apk --release --split-per-abi --build-number ${{ github.run_number }} --build-name ${{ steps.ver.outputs.version }} --dart-define-from-file=firebase_defines.json
 
       # Every build is signed with the same permanent key (kept in the repository's
       # Actions secrets), so Android installs new versions as updates and keeps your data.

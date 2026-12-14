@@ -60,6 +60,12 @@ class LibraryStore extends ChangeNotifier {
     }
   }
 
+  /// Reads everything again (after a restore or a sync from another phone).
+  Future<void> reload() async {
+    await load();
+    notifyListeners();
+  }
+
   List<Song> _readSongs(String key) {
     final raw = _prefs.getString(key);
     if (raw == null) return [];

@@ -134,6 +134,19 @@ class CatalogStore extends ChangeNotifier {
     await _rebuild(api);
   }
 
+  /// Tag corrections changed elsewhere (another phone on the same account).
+  Future<void> reloadOverrides() async {
+    final raw = _prefs?.getString(_kOverrides);
+    if (raw == null) return;
+    try {
+      _overrides = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    } catch (_) {
+      return;
+    }
+    await _rebuild(null);
+    notifyListeners();
+  }
+
   Future<void> _rebuild(CatalogApi? api) async {
     final raw = _raw;
     if (raw == null) return;

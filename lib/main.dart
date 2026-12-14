@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
+import 'account/sync_service.dart';
 import 'app.dart';
 import 'audio/audio_handler.dart';
 import 'catalog/catalog_store.dart';
@@ -49,6 +50,24 @@ Future<void> main() async {
     ),
   );
 
+  // Accounts: the same liked songs, playlists and settings on every phone
+  // signed in to the same Google account.
+  final sync = SyncService(onRemoteApplied: (keys) async {
+    const libKeys = {
+      SyncService.kLiked, SyncService.kRecent, SyncService.kPlaylists, SyncService.kCounts, SyncService.kHidden,
+      'autoplay_similar', 'fade_seconds',
+    };
+    if (keys.any(libKeys.contains)) await library.reload();
+    if (keys.contains('theme_id')) await themeController.reload();
+    if (keys.contains('radio_pins')) radio.reloadPins();
+    if (keys.contains(SyncService.kOverrides)) await catalog.reloadOverrides();
+  });
+  library.addListener(sync.localChanged);
+  themeController.addListener(sync.localChanged);
+  radio.addListener(sync.localChanged);
+  catalog.addListener(sync.localChanged);
+  unawaited(sync.init());
+
   handler.catalog = catalog;
   handler.downloads = downloads;
   handler.radio = radio;
@@ -65,6 +84,7 @@ Future<void> main() async {
       ChangeNotifierProvider<CatalogStore>.value(value: catalog),
       ChangeNotifierProvider<DownloadStore>.value(value: downloads),
       ChangeNotifierProvider<RadioStore>.value(value: radio),
+      ChangeNotifierProvider<SyncService>.value(value: sync),
     ],
     child: const MijwizApp(),
   ));

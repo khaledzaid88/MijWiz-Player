@@ -82,6 +82,16 @@ class RadioStore extends ChangeNotifier {
     unawaited(refresh());
   }
 
+  /// Pinned stations changed elsewhere (another phone on the same account).
+  void reloadPins() {
+    final p = _prefs;
+    if (p == null) return;
+    pins
+      ..clear()
+      ..addAll(p.getStringList(_kPins) ?? const []);
+    notifyListeners();
+  }
+
   Future<void> refresh() async {
     try {
       final r = await http.get(Uri.parse(listUrl)).timeout(const Duration(seconds: 15));
