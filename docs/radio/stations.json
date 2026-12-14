@@ -366,6 +366,34 @@
    "uuid": "orb:Falastini Radio"
   },
   {
+   "id": "basma",
+   "name": "راديو بسمة",
+   "city": "",
+   "freq": "",
+   "genre": "منوعات وثقافة",
+   "stream": "https://stream.tagpro.ae/listen/radio_basma_main/live",
+   "homepage": "https://www.basma.ps/",
+   "logo": "",
+   "codec": "",
+   "bitrate": 0,
+   "directoryName": "راديو بسمة",
+   "uuid": "site:https://stream.tagpro.ae/listen/radio_basma_main/live"
+  },
+  {
+   "id": "basma_gaza",
+   "name": "بسمة من غزة",
+   "city": "غزة",
+   "freq": "",
+   "genre": "منوعات وثقافة",
+   "stream": "https://stream.tagpro.ae/listen/stream/gaza",
+   "homepage": "https://www.basma.ps/",
+   "logo": "",
+   "codec": "",
+   "bitrate": 0,
+   "directoryName": "بسمة من غزة",
+   "uuid": "site:https://stream.tagpro.ae/listen/stream/gaza"
+  },
+  {
    "id": "nisaa",
    "name": "نساء إف إم",
    "city": "",
