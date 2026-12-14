@@ -6,6 +6,10 @@ on:
   schedule:
     - cron: '43 2 * * 3'
   workflow_dispatch:
+  # While 2.0 is being built: run when the station sources change on its branch.
+  push:
+    branches: [release-2.0]
+    paths: ['tool/radio_*', '.github/workflows/radio.yml']
 
 permissions:
   contents: write
