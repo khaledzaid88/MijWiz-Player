@@ -44,20 +44,6 @@
    "uuid": "8cd9d640-ed84-4584-82e2-36567c23249b"
   },
   {
-   "id": "sharq",
-   "name": "راديو الشرق",
-   "city": "رام الله",
-   "freq": "107.7",
-   "genre": "أغاني",
-   "stream": "https://sawtelghad.org:8006/;",
-   "homepage": "",
-   "logo": "",
-   "codec": "",
-   "bitrate": 0,
-   "directoryName": "راديو كوكب الشرق",
-   "uuid": "orb:راديو كوكب الشرق"
-  },
-  {
    "id": "sawtalghad",
    "name": "إذاعة صوت الغد",
    "city": "رام الله",
@@ -240,6 +226,20 @@
    "uuid": "orb:Hayat FM"
   },
   {
+   "id": "najah",
+   "name": "النجاح إف إم",
+   "city": "نابلس",
+   "freq": "88.4",
+   "genre": "أخبار وحوار",
+   "stream": "https://rstream.hadara.ps/proxy/najah/stream",
+   "homepage": "",
+   "logo": "",
+   "codec": "",
+   "bitrate": 0,
+   "directoryName": "https://rstream.hadara.ps/proxy/najah/stream",
+   "uuid": "guess:https://rstream.hadara.ps/proxy/najah/stream"
+  },
+  {
    "id": "quran_nablus",
    "name": "إذاعة القرآن الكريم",
    "city": "نابلس",
@@ -364,6 +364,34 @@
    "bitrate": 0,
    "directoryName": "Falastini Radio",
    "uuid": "orb:Falastini Radio"
+  },
+  {
+   "id": "nisaa",
+   "name": "نساء إف إم",
+   "city": "",
+   "freq": "",
+   "genre": "",
+   "stream": "https://rstream.hadara.ps/proxy/nisaa/stream",
+   "homepage": "",
+   "logo": "",
+   "codec": "",
+   "bitrate": 0,
+   "directoryName": "Radio Nissa",
+   "uuid": "orb:Radio Nissa"
+  },
+  {
+   "id": "nawras",
+   "name": "النورس",
+   "city": "",
+   "freq": "",
+   "genre": "",
+   "stream": "https://rstream.hadara.ps/proxy/nawras/stream",
+   "homepage": "",
+   "logo": "",
+   "codec": "",
+   "bitrate": 0,
+   "directoryName": "https://rstream.hadara.ps/proxy/nawras/stream",
+   "uuid": "guess:https://rstream.hadara.ps/proxy/nawras/stream"
   },
   {
    "id": "seba",
