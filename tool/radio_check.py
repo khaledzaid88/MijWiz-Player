@@ -182,6 +182,6 @@ json.dump({"checked": date.today().isoformat(), "stations": out},
 print(f"\n{len(out)} of {len(sources)} stations have a working stream.")
 print("\nOther PS stations in the directory (not in our list):")
 known = {s["uuid"] for s in out}
-for c in by_country:
+for c in by_country + ORB:
     if c["stationuuid"] not in known:
         print(" ", c.get("name"), "|", c.get("url_resolved"), "| ok" if c.get("lastcheckok") else "| down")
