@@ -31,7 +31,7 @@ class Backup {
 
   /// What belongs to this phone only (downloaded files, update and catalogue state).
   static bool _phoneOnly(String k) =>
-      const {'downloads_v1', 'catalog_stamp', 'last_run_version', 'onboarded_v1'}.contains(k) ||
+      const {'downloads_v1', 'catalog_stamp', 'last_run_version', 'onboarded_v1', 'radio_cache_v1'}.contains(k) ||
       k.startsWith('update_') ||
       k.startsWith('holiday_auto_') ||
       k.startsWith('hidden_images');

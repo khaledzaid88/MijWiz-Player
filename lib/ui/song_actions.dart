@@ -13,8 +13,9 @@ import 'tag_editor.dart';
 import 'widgets/artwork.dart';
 import 'widgets/common.dart';
 
-Future<void> showSongActions(BuildContext context, Song song, {String? playlistId}) {
-  return showModalBottomSheet<void>(
+Future<void> showSongActions(BuildContext context, Song song, {String? playlistId}) async {
+  if (song.isRadio) return;
+  await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,

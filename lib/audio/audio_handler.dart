@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -6,6 +7,8 @@ import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart' as session;
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
+
+import '../radio/radio_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../catalog/catalog_store.dart';
@@ -100,6 +103,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     _player.playingStream.listen((_) => _broadcast());
     _player.positionStream.listen(_watchFade);
     _player.positionStream.listen(_countListen);
+    _player.icyMetadataStream.listen(_onIcy);
     _player.processingStateStream.listen((state) {
       if (state == ProcessingState.completed) _onCompleted();
     });
@@ -216,6 +220,18 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   MediaItem toMediaItem(Song s, {String? id}) {
+    if (s.isRadio) {
+      final logo = (s.image == null || s.image!.isEmpty) ? null : Uri.tryParse(s.image!);
+      return MediaItem(
+        id: id ?? s.id,
+        title: s.title,
+        artist: _nowPlaying ?? s.singer,
+        album: 'راديو فلسطين',
+        artUri: logo ?? CatalogApi.fallbackArtUri,
+        playable: true,
+        extras: const {'live': true},
+      );
+    }
     final image = CatalogApi.displayImage(s.image) ?? catalog?.imageForSong(s);
     return MediaItem(
         id: id ?? s.id,
@@ -238,6 +254,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   /// [inspirationTag] is the category the list came from (for example "m:romantic");
   /// suggestions after the list ends then stay in that category.
   Future<void> playSongs(List<Song> list, {int startIndex = 0, bool shuffle = false, String? inspirationTag}) async {
+    _radioRetries = 0;
     if (list.isEmpty) return;
     _seed = List.of(list);
     _seedTag = inspirationTag;
@@ -347,9 +364,15 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       if (_player.playing) await _fadeOutAndPause();
       _cancelRamp();
       _fadingOut = false;
-      final local = downloads?.pathOf(song.id) ?? await _prefetchedPath(song.id);
+      _nowPlaying = null;
+      final local = song.isRadio ? null : (downloads?.pathOf(song.id) ?? await _prefetchedPath(song.id));
       Song resolved;
-      if (local != null) {
+      if (song.isRadio) {
+        // Live radio: the station's own stream.
+        resolved = song;
+        mediaItem.add(toMediaItem(song));
+        await _player.setAudioSource(AudioSource.uri(Uri.parse(song.audioUrl!), tag: song.id));
+      } else if (local != null) {
         // Downloaded (or loaded ahead): plays from the phone, no internet needed.
         resolved = song;
         await _player.setAudioSource(AudioSource.file(local, tag: song.id));
@@ -378,11 +401,19 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
         await _player.setVolume(_ducked ? 0.3 : 1);
         unawaited(_player.play());
       }
-      _startListenCount(resolved);
-      unawaited(_prefetch(i + 1));
+      if (resolved.isRadio) {
+        _countSong = null;
+      } else {
+        _startListenCount(resolved);
+        unawaited(_prefetch(i + 1));
+      }
     } catch (e) {
       if (token != _loadToken) return;
       _loading = false;
+      if (song.isRadio) {
+        _errors.add('تعذّر تشغيل ${song.title} الآن. قد يكون البث متوقفاً.');
+        return;
+      }
       _errorsInRow++;
       _errors.add('تعذر تشغيل "${song.title}"');
       if (_errorsInRow < 3 && i < _songs.length - 1) {
@@ -399,7 +430,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   Future<void> _prefetch(int i) async {
-    if (i < 0 || i >= _songs.length || _songs[i].audioUrl != null) return;
+    if (i < 0 || i >= _songs.length || _songs[i].audioUrl != null || _songs[i].isRadio) return;
     if (downloads?.isDownloaded(_songs[i].id) ?? false) return;
     try {
       final r = await api.resolveSong(_songs[i]);
@@ -442,7 +473,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> _loadAhead(int i) async {
     if (i < 0 || i >= _songs.length) return;
     final song = _songs[i];
-    if ((downloads?.isDownloaded(song.id) ?? false) || _aheadLoading == song.id) return;
+    if (song.isRadio || (downloads?.isDownloaded(song.id) ?? false) || _aheadLoading == song.id) return;
     if (await _prefetchedPath(song.id) != null) return;
     _aheadLoading = song.id;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
@@ -497,7 +528,40 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     }
   }
 
+  // ---------------------------------------------------------------- radio
+
+  /// Station list and pins, for Android Auto's radio folder.
+  RadioStore? radio;
+  String? _nowPlaying;
+  int _radioRetries = 0;
+
+  /// The song or programme a station says is on now (ICY metadata).
+  void _onIcy(IcyMetadata? m) {
+    final song = currentSong;
+    if (song == null || !song.isRadio) return;
+    var title = m?.info?.title?.trim();
+    if (title == null || title.isEmpty) return;
+    // Many stations send UTF-8 that arrives read as Latin-1.
+    try {
+      title = utf8.decode(latin1.encode(title));
+    } catch (_) {}
+    if (title == _nowPlaying) return;
+    _nowPlaying = title;
+    mediaItem.add(toMediaItem(song));
+  }
+
   Future<void> _onCompleted() async {
+    // A live stream that stops has dropped: reconnect a few times.
+    final live = currentSong;
+    if (live != null && live.isRadio) {
+      if (_radioRetries++ < 3) {
+        await Future<void>.delayed(const Duration(seconds: 2));
+        if (currentSong?.id == live.id) await _playIndex(_index);
+      } else {
+        _errors.add('انقطع بث ${live.title}.');
+      }
+      return;
+    }
     // A song played again (repeat one) counts again once it's been listened to.
     final again = _countSong;
     if (again != null) _startListenCount(again);
@@ -584,6 +648,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   /// Only ever called after the last song, so a shuffled list never mixes
   /// with suggestions. Each new batch is based on the original list again.
   Future<bool> _appendSimilar() async {
+    if (_songs.any((s) => s.isRadio)) return false;
     if (!library.autoplay || _appending || _songs.isEmpty) return false;
     _appending = true;
     try {
@@ -857,6 +922,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
           if ((downloads?.count ?? 0) > 0) MediaItem(id: 'downloads', title: 'التنزيلات', playable: false),
           MediaItem(id: 'latest', title: 'أحدث الأغاني', playable: false),
           if (catalog?.ready ?? false) MediaItem(id: 'browse', title: 'اكتشف', playable: false),
+          if ((radio?.stations.length ?? 0) > 0) MediaItem(id: 'radio', title: 'راديو فلسطين', playable: false),
         ];
       case 'browse':
         return [
@@ -878,6 +944,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   Future<List<Song>> _listForContext(String ctx) async {
+    if (ctx == 'radio') return [for (final s in radio?.ordered ?? const <RadioStation>[]) s.toSong()];
     if (ctx == 'liked') return List.of(library.liked);
     if (ctx == 'recent') return List.of(library.recent);
     if (ctx == 'downloads') return List.of(downloads?.songs ?? const <Song>[]);

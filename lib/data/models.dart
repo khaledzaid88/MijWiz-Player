@@ -1,4 +1,9 @@
 /// Plain data classes used across the app.
+/// Live radio is played as a "song" whose id starts with `radio:`.
+extension SongKind on Song {
+  bool get isRadio => id.startsWith('radio:');
+}
+
 class Song {
   const Song({
     required this.id,

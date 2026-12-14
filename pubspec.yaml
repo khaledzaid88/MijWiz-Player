@@ -40,3 +40,4 @@ flutter:
   assets:
     - assets/mijwiz_art.png
     - assets/catalog.json.gz
+    - assets/radio_stations.json

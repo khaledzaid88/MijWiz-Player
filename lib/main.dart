@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'app.dart';
 import 'audio/audio_handler.dart';
 import 'catalog/catalog_store.dart';
+import 'radio/radio_store.dart';
 import 'data/download_store.dart';
 import 'data/catalog_api.dart';
 import 'data/library_store.dart';
@@ -31,6 +32,8 @@ Future<void> main() async {
   final catalog = CatalogStore();
   final downloads = DownloadStore(api);
   await downloads.load();
+  final radio = RadioStore();
+  await radio.load();
 
   final handler = await AudioService.init<MijwizAudioHandler>(
     builder: () => MijwizAudioHandler(api, library),
@@ -48,6 +51,7 @@ Future<void> main() async {
 
   handler.catalog = catalog;
   handler.downloads = downloads;
+  handler.radio = radio;
   // The catalogue loads in the background so the app opens instantly.
   unawaited(catalog.load(api));
 
@@ -60,6 +64,7 @@ Future<void> main() async {
       ChangeNotifierProvider<Updater>.value(value: updater),
       ChangeNotifierProvider<CatalogStore>.value(value: catalog),
       ChangeNotifierProvider<DownloadStore>.value(value: downloads),
+      ChangeNotifierProvider<RadioStore>.value(value: radio),
     ],
     child: const MijwizApp(),
   ));

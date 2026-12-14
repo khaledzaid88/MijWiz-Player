@@ -64,7 +64,7 @@ class PlayerScreen extends StatelessWidget {
                         IconButton(
                           tooltip: 'خيارات',
                           icon: const Icon(Icons.more_vert_rounded),
-                          onPressed: song == null ? null : () => showSongActions(context, song),
+                          onPressed: song == null || song.isRadio ? null : () => showSongActions(context, song),
                         ),
                       ],
                     ),
@@ -100,7 +100,7 @@ class PlayerScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-                        if (song != null)
+                        if (song != null && !song.isRadio)
                           IconButton(
                             tooltip: 'إعجاب',
                             iconSize: 30,
@@ -112,7 +112,17 @@ class PlayerScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  _SeekBar(handler: handler, duration: item.duration),
+                  if (song != null && song.isRadio)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        const Icon(Icons.circle, size: 10, color: Color(0xFFE5484D)),
+                        const SizedBox(width: 8),
+                        Text('بث مباشر', style: TextStyle(color: t.muted, fontWeight: FontWeight.w600)),
+                      ]),
+                    )
+                  else
+                    _SeekBar(handler: handler, duration: item.duration),
                   const SizedBox(height: 4),
                   _Controls(handler: handler),
                   const SizedBox(height: 12),
@@ -133,7 +143,7 @@ class PlayerScreen extends StatelessWidget {
                           onPressed: () => Navigator.of(context)
                               .push(MaterialPageRoute<void>(builder: (_) => const EqualizerScreen())),
                         ),
-                        if (song != null)
+                        if (song != null && !song.isRadio)
                           IconButton(
                             tooltip: 'صورة للمشاركة',
                             icon: const Icon(Icons.ios_share_rounded),

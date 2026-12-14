@@ -2,6 +2,7 @@ import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../data/models.dart';
 import '../../audio/audio_handler.dart';
 import '../../data/library_store.dart';
 import '../../theme/themes.dart';
@@ -55,7 +56,7 @@ class MiniPlayer extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (song != null)
+                      if (song != null && !song.isRadio)
                         IconButton(
                           tooltip: 'إعجاب',
                           icon: Icon(liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,

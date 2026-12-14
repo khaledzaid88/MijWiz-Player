@@ -15,6 +15,7 @@ import '../widgets/mij_logo.dart';
 import '../widgets/song_tile.dart';
 import 'album_screen.dart';
 import 'artists_screen.dart';
+import 'radio_screen.dart';
 import 'search_screen.dart';
 import 'category_screen.dart';
 import 'settings_screen.dart';
@@ -124,6 +125,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
+              const RadioRow(),
             ];
 
             if (library.recent.isNotEmpty) {

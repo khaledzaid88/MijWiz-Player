@@ -60,6 +60,10 @@ jobs:
             exit 1
           fi
 
+      # The app starts from the latest checked station list (it also fetches it from the site).
+      - name: Bundle radio stations
+        run: cp docs/radio/stations.json assets/radio_stations.json
+
       # From 1 December to 15 January (Palestine time) a build gets the holiday icon;
       # the first build after that brings the usual icon back.
       - name: Holiday icon in season

@@ -14,7 +14,11 @@ class Artwork extends StatelessWidget {
     this.radius = 8,
     this.label,
     this.circle = false,
+    this.external = false,
   });
+
+  /// A picture from outside the catalogue (a radio station's logo): shown as is.
+  final bool external;
 
   final String? url;
   final double size;
@@ -33,12 +37,12 @@ class Artwork extends StatelessWidget {
       padding: EdgeInsets.all(size * 0.14),
       child: CustomPaint(painter: MijIconPainter(t.accent, strokeWidth: size < 60 ? 12 : 10)),
     );
-    final clean = CatalogApi.displayImage(url);
+    final clean = external ? ((url == null || url!.isEmpty) ? null : url) : CatalogApi.displayImage(url);
     final Widget image = clean == null
         ? fallback
         : CachedNetworkImage(
             imageUrl: clean,
-            httpHeaders: CatalogApi.imageHeaders,
+            httpHeaders: external ? null : CatalogApi.imageHeaders,
             width: size,
             height: size,
             fit: BoxFit.cover,
