@@ -6,7 +6,9 @@ import '../../data/download_store.dart';
 import '../../data/library_store.dart';
 import 'equalizer_screen.dart';
 import 'song_list_screen.dart';
+import '../../data/backup.dart';
 import '../../theme/themes.dart';
+import '../../update/app_channel.dart';
 import '../../update/update_ui.dart';
 import '../../update/updater.dart';
 import '../widgets/common.dart';
@@ -212,6 +214,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
           ],
+          const SectionHeader('النسخة الاحتياطية'),
+          const _BackupSection(),
           const SectionHeader('التحديثات'),
           UpdateSettingsSection(updater: context.read<Updater>()),
           const SectionHeader('حول التطبيق'),
@@ -220,11 +224,92 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Center(child: MijLockup(iconSize: 64)),
           ),
           Center(
-            child: Text('الإصدار ${context.watch<Updater>().currentBuild}',
+            child: Text('الإصدار ${context.watch<Updater>().currentLabel}',
                 style: TextStyle(color: t.muted, fontSize: 12)),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Save, send or restore a backup file of the listener's own data.
+class _BackupSection extends StatelessWidget {
+  const _BackupSection();
+
+  Future<void> _restore(BuildContext context) async {
+    String? text;
+    try {
+      text = await AppChannel.openFile();
+    } catch (_) {
+      if (context.mounted) showMessage(context, 'تعذّر فتح الملف.');
+      return;
+    }
+    if (text == null || !context.mounted) return;
+    final backup = Backup.decode(text);
+    if (backup == null) {
+      showMessage(context, 'هذا الملف ليس نسخة احتياطية من MijWiz.');
+      return;
+    }
+    final s = Backup.summarize(backup);
+    final c = s.created;
+    final when = c == null ? '' : ' من ${c.day}/${c.month}/${c.year}';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('استعادة النسخة$when؟'),
+        content: Text(
+          'فيها ${s.liked} أغنية معجب بها، و${s.playlists} قائمة، و${s.history} أغنية في السجل.\n\n'
+          'ستُضاف إلى ما على هذا الهاتف، ولن يُحذف شيء.',
+          style: const TextStyle(height: 1.6),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('استعادة')),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final library = context.read<LibraryStore>();
+    final theme = context.read<ThemeController>();
+    await Backup.restore(backup);
+    await library.load();
+    await theme.reload();
+    if (context.mounted) showMessage(context, 'تمت الاستعادة. بعض تصحيحات التصنيف تظهر بعد إعادة فتح التطبيق.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.mij;
+    final sub = TextStyle(color: t.muted, fontSize: 12.5);
+    return Column(
+      children: [
+        ListTile(
+          leading: const Icon(Icons.save_alt_rounded),
+          title: const Text('حفظ نسخة احتياطية'),
+          subtitle: Text('ملف فيه إعجاباتك وقوائمك وسجل استماعك وإعداداتك', style: sub),
+          onTap: () async {
+            try {
+              final saved = await Backup.saveAs();
+              if (saved && context.mounted) showMessage(context, 'حُفظت النسخة الاحتياطية.');
+            } catch (_) {
+              if (context.mounted) showMessage(context, 'تعذّر حفظ الملف.');
+            }
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.ios_share_rounded),
+          title: const Text('إرسال النسخة'),
+          subtitle: Text('إلى واتساب أو Drive أو البريد', style: sub),
+          onTap: Backup.share,
+        ),
+        ListTile(
+          leading: const Icon(Icons.restore_rounded),
+          title: const Text('استعادة من نسخة'),
+          subtitle: Text('تُدمج مع ما على هذا الهاتف، ولا يُحذف شيء', style: sub),
+          onTap: () => _restore(context),
+        ),
+      ],
     );
   }
 }

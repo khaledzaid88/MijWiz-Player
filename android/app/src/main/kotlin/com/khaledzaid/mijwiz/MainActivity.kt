@@ -11,6 +11,8 @@ class MainActivity : AudioServiceActivity() {
     private var shareChannel: MethodChannel? = null
     private var appChannel: MethodChannel? = null
     private var pendingAction: String? = null
+    private var fileResult: MethodChannel.Result? = null
+    private var fileText: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -38,12 +40,67 @@ class MainActivity : AudioServiceActivity() {
                         UpdateNotifier.setEnabled(this, call.arguments == true)
                         result.success(null)
                     }
+                    // Backups: save a file where the person chooses, or open one.
+                    "saveFile" -> {
+                        fileResult?.success(null)
+                        fileResult = result
+                        fileText = call.argument<String>("text")
+                        val i = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "application/octet-stream"
+                            putExtra(Intent.EXTRA_TITLE, call.argument<String>("name") ?: "MijWiz.mijwiz")
+                        }
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(i, REQ_SAVE)
+                    }
+                    "openFile" -> {
+                        fileResult?.success(null)
+                        fileResult = result
+                        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                        }
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(i, REQ_OPEN)
+                    }
                     else -> result.notImplemented()
                 }
             }
         }
         if (intent?.action == UpdateNotifier.ACTION_UPDATE) pendingAction = "update"
         UpdateNotifier.schedule(this)
+    }
+
+    @Deprecated("Activity results for the backup file pickers")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQ_SAVE && requestCode != REQ_OPEN) return
+        val r = fileResult ?: return
+        fileResult = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) {
+            r.success(null)
+            return
+        }
+        try {
+            if (requestCode == REQ_SAVE) {
+                contentResolver.openOutputStream(uri, "wt")?.use { it.write((fileText ?: "").toByteArray(Charsets.UTF_8)) }
+                r.success(true)
+            } else {
+                val text = contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                r.success(text)
+            }
+        } catch (e: Exception) {
+            r.error("io", e.message, null)
+        } finally {
+            fileText = null
+        }
+    }
+
+    companion object {
+        private const val REQ_SAVE = 4801
+        private const val REQ_OPEN = 4802
     }
 
     override fun onNewIntent(intent: Intent) {

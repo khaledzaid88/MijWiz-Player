@@ -148,6 +148,12 @@ class ThemeController extends ChangeNotifier {
 
   bool get isHoliday => _theme.id == holidayTheme.id;
 
+  /// After restoring a backup.
+  Future<void> reload() async {
+    await load();
+    notifyListeners();
+  }
+
   void select(MijTheme t) {
     _theme = t;
     _prefs?.setString(_key, t.id);

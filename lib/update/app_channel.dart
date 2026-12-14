@@ -44,6 +44,15 @@ class AppChannel {
     }
   }
 
+  /// Saves [text] to a file where the person chooses; true when saved.
+  static Future<bool> saveFile(String name, String text) async {
+    final ok = await _channel.invokeMethod<bool>('saveFile', {'name': name, 'text': text});
+    return ok ?? false;
+  }
+
+  /// Lets the person pick a file and returns its text (null if they cancelled).
+  static Future<String?> openFile() => _channel.invokeMethod<String>('openFile');
+
   static Future<void> setUpdateNotifications(bool on) async {
     try {
       await _channel.invokeMethod<void>('setUpdateNotifications', on);
