@@ -18,7 +18,10 @@ import 'home_screen.dart';
 import 'singer_screen.dart';
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  const SearchScreen({super.key, this.standalone = false});
+
+  /// Opened from the home screen's search bar: back arrow, keyboard up.
+  final bool standalone;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -87,9 +90,18 @@ class _SearchScreenState extends State<SearchScreen> {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: TextField(
+            padding: EdgeInsetsDirectional.fromSTEB(widget.standalone ? 4 : 16, 16, 16, 8),
+            child: Row(children: [
+             if (widget.standalone)
+              IconButton(
+                tooltip: 'رجوع',
+                icon: const BackButtonIcon(),
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+             Expanded(
+             child: TextField(
               controller: _controller,
+              autofocus: widget.standalone,
               onChanged: _onChanged,
               textInputAction: TextInputAction.search,
               onSubmitted: (v) => _run(v.trim()),
@@ -106,7 +118,9 @@ class _SearchScreenState extends State<SearchScreen> {
                         },
                       ),
               ),
-            ),
+             ),
+             ),
+            ]),
           ),
           Expanded(
             child: _query.isEmpty
@@ -156,7 +170,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       if (_songs.isNotEmpty) ...[
                         const SectionHeader('أغانٍ'),
                         for (var i = 0; i < _songs.length; i++)
-                          SongTile(song: _songs[i], onTap: () => handler.playSongs(_songs, startIndex: i)),
+                          SongTile(song: _songs[i], onTap: () => handler.playSongMix(_songs[i])),
                       ],
                       if (!_loadingSingers && _singers.isEmpty && _songs.isEmpty)
                         const EmptyView(

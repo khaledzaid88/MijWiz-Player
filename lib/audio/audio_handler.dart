@@ -255,6 +255,40 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     await _playIndex(start);
   }
 
+  /// Plays [seed] followed by a mix it inspires: songs by the same singer and
+  /// similar songs (not the rest of the search results).
+  Future<void> playSongMix(Song seed) async {
+    final mix = <Song>[seed];
+    final cat = catalog;
+    if (cat != null && cat.ready) {
+      final exclude = <String>{seed.id};
+      final singerId = seed.singerId;
+      final sameSinger = singerId == null
+          ? <Song>[]
+          : (cat.songsOfSinger(singerId).where((s) => s.id != seed.id).toList()
+            ..sort((a, b) => (b.listens ?? 0).compareTo(a.listens ?? 0)));
+      // A varied handful of the singer's best-loved songs.
+      final singerPick = (sameSinger.take(24).toList()..shuffle(Random())).take(8).toList();
+      exclude.addAll(singerPick.map((s) => s.id));
+      final similar = cat.similarTo([seed], exclude: exclude, count: 17);
+      var a = 0, b = 0;
+      while (a < similar.length || b < singerPick.length) {
+        for (var k = 0; k < 2 && a < similar.length; k++) {
+          mix.add(similar[a++]);
+        }
+        if (b < singerPick.length) mix.add(singerPick[b++]);
+      }
+    }
+    await playSongs(mix);
+    // Later suggestions stay inspired by the chosen song; the queue shows the
+    // mix under "مقترحة لك".
+    _seed = [seed];
+    if (mix.length > 1) {
+      _autoplayFrom = 1;
+      _publishQueue();
+    }
+  }
+
   void addToQueue(Song s) {
     _songs.add(s);
     _unshuffled?.add(s);
@@ -843,7 +877,8 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     }
     final songs = api.searchSongsLocal(query);
     if (songs.isNotEmpty) {
-      await playSongs(songs);
+      // "Play <song>" in the car: that song, then a mix inspired by it.
+      await playSongMix(songs.first);
       return;
     }
     try {

@@ -15,6 +15,7 @@ import '../widgets/mij_logo.dart';
 import '../widgets/song_tile.dart';
 import 'album_screen.dart';
 import 'artists_screen.dart';
+import 'search_screen.dart';
 import 'category_screen.dart';
 import 'settings_screen.dart';
 import 'singer_screen.dart';
@@ -94,6 +95,28 @@ class _HomeScreenState extends State<HomeScreen> {
                           .push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
                     ),
                   ],
+                ),
+              ),
+              // Search right from the home screen.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Material(
+                  color: context.mij.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => const Scaffold(body: SearchScreen(standalone: true)),
+                    )),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                      child: Row(children: [
+                        Icon(Icons.search_rounded, color: context.mij.muted),
+                        const SizedBox(width: 10),
+                        Text('ابحث عن أغنية أو فنان', style: TextStyle(color: context.mij.muted, fontSize: 15.5)),
+                      ]),
+                    ),
+                  ),
                 ),
               ),
             ];
