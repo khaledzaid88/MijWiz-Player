@@ -45,6 +45,8 @@ def plays(url):
     try:
         status, ctype, data, final = get(url, 16384)
     except Exception as e:
+        if url.startswith("https://") and "CERTIFICATE" in str(e):
+            return plays("http://" + url[8:])
         return False, str(e)[:60]
     ctype = ctype.lower()
     if status != 200:
@@ -62,6 +64,46 @@ def plays(url):
     return False, ctype or "not audio"
 
 sources = json.load(open("tool/radio_sources.json", encoding="utf-8"))
+
+def orb_stations():
+    """Online Radio Box's Palestine pages carry each station's own stream link."""
+    found = []
+    for page in ["https://onlineradiobox.com/ps/", "https://onlineradiobox.com/ps/?p=1", "https://onlineradiobox.com/ps/?p=2"]:
+        try:
+            html = get(page)[2].decode("utf-8", "ignore")
+        except Exception as e:
+            print("ORB page failed", page, e)
+            continue
+        for tag in re.findall(r"<button[^>]+station_play[^>]*>", html):
+            stream = re.search(r'stream="([^"]+)"', tag)
+            name = re.search(r'radioName="([^"]+)"', tag)
+            if stream and name:
+                found.append({"stationuuid": "orb:" + name.group(1), "name": name.group(1), "url_resolved": stream.group(1),
+                              "countrycode": "PS", "lastcheckok": 1, "votes": 0, "bitrate": 0, "homepage": "", "favicon": ""})
+    print(f"Online Radio Box: {len(found)} stations")
+    return found
+
+def tunein(q):
+    try:
+        data = json.loads(get("https://opml.radiotime.com/Search.ashx?" + urllib.parse.urlencode({"query": q, "render": "json"}))[2])
+    except Exception:
+        return []
+    out = []
+    for it in data.get("body", []):
+        if it.get("type") != "audio" or it.get("item") != "station":
+            continue
+        try:
+            tune = json.loads(get(it["URL"] + ("&" if "?" in it["URL"] else "?") + "render=json")[2])
+            urls = [b.get("url") for b in tune.get("body", []) if b.get("url")]
+        except Exception:
+            urls = []
+        for u in urls[:1]:
+            out.append({"stationuuid": "tunein:" + it.get("guide_id", u), "name": it.get("text", ""), "url_resolved": u,
+                        "countrycode": "PS", "lastcheckok": 1, "votes": 0, "bitrate": int(it.get("bitrate") or 0),
+                        "homepage": "", "favicon": it.get("image", ""), "subtext": it.get("subtext", "")})
+    return out
+
+ORB = orb_stations()
 by_country = search({"countrycode": "PS", "hidebroken": "false", "limit": 500})
 print(f"Radio Browser {BASE}: {len(by_country)} stations listed for PS\n")
 
@@ -69,9 +111,12 @@ out, report = [], []
 for st in sources:
     ccs = st.get("cc", ["PS"])
     cands = {}
-    for c in by_country:
+    for c in by_country + ORB:
         cands[c["stationuuid"]] = c
     for q in st["q"]:
+        if any(ord(ch) < 128 for ch in q):
+            for c in tunein(q + " Palestine") + tunein(q):
+                cands[c["stationuuid"]] = c
         for c in search({"name": q, "hidebroken": "false", "limit": 50}):
             if (c.get("countrycode") or "").upper() in ccs:
                 cands[c["stationuuid"]] = c
@@ -84,6 +129,9 @@ for st in sources:
         if not any(t and t in n for t in terms):
             continue
         if must and not all(m in n for m in must):
+            continue
+        anyw = [norm(a) for a in st.get("any", [])]
+        if anyw and not any(a in n for a in anyw):
             continue
         if any(x and x in n for x in excl):
             continue
