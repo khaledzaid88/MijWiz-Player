@@ -111,36 +111,7 @@ def tunein(q):
                         "homepage": "", "favicon": it.get("image", ""), "subtext": it.get("subtext", "")})
     return out
 
-def streema_stations():
-    """Streema's Palestine station pages play each station from its own address."""
-    slugs = []
-    for page in ["https://streema.com/radios/country/Palestine", "https://streema.com/radios/country/Palestine?page=2"]:
-        try:
-            html = get(page)[2].decode("utf-8", "ignore")
-        except Exception as e:
-            print("Streema page failed", page, e)
-            continue
-        for m in re.findall(r'href="/radios/([A-Za-z0-9_\-]+)"', html):
-            if m not in slugs and not m.startswith(("country", "genre", "Palestine", "Ramallah", "Hebron", "Nablus", "Bethlehem", "Gaza", "Jerusalem", "Jenin", "Qalqilya")):
-                slugs.append(m)
-    found = []
-    for slug in slugs[:60]:
-        try:
-            html = get("https://streema.com/radios/" + slug)[2].decode("utf-8", "ignore")
-        except Exception:
-            continue
-        title = re.search(r"<title>(.*?)</title>", html, re.S)
-        name = (title.group(1) if title else slug).split("|")[0].strip()
-        urls = re.findall(r'(https?://[^"\'<>\s]+)', html)
-        streams = [u for u in urls if not re.search(r"streema\.com|google|facebook|twitter|cloudfront|\.(png|jpe?g|svg|css|js|webp|gif)(\?|$)", u)
-                   and re.search(r"stream|listen|live|radio|:\d{4}|\.mp3|\.aac|\.m3u|\.pls|;", u)]
-        for u in dict.fromkeys(streams):
-            found.append({"stationuuid": "streema:" + slug + ":" + u, "name": name + " " + slug.replace("_", " "), "url_resolved": u,
-                          "countrycode": "PS", "lastcheckok": 1, "votes": 0, "bitrate": 0, "homepage": "", "favicon": ""})
-    print(f"Streema: {len(slugs)} station pages, {len(found)} candidate addresses")
-    return found
-
-ORB = orb_stations() + streema_stations()
+ORB = orb_stations()
 by_country = search({"countrycode": "PS", "hidebroken": "false", "limit": 500})
 print(f"Radio Browser {BASE}: {len(by_country)} stations listed for PS\n")
 
