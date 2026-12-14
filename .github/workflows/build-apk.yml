@@ -60,6 +60,16 @@ jobs:
             exit 1
           fi
 
+      # From 1 December to 15 January (Palestine time) a build gets the holiday icon;
+      # the first build after that brings the usual icon back.
+      - name: Holiday icon in season
+        run: |
+          MD=$(TZ=Asia/Hebron date +%m%d)
+          if [ "$MD" -ge 1201 ] || [ "$MD" -le 0115 ]; then
+            cp -r android/seasonal/holiday/res/. android/app/src/main/res/
+            echo "Holiday icon on"
+          fi
+
       # One APK per chip type keeps the download small; modern phones (Samsung included) use arm64.
       - name: Build APK
         run: flutter build apk --release --split-per-abi --build-number ${{ github.run_number }} --build-name ${{ steps.ver.outputs.version }}

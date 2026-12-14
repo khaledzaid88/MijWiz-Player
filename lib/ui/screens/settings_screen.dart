@@ -50,10 +50,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: mijThemes.length,
+              itemCount: availableThemes.length,
               separatorBuilder: (_, __) => const SizedBox(width: 12),
               itemBuilder: (context, i) {
-                final th = mijThemes[i];
+                final th = availableThemes[i];
                 final selected = th.id == controller.theme.id;
                 return GestureDetector(
                   onTap: () => controller.select(th),

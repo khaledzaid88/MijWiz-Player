@@ -92,8 +92,33 @@ const List<MijTheme> mijThemes = [
   ),
 ];
 
+/// The holiday theme: Christmas and New Year, from 1 December to 15 January.
+const MijTheme holidayTheme = MijTheme(
+  id: 'holiday',
+  nameAr: 'الأعياد',
+  nameEn: 'Holidays',
+  bg: Color(0xFF0A2B1E),
+  surface: Color(0xFF123D2C),
+  accent: Color(0xFFF6C445),
+  onAccent: Color(0xFF0A2B1E),
+  text: Color(0xFFFFF7E8),
+  muted: Color(0xFFA9C4B4),
+  isDark: true,
+);
+
+/// 1 December to 15 January.
+bool inHolidaySeason([DateTime? now]) {
+  final d = now ?? DateTime.now();
+  return d.month == 12 || (d.month == 1 && d.day <= 15);
+}
+
+/// The themes to offer now (the holiday one only in its season).
+List<MijTheme> get availableThemes => inHolidaySeason() ? [holidayTheme, ...mijThemes] : mijThemes;
+
 class ThemeController extends ChangeNotifier {
   static const _key = 'theme_id';
+  static const _kBefore = 'theme_before_holiday';
+  static const _kAutoPrefix = 'holiday_auto_';
   MijTheme _theme = mijThemes.first;
   SharedPreferences? _prefs;
 
@@ -101,9 +126,27 @@ class ThemeController extends ChangeNotifier {
 
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
-    final id = _prefs!.getString(_key);
-    _theme = mijThemes.firstWhere((t) => t.id == id, orElse: () => mijThemes.first);
+    final p = _prefs!;
+    var id = p.getString(_key);
+    final now = DateTime.now();
+    if (inHolidaySeason(now)) {
+      // Once a season, switch to the holiday theme; the listener can switch back.
+      final season = now.month == 12 ? now.year : now.year - 1;
+      if (!(p.getBool('$_kAutoPrefix$season') ?? false)) {
+        await p.setBool('$_kAutoPrefix$season', true);
+        if (id != holidayTheme.id) await p.setString(_kBefore, id ?? mijThemes.first.id);
+        id = holidayTheme.id;
+        await p.setString(_key, id);
+      }
+    } else if (id == holidayTheme.id) {
+      // The season is over: back to the theme from before.
+      id = p.getString(_kBefore);
+      await p.setString(_key, id ?? mijThemes.first.id);
+    }
+    _theme = availableThemes.firstWhere((t) => t.id == id, orElse: () => mijThemes.first);
   }
+
+  bool get isHoliday => _theme.id == holidayTheme.id;
 
   void select(MijTheme t) {
     _theme = t;
