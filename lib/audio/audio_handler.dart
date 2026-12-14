@@ -99,6 +99,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     );
     _player.playingStream.listen((_) => _broadcast());
     _player.positionStream.listen(_watchFade);
+    _player.positionStream.listen(_countListen);
     _player.processingStateStream.listen((state) {
       if (state == ProcessingState.completed) _onCompleted();
     });
@@ -377,7 +378,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
         await _player.setVolume(_ducked ? 0.3 : 1);
         unawaited(_player.play());
       }
-      library.addRecent(resolved);
+      _startListenCount(resolved);
       unawaited(_prefetch(i + 1));
     } catch (e) {
       if (token != _loadToken) return;
@@ -497,6 +498,9 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   Future<void> _onCompleted() async {
+    // A song played again (repeat one) counts again once it's been listened to.
+    final again = _countSong;
+    if (again != null) _startListenCount(again);
     if (_handlingCompletion) return;
     _handlingCompletion = true;
     try {
@@ -699,6 +703,42 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   /// Fades the end of a song out when "smooth transitions" is on.
+  // ---------------------------------------------------------------- what counts as listened
+
+  /// A song goes into "recently played" (and counts for suggestions and the
+  /// artist ranking) only after 30 seconds of real listening, or half of a
+  /// song shorter than a minute. Skips and seeking ahead don't count.
+  static const Duration listenThreshold = Duration(seconds: 30);
+
+  Song? _countSong;
+  Duration _listened = Duration.zero;
+  Duration? _lastPos;
+  bool _counted = false;
+
+  void _startListenCount(Song song) {
+    _countSong = song;
+    _listened = Duration.zero;
+    _lastPos = null;
+    _counted = false;
+  }
+
+  void _countListen(Duration pos) {
+    final song = _countSong;
+    final last = _lastPos;
+    _lastPos = pos;
+    if (song == null || _counted || last == null || !_player.playing) return;
+    final delta = pos - last;
+    // Only time that actually played: a jump (seek) or going back doesn't count.
+    if (delta <= Duration.zero || delta > const Duration(seconds: 2)) return;
+    _listened += delta;
+    final d = _player.duration;
+    final need = d != null && d < const Duration(minutes: 1) ? d ~/ 2 : listenThreshold;
+    if (_listened >= need) {
+      _counted = true;
+      library.addRecent(song);
+    }
+  }
+
   void _watchFade(Duration pos) {
     final fade = library.fadeSeconds;
     final d = _player.duration;
