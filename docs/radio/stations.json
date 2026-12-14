@@ -1,0 +1,89 @@
+{
+ "checked": "2026-12-14",
+ "stations": [
+  {
+   "id": "raya",
+   "name": "راية إف إم",
+   "city": "رام الله",
+   "freq": "96.4",
+   "genre": "أغاني ومنوعات",
+   "stream": "https://rstream.hadara.ps/proxy/raya/stream",
+   "homepage": "https://radiostream.novawap.com/",
+   "logo": "https://static-roov.rctiplus.id/images/radio/raya-fm-1753330916.jpg",
+   "codec": "MP3",
+   "bitrate": 128,
+   "directoryName": "Raya FM",
+   "uuid": "5a98544a-340b-4c5a-82b7-4641b67a2264"
+  },
+  {
+   "id": "ajyal",
+   "name": "أجيال",
+   "city": "رام الله",
+   "freq": "103.4",
+   "genre": "أخبار ومنوعات",
+   "stream": "https://streamer.mada.ps:8208/ajyal",
+   "homepage": "https://arn.ps/",
+   "logo": "",
+   "codec": "MP3",
+   "bitrate": 128,
+   "directoryName": "Ajyal - Palestine",
+   "uuid": "8cd9d640-ed84-4584-82e2-36567c23249b"
+  },
+  {
+   "id": "sawtalghad",
+   "name": "إذاعة صوت الغد",
+   "city": "رام الله",
+   "freq": "105.0",
+   "genre": "منوعات",
+   "stream": "https://sawtelghad.org:7007/;",
+   "homepage": "",
+   "logo": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ7bT8sxvjzHGaSGYnFogkr7zWi0Fjubf_E-lKsH42c7g&s=10",
+   "codec": "MP3",
+   "bitrate": 128,
+   "directoryName": "Sawt El Ghad - Tarab",
+   "uuid": "f27afa46-8650-4a88-a632-6f46e61427b2"
+  },
+  {
+   "id": "alhara",
+   "name": "راديو الحارة",
+   "city": "بيت لحم",
+   "freq": "",
+   "genre": "إلكتروني وجاز",
+   "stream": "https://stream.radioalhara.net/ra",
+   "homepage": "https://radioalhara.net/",
+   "logo": "https://radioalhara.net/img/radio-alhara-logo-512.png",
+   "codec": "MP3",
+   "bitrate": 128,
+   "directoryName": "Radio alHara",
+   "uuid": "cb9d0283-160c-40a6-8322-f59f90bc3975"
+  },
+  {
+   "id": "nablus",
+   "name": "راديو نابلس",
+   "city": "نابلس",
+   "freq": "93.5",
+   "genre": "منوعات",
+   "stream": "http://www.quran-radio.org:8002/",
+   "homepage": "http://www.quran-radio.com/",
+   "logo": "",
+   "codec": "MP3",
+   "bitrate": 48,
+   "directoryName": "Quran Radio Station-Nablus",
+   "uuid": "961ffb71-0601-11e8-ae97-52543be04c81"
+  },
+  {
+   "id": "quran_nablus",
+   "name": "إذاعة القرآن الكريم",
+   "city": "نابلس",
+   "freq": "96.9",
+   "genre": "قرآن",
+   "stream": "http://www.quran-radio.org:8002/",
+   "homepage": "http://www.quran-radio.com/",
+   "logo": "",
+   "codec": "MP3",
+   "bitrate": 48,
+   "directoryName": "Quran Radio Station-Nablus",
+   "uuid": "961ffb71-0601-11e8-ae97-52543be04c81"
+  }
+ ]
+}
