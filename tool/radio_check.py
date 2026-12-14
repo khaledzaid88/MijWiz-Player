@@ -162,6 +162,16 @@ for st in sources:
             found = (c, url)
             tried.append("accepted on the directory's check")
             break
+    if not found:
+        # Not in any directory: try the station's own address on the hosting
+        # most Palestinian stations use, and any address noted in the sources.
+        guesses = list(st.get("try", [])) + [f"https://rstream.hadara.ps/proxy/{g}/stream" for g in st.get("slugs", [])]
+        for g in guesses:
+            ok, why = plays(g)
+            tried.append(f"{g} → {why}")
+            if ok:
+                found = ({"name": g, "homepage": "", "favicon": "", "codec": "", "bitrate": 0, "stationuuid": "guess:" + g}, g)
+                break
     if found:
         c, url = found
         out.append({

@@ -28,6 +28,11 @@
   "cc": [
    "PS",
    "IL"
+  ],
+  "slugs": [
+   "jerusalem24",
+   "j24",
+   "quds24"
   ]
  },
  {
@@ -67,6 +72,11 @@
   "exclude": [
    "كوكب",
    "Kawkab"
+  ],
+  "slugs": [
+   "sharq",
+   "alsharq",
+   "sharqradio"
   ]
  },
  {
@@ -78,6 +88,10 @@
   "q": [
    "مشوار",
    "Mishwar"
+  ],
+  "slugs": [
+   "mishwar",
+   "meshwar"
   ]
  },
  {
@@ -89,6 +103,11 @@
   "q": [
    "A7la",
    "أحلى"
+  ],
+  "slugs": [
+   "a7la",
+   "ahla",
+   "a7lafm"
   ]
  },
  {
@@ -276,6 +295,10 @@
   "q": [
    "Maestro Beat",
    "Maestro"
+  ],
+  "slugs": [
+   "maestro",
+   "maestrobeat"
   ]
  },
  {
@@ -321,6 +344,11 @@
   "q": [
    "Hebron",
    "الخليل"
+  ],
+  "slugs": [
+   "hebron",
+   "hebronradio",
+   "khalil"
   ]
  },
  {
@@ -332,6 +360,12 @@
   "q": [
    "منبر الحرية",
    "Minbar"
+  ],
+  "slugs": [
+   "minbar",
+   "minbaralhurriya",
+   "hurriya",
+   "alhurriya"
   ]
  },
  {
@@ -343,6 +377,10 @@
   "q": [
    "Siraj",
    "سراج"
+  ],
+  "slugs": [
+   "siraj",
+   "sirajfm"
   ]
  },
  {
@@ -354,6 +392,10 @@
   "q": [
    "Radio Alam",
    "علم"
+  ],
+  "slugs": [
+   "alam",
+   "radioalam"
   ]
  },
  {
@@ -376,6 +418,11 @@
   "q": [
    "Najah",
    "النجاح"
+  ],
+  "slugs": [
+   "najah",
+   "najahfm",
+   "annajah"
   ]
  },
  {
@@ -393,6 +440,10 @@
    "Hawa",
    "Quran",
    "القرآن"
+  ],
+  "slugs": [
+   "nablus",
+   "radionablus"
   ]
  },
  {
@@ -404,6 +455,10 @@
   "q": [
    "Hawa Nablus",
    "هوا نابلس"
+  ],
+  "slugs": [
+   "hawanablus",
+   "hawa"
   ]
  },
  {
@@ -418,6 +473,10 @@
   ],
   "exclude": [
    "Qur"
+  ],
+  "slugs": [
+   "shabab",
+   "shababfm"
   ]
  },
  {
@@ -445,6 +504,10 @@
   "q": [
    "Nas FM",
    "ناس"
+  ],
+  "slugs": [
+   "nas",
+   "nasfm"
   ]
  },
  {
@@ -456,6 +519,13 @@
   "q": [
    "Nagham",
    "نغم"
+  ],
+  "slugs": [
+   "nagham",
+   "radionagham"
+  ],
+  "try": [
+   "https://cast.radionagham.com/stream"
   ]
  },
  {
@@ -470,6 +540,13 @@
    "Saout",
    "Sawt Falastin",
    "PBC"
+  ],
+  "slugs": [
+   "vop",
+   "sawtfalastin",
+   "pbc",
+   "voiceofpalestine",
+   "palestine"
   ]
  },
  {
@@ -480,6 +557,9 @@
   "genre": "حوار",
   "q": [
    "Gaza FM"
+  ],
+  "slugs": [
+   "gazafm"
   ]
  },
  {
@@ -490,6 +570,9 @@
   "genre": "منوعات",
   "q": [
    "Manar FM"
+  ],
+  "slugs": [
+   "manar"
   ]
  },
  {
@@ -578,6 +661,10 @@
   "q": [
    "SolFM",
    "Sol FM"
+  ],
+  "slugs": [
+   "solfm",
+   "sol"
   ]
  },
  {
@@ -604,6 +691,11 @@
    "PS",
    "IL",
    "JO"
+  ],
+  "slugs": [
+   "basma",
+   "radiobasma",
+   "basmafm"
   ]
  },
  {
@@ -615,6 +707,10 @@
   "q": [
    "Yamama",
    "اليمامة"
+  ],
+  "slugs": [
+   "yamama",
+   "alyamama"
   ]
  },
  {
@@ -626,6 +722,10 @@
   "q": [
    "Naqab",
    "النقب"
+  ],
+  "slugs": [
+   "naqab",
+   "sawtalnaqab"
   ]
  },
  {
@@ -637,6 +737,10 @@
   "q": [
    "صوت الشباب",
    "Sawt Al Shabab"
+  ],
+  "slugs": [
+   "sawtalshabab",
+   "sawtshabab"
   ]
  },
  {
@@ -648,6 +752,10 @@
   "q": [
    "Radio Ramallah",
    "رام الله"
+  ],
+  "slugs": [
+   "ramallah",
+   "radioramallah"
   ]
  },
  {
@@ -659,6 +767,10 @@
   "q": [
    "AAUP",
    "Arab American"
+  ],
+  "slugs": [
+   "aaup",
+   "aauj"
   ]
  },
  {
@@ -670,6 +782,9 @@
   "q": [
    "Maraya",
    "مرايا"
+  ],
+  "slugs": [
+   "maraya"
   ]
  },
  {
@@ -681,6 +796,10 @@
   "q": [
    "Albalad",
    "البلد"
+  ],
+  "slugs": [
+   "albalad",
+   "balad"
   ]
  },
  {
@@ -691,6 +810,10 @@
   "genre": "",
   "q": [
    "Mood FM"
+  ],
+  "slugs": [
+   "mood",
+   "moodfm"
   ]
  },
  {
@@ -702,6 +825,9 @@
   "q": [
    "Rayhan",
    "ريحان"
+  ],
+  "slugs": [
+   "rayhan"
   ]
  },
  {
@@ -713,6 +839,10 @@
   "q": [
    "Al Qamar",
    "القمر"
+  ],
+  "slugs": [
+   "qamar",
+   "alqamar"
   ]
  },
  {
@@ -723,7 +853,13 @@
   "genre": "",
   "q": [
    "Nisaa",
-   "نساء"
+   "نساء",
+   "Nissa",
+   "Radio Nissa"
+  ],
+  "slugs": [
+   "nisaa",
+   "nissa"
   ]
  },
  {
@@ -735,6 +871,10 @@
   "q": [
    "Nawras",
    "النورس"
+  ],
+  "slugs": [
+   "nawras",
+   "alnawras"
   ]
  },
  {
@@ -746,6 +886,10 @@
   "q": [
    "Zaytona",
    "الزيتونة"
+  ],
+  "slugs": [
+   "zaytona",
+   "zaytouna"
   ]
  },
  {
@@ -757,6 +901,10 @@
   "q": [
    "Karama",
    "كرامة"
+  ],
+  "slugs": [
+   "karama",
+   "karameh"
   ]
  },
  {
@@ -768,6 +916,10 @@
   "q": [
    "Hala FM",
    "هلا"
+  ],
+  "slugs": [
+   "hala",
+   "halafm"
   ]
  },
  {
@@ -779,6 +931,9 @@
   "q": [
    "Masader",
    "مصادر"
+  ],
+  "slugs": [
+   "masader"
   ]
  },
  {
@@ -790,6 +945,10 @@
   "q": [
    "24 FM",
    "FM 24"
+  ],
+  "slugs": [
+   "24fm",
+   "fm24"
   ]
  },
  {
@@ -801,6 +960,9 @@
   "q": [
    "منبر القدس",
    "Minbar AlQuds"
+  ],
+  "slugs": [
+   "minbaralquds"
   ]
  },
  {
@@ -812,6 +974,10 @@
   "q": [
    "كل الناس",
    "Kol Al Nas"
+  ],
+  "slugs": [
+   "kolalnas",
+   "kulalnas"
   ]
  },
  {
@@ -823,6 +989,10 @@
   "q": [
    "Alsahel",
    "الساحل"
+  ],
+  "slugs": [
+   "sahel",
+   "alsahel"
   ]
  },
  {
