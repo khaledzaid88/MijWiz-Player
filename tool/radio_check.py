@@ -112,9 +112,11 @@ for st in sources:
     else:
         report.append(f"--    {st['id']:<16} {len(matches)} matches; " + "; ".join(tried[:3]))
 
+import os
+os.makedirs("docs/radio", exist_ok=True)
+print("\n".join(report))
 json.dump({"checked": date.today().isoformat(), "stations": out},
           open("docs/radio/stations.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-print("\n".join(report))
 print(f"\n{len(out)} of {len(sources)} stations have a working stream.")
 print("\nOther PS stations in the directory (not in our list):")
 known = {s["uuid"] for s in out}
