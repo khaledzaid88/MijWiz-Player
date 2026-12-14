@@ -1,0 +1,28 @@
+name: Radio stations check
+
+# Weekly: finds each station's stream in Radio Browser, tests that it plays,
+# and updates docs/radio/stations.json (the list MijWiz reads).
+on:
+  schedule:
+    - cron: '43 2 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check streams
+        run: python3 tool/radio_check.py
+      - name: Save the list
+        run: |
+          if ! git diff --quiet -- docs/radio/stations.json || [ -n "$(git status --porcelain docs/radio)" ]; then
+            git config user.name "MijWiz radio check"
+            git config user.email "actions@users.noreply.github.com"
+            git add docs/radio/stations.json
+            git commit -m "Radio: update station streams"
+            git push
+          fi
