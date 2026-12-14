@@ -7,6 +7,7 @@ import '../../data/models.dart';
 import '../../theme/themes.dart';
 import '../song_actions.dart';
 import 'import_screen.dart';
+import 'settings_screen.dart';
 import 'song_list_screen.dart';
 
 enum _PlaylistSort { recent, alphabetical, size }
@@ -65,6 +66,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
               children: [
                 const Expanded(
                   child: Text('مكتبتك', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+                ),
+                IconButton(
+                  tooltip: 'الإعدادات',
+                  icon: const Icon(Icons.settings_outlined),
+                  onPressed: () =>
+                      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
                 ),
                 PopupMenuButton<_PlaylistSort>(
                   tooltip: 'ترتيب القوائم',

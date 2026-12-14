@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -11,11 +14,14 @@ import '../sleep_timer_sheet.dart';
 import '../song_actions.dart';
 import 'equalizer_screen.dart';
 import 'poster_screen.dart';
+import '../nav.dart';
 import '../widgets/artwork.dart';
 import 'singer_screen.dart';
 
+/// Opens the full player over everything (the tab bar too).
 void openPlayer(BuildContext context) {
-  Navigator.of(context).push(PageRouteBuilder<void>(
+  Navigator.of(context, rootNavigator: true).push(PageRouteBuilder<void>(
+    opaque: false,
     pageBuilder: (_, __, ___) => const PlayerScreen(),
     transitionsBuilder: (_, animation, __, child) => SlideTransition(
       position: Tween(begin: const Offset(0, 1), end: Offset.zero)
@@ -32,7 +38,8 @@ class PlayerScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final handler = context.read<MijwizAudioHandler>();
     final t = context.mij;
-    return Scaffold(
+    return _DragToClose(
+      child: Scaffold(
       body: SafeArea(
         child: StreamBuilder<MediaItem?>(
           stream: handler.mediaItem,
@@ -70,7 +77,7 @@ class PlayerScreen extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
-                  Artwork(url: item.artUri?.toString(), size: artSize, radius: 16, label: item.title),
+                  _ArtPager(handler: handler, size: artSize),
                   const Spacer(),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -88,10 +95,16 @@ class PlayerScreen extends StatelessWidget {
                               GestureDetector(
                                 onTap: song?.singerId == null
                                     ? null
-                                    : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                                          builder: (_) =>
-                                              SingerScreen(singerId: song!.singerId!, initialName: song.singer),
-                                        )),
+                                    : () {
+                                        // Close the player and open the singer in the current tab.
+                                        Navigator.of(context).pop();
+                                        MijNav.open(
+                                            context,
+                                            MaterialPageRoute<void>(
+                                              builder: (_) =>
+                                                  SingerScreen(singerId: song!.singerId!, initialName: song.singer),
+                                            ));
+                                      },
                                 child: Text(item.artist ?? '',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -160,6 +173,7 @@ class PlayerScreen extends StatelessWidget {
           },
         ),
       ),
+    ),
     );
   }
 }
@@ -382,4 +396,160 @@ void _showQueue(BuildContext context, MijwizAudioHandler handler) {
       ),
     ),
   );
+}
+
+
+/// Drag the full player down to close it: it follows the finger and shrinks
+/// a little; let go past a third of the screen (or flick) and it closes,
+/// otherwise it springs back.
+class _DragToClose extends StatefulWidget {
+  const _DragToClose({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_DragToClose> createState() => _DragToCloseState();
+}
+
+class _DragToCloseState extends State<_DragToClose> with SingleTickerProviderStateMixin {
+  late final AnimationController _back = AnimationController(vsync: this, duration: const Duration(milliseconds: 260))
+    ..addListener(() => setState(() => _dy = _from * (1 - Curves.easeOutBack.transform(_back.value))));
+  double _dy = 0;
+  double _from = 0;
+  bool _closing = false;
+
+  @override
+  void dispose() {
+    _back.dispose();
+    super.dispose();
+  }
+
+  void _end(DragEndDetails d, double h) {
+    final v = d.primaryVelocity ?? 0;
+    if (_dy > h / 3 || v > 900) {
+      _closing = true;
+      Navigator.of(context).pop();
+      return;
+    }
+    _from = _dy;
+    _back.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = MediaQuery.sizeOf(context).height;
+    final p = (_dy / h).clamp(0.0, 1.0);
+    return GestureDetector(
+      onVerticalDragStart: (_) => _back.stop(),
+      onVerticalDragUpdate: (d) {
+        if (_closing) return;
+        setState(() => _dy = math.max(0, _dy + d.delta.dy));
+      },
+      onVerticalDragEnd: (d) => _end(d, h),
+      child: Transform.translate(
+        offset: Offset(0, _dy),
+        child: Transform.scale(
+          scale: 1 - p * 0.12,
+          alignment: Alignment.topCenter,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(_dy > 0 ? 24 : 0),
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The cover, swipeable: left for the next song, right for the previous one
+/// (the same direction as the controls). The neighbouring cover slides in
+/// with the finger; on the radio it moves between stations.
+class _ArtPager extends StatefulWidget {
+  const _ArtPager({required this.handler, required this.size});
+
+  final MijwizAudioHandler handler;
+  final double size;
+
+  @override
+  State<_ArtPager> createState() => _ArtPagerState();
+}
+
+class _ArtPagerState extends State<_ArtPager> {
+  late final PageController _pc = PageController(initialPage: math.max(0, widget.handler.currentIndex));
+  StreamSubscription<MediaItem?>? _sub;
+  bool _auto = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = widget.handler.mediaItem.listen((_) => _follow());
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _pc.dispose();
+    super.dispose();
+  }
+
+  /// The song changed elsewhere (a button, the car, the end of a song).
+  void _follow() {
+    final i = widget.handler.currentIndex;
+    if (i < 0 || !_pc.hasClients) return;
+    final shown = _pc.page?.round();
+    if (shown == i) return;
+    _auto = true;
+    final far = shown == null || (shown - i).abs() > 1;
+    final f = far ? Future<void>.sync(() => _pc.jumpToPage(i)) : _pc.animateToPage(i, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+    f.whenComplete(() => _auto = false);
+  }
+
+  /// The finger let go: play the cover that settled in the middle.
+  bool _onScroll(ScrollNotification n) {
+    if (n is ScrollEndNotification && !_auto && _pc.hasClients) {
+      final i = _pc.page?.round() ?? 0;
+      if (i != widget.handler.currentIndex && i >= 0 && i < widget.handler.songs.length) {
+        widget.handler.skipToQueueItem(i);
+      }
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: widget.size,
+      child: StreamBuilder<List<MediaItem>>(
+        stream: widget.handler.queue,
+        builder: (context, snap) {
+          final q = snap.data ?? const <MediaItem>[];
+          final songs = widget.handler.songs;
+          return NotificationListener<ScrollNotification>(
+            onNotification: _onScroll,
+            // Left to right, like the playback controls: swipe left = next.
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: PageView.builder(
+                controller: _pc,
+                itemCount: math.max(1, q.length),
+                itemBuilder: (context, i) {
+                  final item = i < q.length ? q[i] : null;
+                  final radio = i < songs.length && songs[i].isRadio;
+                  return Center(
+                    child: Artwork(
+                      url: item?.artUri?.toString(),
+                      size: widget.size,
+                      radius: 16,
+                      label: item?.title,
+                      external: radio,
+                    ),
+                  );
+                },
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }

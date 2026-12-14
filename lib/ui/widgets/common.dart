@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/themes.dart';
-import 'mini_player.dart';
 
-/// A pushed page that keeps the mini player at the bottom.
+/// A pushed page. The mini player and the tab bar stay below it (the app shell).
 class PageScaffold extends StatelessWidget {
   const PageScaffold({super.key, required this.body, this.title, this.actions});
 
@@ -16,7 +15,6 @@ class PageScaffold extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: title == null ? null : Text(title!), actions: actions),
       body: body,
-      bottomNavigationBar: const SafeArea(top: false, child: MiniPlayer()),
     );
   }
 }

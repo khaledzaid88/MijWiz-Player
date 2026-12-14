@@ -10,7 +10,6 @@ import '../../data/models.dart';
 import '../../theme/themes.dart';
 import '../widgets/artwork.dart';
 import '../widgets/common.dart';
-import '../widgets/mini_player.dart';
 import '../widgets/song_tile.dart';
 import 'singer_screen.dart';
 import 'song_list_screen.dart';
@@ -51,7 +50,6 @@ class TagScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      bottomNavigationBar: const SafeArea(top: false, child: MiniPlayer()),
       body: CustomScrollView(
         slivers: [
           SliverAppBar(

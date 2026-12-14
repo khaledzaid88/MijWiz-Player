@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
@@ -24,7 +25,9 @@ import 'ui/screens/library_screen.dart';
 import 'ui/screens/search_screen.dart';
 import 'ui/widgets/common.dart';
 import 'ui/widgets/mij_logo.dart';
+import 'ui/nav.dart';
 import 'ui/widgets/mini_player.dart';
+import 'ui/widgets/nav_bar.dart';
 
 class MijwizApp extends StatelessWidget {
   const MijwizApp({super.key});
@@ -58,9 +61,45 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _tab = 0;
 
+  // Each tab keeps its own pages (like Spotify), so the tab bar and the mini
+  // player stay on every screen; only the full player covers them.
+  final List<GlobalKey<NavigatorState>> _navKeys = List.generate(3, (_) => GlobalKey<NavigatorState>());
+
+  Future<void> _pushInTab(Route<void> route) async {
+    await _navKeys[_tab].currentState?.push(route);
+  }
+
+  void _selectTab(int i) {
+    if (i == _tab) {
+      // Tapping the tab you're on goes back to its first page.
+      _navKeys[i].currentState?.popUntil((r) => r.isFirst);
+      return;
+    }
+    setState(() => _tab = i);
+  }
+
+  /// Android back: a step back inside the tab, then to Home, then out.
+  void _onBack() {
+    final nav = _navKeys[_tab].currentState;
+    if (nav != null && nav.canPop()) {
+      nav.pop();
+    } else if (_tab != 0) {
+      setState(() => _tab = 0);
+    } else {
+      SystemNavigator.pop();
+    }
+  }
+
+  Widget _tabNavigator(int i, Widget root) => Navigator(
+        key: _navKeys[i],
+        observers: [HeroController()],
+        onGenerateRoute: (settings) => MaterialPageRoute<void>(builder: (_) => root, settings: settings),
+      );
+
   @override
   void initState() {
     super.initState();
+    MijNav.push = _pushInTab;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _firstRun();
       _announceUpdate();
@@ -89,11 +128,12 @@ class _AppShellState extends State<AppShell> {
 
   void _openImport(String text) {
     if (!mounted) return;
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ImportScreen(initialText: text)));
+    _pushInTab(MaterialPageRoute<void>(builder: (_) => ImportScreen(initialText: text)));
   }
 
   @override
   void dispose() {
+    MijNav.push = null;
     _links?.cancel();
     _shares?.cancel();
     _appActions?.cancel();
@@ -184,30 +224,27 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(
-        index: _tab,
-        children: const [HomeScreen(), SearchScreen(), LibraryScreen()],
-      ),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const MiniPlayer(),
-          NavigationBar(
-            selectedIndex: _tab,
-            onDestinationSelected: (i) => setState(() => _tab = i),
-            destinations: const [
-              NavigationDestination(
-                  icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'الرئيسية'),
-              NavigationDestination(
-                  icon: Icon(Icons.explore_outlined), selectedIcon: Icon(Icons.explore_rounded), label: 'اكتشف'),
-              NavigationDestination(
-                  icon: Icon(Icons.library_music_outlined),
-                  selectedIcon: Icon(Icons.library_music_rounded),
-                  label: 'مكتبتك'),
-            ],
-          ),
-        ],
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _onBack();
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: _tab,
+          children: [
+            _tabNavigator(0, const HomeScreen()),
+            _tabNavigator(1, const SearchScreen()),
+            _tabNavigator(2, const LibraryScreen()),
+          ],
+        ),
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const MiniPlayer(),
+            MijNavBar(index: _tab, onTap: _selectTab),
+          ],
+        ),
       ),
     );
   }
