@@ -696,7 +696,28 @@
    "basma",
    "radiobasma",
    "basmafm"
-  ]
+  ],
+  "direct": [
+   "https://stream.tagpro.ae/listen/radio_basma_main/live"
+  ],
+  "homepage": "https://www.basma.ps/"
+ },
+ {
+  "id": "basma_gaza",
+  "name": "بسمة من غزة",
+  "city": "غزة",
+  "freq": "",
+  "genre": "منوعات وثقافة",
+  "q": [
+   "Basma Gaza"
+  ],
+  "must": [
+   "gaza"
+  ],
+  "direct": [
+   "https://stream.tagpro.ae/listen/stream/gaza"
+  ],
+  "homepage": "https://www.basma.ps/"
  },
  {
   "id": "yamama",

@@ -147,7 +147,17 @@ for st in sources:
     matches.sort(key=lambda c: (-(c.get("lastcheckok") or 0), -(c.get("votes") or 0), -(c.get("bitrate") or 0)))
     found = None
     tried = []
-    for c in matches[:6]:
+    # Links taken from the station's own website come first.
+    for g in st.get("direct", []):
+        ok, why = plays(g)
+        tried.append(f"{g} → {why}")
+        if ok or "unreachable" in why:
+            if not ok:
+                tried.append("accepted: the station's own site plays it")
+            found = ({"name": st["name"], "homepage": st.get("homepage", ""), "favicon": st.get("logo", ""),
+                      "codec": "", "bitrate": 0, "stationuuid": "site:" + g}, g)
+            break
+    for c in ([] if found else matches[:6]):
         url = c.get("url_resolved") or c.get("url")
         if not url:
             continue
