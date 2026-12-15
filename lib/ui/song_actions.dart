@@ -37,7 +37,7 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
             ),
             const Divider(height: 1),
             ListTile(
-              leading: Icon(liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+              leading: Icon(liked ? MijIcons.favorite : MijIcons.favoriteBorder,
                   color: liked ? t.accent : null),
               title: Text(liked ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'),
               onTap: () {
@@ -49,7 +49,7 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
               final dl = sheetContext.watch<DownloadStore>();
               if (dl.isDownloaded(song.id)) {
                 return ListTile(
-                  leading: Icon(Icons.download_done_rounded, color: t.accent),
+                  leading: Icon(MijIcons.downloadDone, color: t.accent),
                   title: const Text('حذف من التنزيلات'),
                   onTap: () {
                     dl.remove(song.id);
@@ -59,7 +59,7 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
               }
               final p = dl.progress[song.id];
               return ListTile(
-                leading: const Icon(Icons.download_rounded),
+                leading: Icon(MijIcons.download),
                 title: Text(dl.isQueued(song.id)
                     ? 'جاري التنزيل${p == null ? '…' : ' ${(p * 100).round()}%'}'
                     : 'تنزيل للاستماع دون إنترنت'),
@@ -72,7 +72,7 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
               );
             }),
             ListTile(
-              leading: const Icon(Icons.share_rounded),
+              leading: Icon(MijIcons.share),
               title: const Text('مشاركة'),
               onTap: () {
                 close();
@@ -80,7 +80,7 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
               },
             ),
             ListTile(
-              leading: const Icon(Icons.image_outlined),
+              leading: Icon(MijIcons.image),
               title: const Text('صورة للمشاركة (ستوري)'),
               onTap: () {
                 close();
@@ -88,7 +88,7 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
               },
             ),
             ListTile(
-              leading: const Icon(Icons.playlist_play_rounded),
+              leading: Icon(MijIcons.playlistPlay),
               title: const Text('تشغيل التالي'),
               onTap: () {
                 handler.playNext(song);
@@ -97,7 +97,7 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
               },
             ),
             ListTile(
-              leading: const Icon(Icons.queue_music_rounded),
+              leading: Icon(MijIcons.queueMusic),
               title: const Text('إضافة إلى قائمة الانتظار'),
               onTap: () {
                 handler.addToQueue(song);
@@ -106,7 +106,7 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
               },
             ),
             ListTile(
-              leading: const Icon(Icons.playlist_add_rounded),
+              leading: Icon(MijIcons.playlistAdd),
               title: const Text('إضافة إلى قائمة تشغيل'),
               onTap: () {
                 close();
@@ -114,7 +114,7 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
               },
             ),
             ListTile(
-              leading: const Icon(Icons.sell_outlined),
+              leading: Icon(MijIcons.sell),
               title: const Text('تعديل التصنيف (المزاج، النوع…)'),
               onTap: () {
                 close();
@@ -123,7 +123,7 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
             ),
             if (playlistId != null)
               ListTile(
-                leading: const Icon(Icons.remove_circle_outline_rounded),
+                leading: Icon(MijIcons.removeCircleOutline),
                 title: const Text('إزالة من هذه القائمة'),
                 onTap: () {
                   library.removeFromPlaylist(playlistId, song.id);
@@ -132,7 +132,7 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
               ),
             if (song.singerId != null)
               ListTile(
-                leading: const Icon(Icons.person_rounded),
+                leading: Icon(MijIcons.person),
                 title: Text('الذهاب إلى ${song.singer.isEmpty ? 'الفنان' : song.singer}'),
                 onTap: () {
                   close();
@@ -187,7 +187,7 @@ Future<void> showAddToPlaylist(BuildContext context, Song song) {
           shrinkWrap: true,
           children: [
             ListTile(
-              leading: const Icon(Icons.add_rounded),
+              leading: Icon(MijIcons.add),
               title: const Text('قائمة تشغيل جديدة'),
               onTap: () async {
                 final name = await askForName(sheetContext);
@@ -200,7 +200,7 @@ Future<void> showAddToPlaylist(BuildContext context, Song song) {
             ),
             for (final p in library.playlists)
               ListTile(
-                leading: const Icon(Icons.queue_music_rounded),
+                leading: Icon(MijIcons.queueMusic),
                 title: Text(p.name),
                 subtitle: Text('${p.songs.length} أغنية'),
                 onTap: () {

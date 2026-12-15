@@ -69,13 +69,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
                 IconButton(
                   tooltip: 'الإعدادات',
-                  icon: const Icon(Icons.settings_outlined),
+                  icon: Icon(MijIcons.settings),
                   onPressed: () =>
                       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
                 ),
                 PopupMenuButton<_PlaylistSort>(
                   tooltip: 'ترتيب القوائم',
-                  icon: const Icon(Icons.sort_rounded),
+                  icon: Icon(MijIcons.sort),
                   initialValue: _sort,
                   onSelected: (s) => setState(() => _sort = s),
                   itemBuilder: (_) => const [
@@ -86,7 +86,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
                 IconButton(
                   tooltip: 'قائمة جديدة',
-                  icon: const Icon(Icons.add_rounded),
+                  icon: Icon(MijIcons.add),
                   onPressed: () async {
                     final name = await askForName(context);
                     if (name != null) library.createPlaylist(name);
@@ -96,14 +96,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
             ),
           ),
           tile(
-            leading: box(Icons.favorite_rounded, filled: true),
+            leading: box(MijIcons.favorite, filled: true),
             title: 'الأغاني المفضلة',
             subtitle: '${library.liked.length} أغنية',
             onTap: () =>
                 Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SongListScreen.liked())),
           ),
           tile(
-            leading: box(Icons.history_rounded),
+            leading: box(MijIcons.history),
             title: 'استمعت مؤخراً',
             subtitle: '${library.recent.length} أغنية',
             onTap: () =>
@@ -112,7 +112,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           Builder(builder: (context) {
             final dl = context.watch<DownloadStore>();
             return tile(
-              leading: box(Icons.download_for_offline_rounded),
+              leading: box(MijIcons.downloadForOffline),
               title: 'التنزيلات',
               subtitle: dl.count == 0
                   ? 'استمع دون إنترنت'
@@ -122,7 +122,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             );
           }),
           tile(
-            leading: box(Icons.playlist_add_rounded),
+            leading: box(MijIcons.playlistAdd),
             title: 'استيراد قائمة',
             subtitle: 'من أنغامي، سبوتيفاي، يوتيوب وغيرها',
             onTap: () =>
@@ -135,7 +135,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             ),
           for (final p in playlists)
             tile(
-              leading: box(Icons.queue_music_rounded),
+              leading: box(MijIcons.queueMusic),
               title: p.name,
               subtitle: '${p.songs.length} أغنية',
               onTap: () => Navigator.of(context)

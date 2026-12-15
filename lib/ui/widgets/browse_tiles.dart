@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../catalog/catalog_store.dart';
 import '../../catalog/taxonomy.dart';
+import '../../theme/themes.dart';
 import '../screens/tag_screen.dart';
 import 'common.dart';
 
@@ -20,12 +23,16 @@ class CategoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.mij;
+    // Each theme has its own colours; a category keeps its place in the list.
+    final i = allCategories.indexOf(category);
+    final color = t.palette.isEmpty || i < 0 ? category.color : t.palette[i % t.palette.length];
     return SizedBox(
       width: width,
       height: height,
       child: Material(
-        color: category.color,
-        borderRadius: BorderRadius.circular(12),
+        color: color,
+        borderRadius: BorderRadius.circular(t.cardRadius),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => openCategory(context, category),
@@ -38,6 +45,11 @@ class CategoryTile extends StatelessWidget {
                   angle: -0.35,
                   child: Icon(category.icon, size: 64, color: Colors.white.withAlpha(60)),
                 ),
+              ),
+              PositionedDirectional(
+                end: 8,
+                top: 8,
+                child: CustomPaint(size: const Size(22, 22), painter: _TileMark(t.id)),
               ),
               Padding(
                 padding: const EdgeInsets.all(12),
@@ -53,6 +65,67 @@ class CategoryTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A small mark from the theme's drawings in the tile's corner.
+class _TileMark extends CustomPainter {
+  _TileMark(this.themeId);
+
+  final String themeId;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round
+      ..color = Colors.white.withAlpha(82);
+    final c = size.center(Offset.zero);
+    switch (themeId) {
+      case 'holiday':
+        final path = Path();
+        for (var k = 0; k < 10; k++) {
+          final a = -math.pi / 2 + k * math.pi / 5;
+          final r = k.isEven ? 9.0 : 4.0;
+          final pt = c + Offset(r * math.cos(a), r * math.sin(a));
+          k == 0 ? path.moveTo(pt.dx, pt.dy) : path.lineTo(pt.dx, pt.dy);
+        }
+        canvas.drawPath(path..close(), p);
+      case 'tarab':
+        canvas.drawPath(
+            Path()
+              ..moveTo(c.dx, c.dy - 9)
+              ..quadraticBezierTo(c.dx, c.dy, c.dx + 9, c.dy)
+              ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + 9)
+              ..quadraticBezierTo(c.dx, c.dy, c.dx - 9, c.dy)
+              ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - 9),
+            p);
+      case 'andalus':
+        final r = Rect.fromCenter(center: c, width: 13, height: 13);
+        canvas.drawRect(r, p);
+        canvas.save();
+        canvas.translate(c.dx, c.dy);
+        canvas.rotate(math.pi / 4);
+        canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: 13, height: 13), p);
+        canvas.restore();
+      case 'dusk':
+        canvas.drawArc(Rect.fromCircle(center: c + const Offset(0, 4), radius: 8), math.pi, math.pi, false, p);
+        canvas.drawLine(c + const Offset(-8, 8), c + const Offset(8, 8), p);
+      case 'oud':
+        canvas.drawCircle(c, 8, p);
+        canvas.drawCircle(c, 4, p);
+      default:
+        canvas.drawPath(
+            Path()
+              ..moveTo(c.dx - 10, c.dy)
+              ..cubicTo(c.dx - 6, c.dy - 7, c.dx - 2, c.dy - 7, c.dx, c.dy)
+              ..cubicTo(c.dx + 2, c.dy + 7, c.dx + 6, c.dy + 7, c.dx + 10, c.dy),
+            p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TileMark old) => old.themeId != themeId;
 }
 
 /// All browse sections: mood, region, style, era and charts.

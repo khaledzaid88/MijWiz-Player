@@ -80,7 +80,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           height: 46,
                           decoration: BoxDecoration(color: th.surface, borderRadius: BorderRadius.circular(8)),
                           alignment: Alignment.center,
-                          child: Icon(Icons.music_note_rounded, color: th.accent),
+                          child: Icon(MijIcons.musicNote, color: th.accent),
                         ),
                         const SizedBox(height: 8),
                         Container(height: 4, width: 70, color: th.accent),
@@ -97,7 +97,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SectionHeader('التشغيل'),
           SwitchListTile(
-            secondary: const Icon(Icons.auto_awesome_rounded),
+            secondary: Icon(MijIcons.autoAwesome),
             title: const Text('أغانٍ مشابهة بعد انتهاء القائمة'),
             subtitle: Text('عندما تنتهي القائمة يكمل التشغيل بأغانٍ تشبهها، دون أن تختلط بها',
                 style: TextStyle(color: t.muted, fontSize: 12.5)),
@@ -109,7 +109,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             final lib = context.watch<LibraryStore>();
             final s = lib.fadeSeconds;
             return ListTile(
-              leading: const Icon(Icons.graphic_eq_rounded),
+              leading: Icon(MijIcons.graphicEq),
               title: const Text('انتقال ناعم بين الأغاني'),
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -132,7 +132,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             );
           }),
           ListTile(
-            leading: const Icon(Icons.equalizer_rounded),
+            leading: Icon(MijIcons.equalizer),
             title: const Text('المعادل الصوتي'),
             subtitle: Text('طرب، صوت واضح، بيس، سهرة، سيارة…', style: TextStyle(color: t.muted, fontSize: 12.5)),
             onTap: () =>
@@ -144,7 +144,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             return Column(
               children: [
                 SwitchListTile(
-                  secondary: const Icon(Icons.wifi_rounded),
+                  secondary: Icon(MijIcons.wifi),
                   title: const Text('التنزيل عبر Wi-Fi فقط'),
                   subtitle: Text('لحماية باقة الإنترنت في الهاتف', style: TextStyle(color: t.muted, fontSize: 12.5)),
                   value: dl.wifiOnly,
@@ -152,7 +152,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onChanged: (v) => dl.wifiOnly = v,
                 ),
                 ListTile(
-                  leading: const Icon(Icons.sd_storage_rounded),
+                  leading: Icon(MijIcons.sdStorage),
                   title: const Text('المساحة المستخدمة'),
                   subtitle: Text('${dl.count} أغنية • ${formatBytes(dl.totalBytes)}',
                       style: TextStyle(color: t.muted, fontSize: 12.5)),
@@ -165,7 +165,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SectionHeader('التشغيل في الخلفية'),
           ListTile(
             leading: Icon(
-              _batteryOk == true ? Icons.battery_full_rounded : Icons.battery_alert_rounded,
+              _batteryOk == true ? MijIcons.batteryFull : MijIcons.batteryAlert,
               color: _batteryOk == true ? t.accent : t.muted,
             ),
             title: const Text('السماح بالعمل دون قيود البطارية'),
@@ -181,7 +181,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
           ),
           ExpansionTile(
-            leading: const Icon(Icons.phone_android_rounded),
+            leading: Icon(MijIcons.phoneAndroid),
             title: const Text('نصيحة لهواتف سامسونج'),
             childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             children: [
@@ -193,7 +193,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SectionHeader('Android Auto'),
           ExpansionTile(
-            leading: const Icon(Icons.directions_car_rounded),
+            leading: Icon(MijIcons.directionsCar),
             title: const Text('تفعيل MijWiz في السيارة'),
             subtitle: Text('مرة واحدة فقط', style: TextStyle(color: t.muted, fontSize: 12)),
             childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -212,7 +212,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SectionHeader('الألبومات المخفية'),
             for (final e in context.watch<LibraryStore>().hiddenAlbums.entries.toList())
               ListTile(
-                leading: const Icon(Icons.visibility_off_rounded),
+                leading: Icon(MijIcons.visibilityOff),
                 title: Text(e.value),
                 trailing: TextButton(
                   onPressed: () => context.read<LibraryStore>().unhideAlbum(e.key),
@@ -291,7 +291,7 @@ class _BackupSection extends StatelessWidget {
     return Column(
       children: [
         ListTile(
-          leading: const Icon(Icons.save_alt_rounded),
+          leading: Icon(MijIcons.saveAlt),
           title: const Text('حفظ نسخة احتياطية'),
           subtitle: Text('ملف فيه إعجاباتك وقوائمك وسجل استماعك وإعداداتك', style: sub),
           onTap: () async {
@@ -304,13 +304,13 @@ class _BackupSection extends StatelessWidget {
           },
         ),
         ListTile(
-          leading: const Icon(Icons.ios_share_rounded),
+          leading: Icon(MijIcons.iosShare),
           title: const Text('إرسال النسخة'),
           subtitle: Text('إلى واتساب أو Drive أو البريد', style: sub),
           onTap: Backup.share,
         ),
         ListTile(
-          leading: const Icon(Icons.restore_rounded),
+          leading: Icon(MijIcons.restore),
           title: const Text('استعادة من نسخة'),
           subtitle: Text('تُدمج مع ما على هذا الهاتف، ولا يُحذف شيء', style: sub),
           onTap: () => _restore(context),

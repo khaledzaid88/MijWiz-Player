@@ -201,7 +201,7 @@ class _PosterScreenState extends State<PosterScreen> {
                               width: 18,
                               height: 18,
                               child: CircularProgressIndicator(strokeWidth: 2, color: t.onAccent))
-                          : const Icon(Icons.ios_share_rounded),
+                          : Icon(MijIcons.iosShare),
                       label: const Text('مشاركة الصورة'),
                       style: FilledButton.styleFrom(
                         backgroundColor: t.accent,

@@ -59,7 +59,7 @@ class _ArtistsScreenState extends State<ArtistsScreen> {
             child: TextField(
               onChanged: (v) => setState(() => _filter = v),
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search_rounded),
+                prefixIcon: Icon(MijIcons.search),
                 hintText: 'ابحث عن فنان',
                 filled: true,
                 fillColor: t.surface,

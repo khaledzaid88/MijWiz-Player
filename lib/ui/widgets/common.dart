@@ -87,7 +87,7 @@ class ErrorView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.wifi_off_rounded, size: 48, color: t.muted),
+            Icon(MijIcons.wifiOff, size: 48, color: t.muted),
             const SizedBox(height: 12),
             Text(message, textAlign: TextAlign.center, style: TextStyle(color: t.muted)),
             if (onRetry != null) ...[
@@ -143,7 +143,7 @@ class PlayShuffleRow extends StatelessWidget {
         children: [
           FilledButton.icon(
             onPressed: onPlay,
-            icon: const Icon(Icons.play_arrow_rounded),
+            icon: Icon(MijIcons.playArrow),
             label: const Text('تشغيل'),
             style: FilledButton.styleFrom(
               backgroundColor: t.accent,
@@ -154,7 +154,7 @@ class PlayShuffleRow extends StatelessWidget {
           const SizedBox(width: 10),
           OutlinedButton.icon(
             onPressed: onShuffle,
-            icon: const Icon(Icons.shuffle_rounded),
+            icon: Icon(MijIcons.shuffle),
             label: const Text('عشوائي'),
             style: OutlinedButton.styleFrom(
               foregroundColor: t.text,

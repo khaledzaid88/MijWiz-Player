@@ -101,7 +101,7 @@ class _AlbumScreenState extends State<AlbumScreen> {
                             return IconButton(
                               tooltip: missing.isEmpty ? 'الألبوم منزّل' : 'تنزيل الألبوم',
                               icon: Icon(
-                                missing.isEmpty ? Icons.download_done_rounded : Icons.download_for_offline_outlined,
+                                missing.isEmpty ? MijIcons.downloadDone : MijIcons.downloadForOffline,
                                 color: missing.isEmpty ? t.accent : null,
                               ),
                               onPressed: missing.isEmpty || songs.isEmpty

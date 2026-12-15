@@ -52,14 +52,14 @@ class _CategoryScreenState extends State<CategoryScreen> {
                 child: TextField(
                   decoration: InputDecoration(
                     hintText: 'ابحث عن فنان في ${widget.category.name}',
-                    prefixIcon: const Icon(Icons.search_rounded),
+                    prefixIcon: Icon(MijIcons.search),
                   ),
                   onChanged: (v) => setState(() => _filter = v.trim()),
                 ),
               ),
               Expanded(
                 child: list.isEmpty
-                    ? const EmptyView(icon: Icons.person_search_rounded, message: 'لا توجد نتائج')
+                    ? EmptyView(icon: MijIcons.personSearch, message: 'لا توجد نتائج')
                     : ListView.builder(
                         itemCount: list.length,
                         itemBuilder: (context, i) {
@@ -71,7 +71,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                                 circle: true,
                                 label: s.name),
                             title: Text(s.name),
-                            trailing: Icon(Icons.chevron_left_rounded, color: t.muted),
+                            trailing: Icon(MijIcons.chevronLeft, color: t.muted),
                             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                               builder: (_) => SingerScreen(singerId: s.id, initialName: s.name),
                             )),

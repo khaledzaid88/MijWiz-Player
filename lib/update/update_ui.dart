@@ -39,7 +39,7 @@ Future<void> showUpdateDialog(BuildContext context, Updater updater, UpdateInfo 
                 child: TextButton.icon(
                   style: TextButton.styleFrom(padding: EdgeInsets.zero),
                   onPressed: () => Updater.openWhatsNew(info.version),
-                  icon: const Icon(Icons.new_releases_outlined, size: 18),
+                  icon: Icon(MijIcons.newReleases, size: 18),
                   label: const Text('ما الجديد؟'),
                 ),
               ),
@@ -145,7 +145,7 @@ class UpdateSettingsSection extends StatelessWidget {
         return Column(
           children: [
             ListTile(
-              leading: const Icon(Icons.system_update_rounded),
+              leading: Icon(MijIcons.systemUpdate),
               title: const Text('التحقق من التحديثات'),
               subtitle: Text(
                 'الإصدار الحالي ${updater.currentLabel}${updater.available != null ? ' • يتوفر الإصدار ${updater.available!.label}' : ''}',
@@ -167,7 +167,7 @@ class UpdateSettingsSection extends StatelessWidget {
               },
             ),
             SwitchListTile(
-              secondary: const Icon(Icons.notifications_active_outlined),
+              secondary: Icon(MijIcons.notificationsActive),
               title: const Text('إشعار عند توفر تحديث'),
               subtitle: Text(
                 'يتحقق الهاتف كل بضع ساعات حتى والتطبيق مغلق',
@@ -177,7 +177,7 @@ class UpdateSettingsSection extends StatelessWidget {
               onChanged: updater.setNotifyUpdates,
             ),
             ListTile(
-              leading: const Icon(Icons.new_releases_outlined),
+              leading: Icon(MijIcons.newReleases),
               title: const Text('ما الجديد؟'),
               subtitle: Text('التعديلات في كل إصدار', style: TextStyle(color: t.muted, fontSize: 12.5)),
               onTap: () => Updater.openWhatsNew(updater.currentShortVersion),

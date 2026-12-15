@@ -64,7 +64,7 @@ class SortButton extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.sort_rounded, size: 20, color: t.muted),
+            Icon(MijIcons.sort, size: 20, color: t.muted),
             const SizedBox(width: 4),
             Text(sortLabel(value), style: TextStyle(color: t.muted, fontSize: 13)),
           ],
@@ -257,7 +257,7 @@ class _SingerTags extends StatelessWidget {
               onPressed: () => openCategory(context, c),
             ),
           ActionChip(
-            avatar: Icon(Icons.edit_rounded, size: 16, color: t.accent),
+            avatar: Icon(MijIcons.edit, size: 16, color: t.accent),
             label: Text(cats.isEmpty ? 'صنّف الفنان' : 'تعديل', style: TextStyle(color: t.accent, fontSize: 12.5)),
             backgroundColor: t.surface,
             side: BorderSide.none,
@@ -283,7 +283,7 @@ Future<void> confirmHideAlbum(BuildContext context, Album album) async {
             subtitle: Text('يمكنك إظهاره مجدداً من الإعدادات', style: TextStyle(color: ctx.mij.muted, fontSize: 12.5)),
           ),
           ListTile(
-            leading: const Icon(Icons.visibility_off_rounded),
+            leading: Icon(MijIcons.visibilityOff),
             title: const Text('إخفاء هذا الألبوم من كل مكان'),
             onTap: () => Navigator.of(ctx).pop(true),
           ),

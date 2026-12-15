@@ -40,6 +40,7 @@ class PlayerScreen extends StatelessWidget {
     final t = context.mij;
     return _DragToClose(
       child: Scaffold(
+      backgroundColor: t.bg,
       body: SafeArea(
         child: StreamBuilder<MediaItem?>(
           stream: handler.mediaItem,
@@ -60,7 +61,7 @@ class PlayerScreen extends StatelessWidget {
                       children: [
                         IconButton(
                           tooltip: 'إغلاق',
-                          icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 32),
+                          icon: Icon(MijIcons.keyboardArrowDown, size: 32),
                           onPressed: () => Navigator.of(context).pop(),
                         ),
                         Expanded(
@@ -70,7 +71,7 @@ class PlayerScreen extends StatelessWidget {
                         ),
                         IconButton(
                           tooltip: 'خيارات',
-                          icon: const Icon(Icons.more_vert_rounded),
+                          icon: Icon(MijIcons.moreVert),
                           onPressed: song == null || song.isRadio ? null : () => showSongActions(context, song),
                         ),
                       ],
@@ -117,7 +118,7 @@ class PlayerScreen extends StatelessWidget {
                           IconButton(
                             tooltip: 'إعجاب',
                             iconSize: 30,
-                            icon: Icon(liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                            icon: Icon(liked ? MijIcons.favorite : MijIcons.favoriteBorder,
                                 color: liked ? t.accent : t.text),
                             onPressed: () => context.read<LibraryStore>().toggleLike(song),
                           ),
@@ -129,7 +130,7 @@ class PlayerScreen extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 18),
                       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        const Icon(Icons.circle, size: 10, color: Color(0xFFE5484D)),
+                        Icon(MijIcons.circle, size: 10, color: Color(0xFFE5484D)),
                         const SizedBox(width: 8),
                         Text('بث مباشر', style: TextStyle(color: t.muted, fontWeight: FontWeight.w600)),
                       ]),
@@ -145,21 +146,21 @@ class PlayerScreen extends StatelessWidget {
                       children: [
                         TextButton.icon(
                           onPressed: () => _showQueue(context, handler),
-                          icon: Icon(Icons.queue_music_rounded, color: t.text),
+                          icon: Icon(MijIcons.queueMusic, color: t.text),
                           label: Text('الانتظار', style: TextStyle(color: t.text)),
                         ),
                         const Spacer(),
                         const SleepTimerButton(),
                         IconButton(
                           tooltip: 'المعادل الصوتي',
-                          icon: const Icon(Icons.equalizer_rounded),
+                          icon: Icon(MijIcons.equalizer),
                           onPressed: () => Navigator.of(context)
                               .push(MaterialPageRoute<void>(builder: (_) => const EqualizerScreen())),
                         ),
                         if (song != null && !song.isRadio)
                           IconButton(
                             tooltip: 'صورة للمشاركة',
-                            icon: const Icon(Icons.ios_share_rounded),
+                            icon: Icon(MijIcons.iosShare),
                             onPressed: () => Navigator.of(context)
                                 .push(MaterialPageRoute<void>(builder: (_) => PosterScreen(song: song))),
                           ),
@@ -262,13 +263,13 @@ class _Controls extends StatelessWidget {
             children: [
               IconButton(
                 tooltip: 'عشوائي',
-                icon: Icon(Icons.shuffle_rounded, color: shuffle ? t.accent : t.muted),
+                icon: Icon(MijIcons.shuffle, color: shuffle ? t.accent : t.muted),
                 onPressed: handler.toggleShuffle,
               ),
               IconButton(
                 tooltip: 'السابق',
                 iconSize: 40,
-                icon: const Icon(Icons.skip_previous_rounded),
+                icon: Icon(MijIcons.skipPrevious),
                 onPressed: handler.skipToPrevious,
               ),
               SizedBox(
@@ -287,7 +288,7 @@ class _Controls extends StatelessWidget {
                               height: 28,
                               child: CircularProgressIndicator(strokeWidth: 3, color: t.onAccent),
                             )
-                          : Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                          : Icon(playing ? MijIcons.pause : MijIcons.playArrow,
                               size: 42, color: t.onAccent),
                     ),
                   ),
@@ -296,13 +297,13 @@ class _Controls extends StatelessWidget {
               IconButton(
                 tooltip: 'التالي',
                 iconSize: 40,
-                icon: const Icon(Icons.skip_next_rounded),
+                icon: Icon(MijIcons.skipNext),
                 onPressed: handler.skipToNext,
               ),
               IconButton(
                 tooltip: 'تكرار',
                 icon: Icon(
-                  repeat == AudioServiceRepeatMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
+                  repeat == AudioServiceRepeatMode.one ? MijIcons.repeatOne : MijIcons.repeat,
                   color: repeat == AudioServiceRepeatMode.none ? t.muted : t.accent,
                 ),
                 onPressed: handler.cycleRepeat,
@@ -360,9 +361,9 @@ void _showQueue(BuildContext context, MijwizAudioHandler handler) {
                               fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500)),
                       subtitle: Text(s.singer, style: TextStyle(color: t.muted, fontSize: 12)),
                       trailing: isCurrent
-                          ? Icon(Icons.graphic_eq_rounded, color: t.accent)
+                          ? Icon(MijIcons.graphicEq, color: t.accent)
                           : IconButton(
-                              icon: const Icon(Icons.close_rounded),
+                              icon: Icon(MijIcons.close),
                               tooltip: 'إزالة',
                               onPressed: () => handler.removeFromQueue(i),
                             ),
@@ -377,7 +378,7 @@ void _showQueue(BuildContext context, MijwizAudioHandler handler) {
                           padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
                           child: Row(
                             children: [
-                              Icon(Icons.auto_awesome_rounded, size: 18, color: t.accent),
+                              Icon(MijIcons.autoAwesome, size: 18, color: t.accent),
                               const SizedBox(width: 8),
                               Text('مقترحة لك بعد انتهاء القائمة',
                                   style: TextStyle(color: t.accent, fontWeight: FontWeight.w700)),

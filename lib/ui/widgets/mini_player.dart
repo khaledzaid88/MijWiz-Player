@@ -106,7 +106,7 @@ class _MiniBody extends StatelessWidget {
                           children: [
                             _SmallButton(
                               tooltip: radio ? 'المحطة السابقة' : 'السابقة',
-                              icon: Icons.skip_previous_rounded,
+                              icon: MijIcons.skipPrevious,
                               onPressed: handler.skipToPrevious,
                             ),
                             SizedBox(
@@ -125,7 +125,7 @@ class _MiniBody extends StatelessWidget {
                                             height: 18,
                                             child: CircularProgressIndicator(strokeWidth: 2.2, color: t.onAccent),
                                           )
-                                        : Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                        : Icon(playing ? MijIcons.pause : MijIcons.playArrow,
                                             color: t.onAccent, size: 24, semanticLabel: playing ? 'إيقاف مؤقت' : 'تشغيل'),
                                   ),
                                 ),
@@ -133,7 +133,7 @@ class _MiniBody extends StatelessWidget {
                             ),
                             _SmallButton(
                               tooltip: radio ? 'المحطة التالية' : 'التالية',
-                              icon: Icons.skip_next_rounded,
+                              icon: MijIcons.skipNext,
                               onPressed: handler.skipToNext,
                             ),
                             if (song != null && !radio)
@@ -218,7 +218,7 @@ class _LikeButton extends StatelessWidget {
         duration: const Duration(milliseconds: 420),
         curve: Curves.easeOutBack,
         builder: (_, s, child) => Transform.scale(scale: s, child: child),
-        child: Icon(liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+        child: Icon(liked ? MijIcons.favorite : MijIcons.favoriteBorder,
             size: 23, color: liked ? t.accent : t.text),
       ),
     );

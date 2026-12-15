@@ -92,7 +92,7 @@ class _SongListScreenState extends State<SongListScreen> {
       if (widget.source != ListSource.downloads && base.isNotEmpty)
         IconButton(
           tooltip: missing.isEmpty ? 'كل الأغاني منزّلة' : 'تنزيل الكل',
-          icon: Icon(missing.isEmpty ? Icons.download_done_rounded : Icons.download_for_offline_outlined,
+          icon: Icon(missing.isEmpty ? MijIcons.downloadDone : MijIcons.downloadForOffline,
               color: missing.isEmpty ? t.accent : null),
           onPressed: missing.isEmpty
               ? null
@@ -104,7 +104,7 @@ class _SongListScreenState extends State<SongListScreen> {
       if (widget.source == ListSource.downloads && base.isNotEmpty)
         IconButton(
           tooltip: 'حذف كل التنزيلات',
-          icon: const Icon(Icons.delete_outline_rounded),
+          icon: Icon(MijIcons.deleteOutline),
           onPressed: () async {
             final ok = await showDialog<bool>(
               context: context,
@@ -152,7 +152,7 @@ class _SongListScreenState extends State<SongListScreen> {
       if (widget.source == ListSource.recent && base.isNotEmpty)
         IconButton(
           tooltip: 'مسح السجل',
-          icon: const Icon(Icons.delete_sweep_rounded),
+          icon: Icon(MijIcons.deleteSweep),
           onPressed: library.clearRecent,
         ),
     ];
@@ -187,7 +187,7 @@ class _SongListScreenState extends State<SongListScreen> {
       body = ListView(children: [
         header,
         EmptyView(
-          icon: widget.source == ListSource.liked ? Icons.favorite_border_rounded : Icons.music_note_rounded,
+          icon: widget.source == ListSource.liked ? MijIcons.favoriteBorder : MijIcons.musicNote,
           message: widget.source == ListSource.liked
               ? 'اضغط على القلب بجانب أي أغنية لتظهر هنا'
               : widget.source == ListSource.downloads

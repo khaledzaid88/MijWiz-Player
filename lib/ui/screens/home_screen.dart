@@ -96,7 +96,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     IconButton(
                       tooltip: 'الإعدادات',
-                      icon: const Icon(Icons.settings_outlined),
+                      icon: Icon(MijIcons.settings),
                       onPressed: () => Navigator.of(context)
                           .push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen())),
                     ),
@@ -117,7 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                       child: Row(children: [
-                        Icon(Icons.search_rounded, color: context.mij.muted),
+                        Icon(MijIcons.search, color: context.mij.muted),
                         const SizedBox(width: 10),
                         Text('ابحث عن أغنية أو فنان', style: TextStyle(color: context.mij.muted, fontSize: 15.5)),
                       ]),
@@ -323,12 +323,12 @@ class CategoryGrid extends StatelessWidget {
   final Color accent;
 
   static const List<IconData> _icons = [
-    Icons.music_note_rounded,
-    Icons.radio_rounded,
-    Icons.festival_rounded,
-    Icons.landscape_rounded,
-    Icons.mic_external_on_rounded,
-    Icons.public_rounded,
+    MijIcons.musicNote,
+    MijIcons.radio,
+    MijIcons.festival,
+    MijIcons.landscape,
+    MijIcons.micExternalOn,
+    MijIcons.public,
   ];
 
   @override

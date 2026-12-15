@@ -27,8 +27,8 @@ class TagScreen extends StatelessWidget {
     final t = context.mij;
 
     if (!catalog.ready) {
-      return const PageScaffold(
-        body: EmptyView(icon: Icons.hourglass_empty_rounded, message: 'جاري تجهيز الفهرس…'),
+      return PageScaffold(
+        body: EmptyView(icon: MijIcons.hourglassEmpty, message: 'جاري تجهيز الفهرس…'),
       );
     }
     final songs = catalog.songsFor(category.tag);

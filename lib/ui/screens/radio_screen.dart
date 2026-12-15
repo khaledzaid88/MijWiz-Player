@@ -82,7 +82,7 @@ class _RadioScreenState extends State<RadioScreen> {
                 child: TextField(
                   onChanged: (v) => setState(() => _filter = v),
                   decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search_rounded),
+                    prefixIcon: Icon(MijIcons.search),
                     hintText: 'ابحث عن محطة أو مدينة',
                     filled: true,
                     fillColor: t.surface,
@@ -115,7 +115,7 @@ class _RadioScreenState extends State<RadioScreen> {
                           index: i,
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: Icon(Icons.drag_indicator_rounded, color: t.muted),
+                            child: Icon(MijIcons.dragIndicator, color: t.muted),
                           ),
                         ),
                       ),
@@ -168,7 +168,7 @@ class _StationTile extends StatelessWidget {
             Positioned.fill(
               child: Container(
                 decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(8)),
-                child: Icon(Icons.graphic_eq_rounded, color: t.accent),
+                child: Icon(MijIcons.graphicEq, color: t.accent),
               ),
             ),
         ],
@@ -190,7 +190,7 @@ class _StationTile extends StatelessWidget {
         children: [
           IconButton(
             tooltip: pinned ? 'إلغاء التثبيت' : 'تثبيت في الأعلى',
-            icon: Icon(pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined, color: pinned ? t.accent : t.muted),
+            icon: Icon(pinned ? MijIcons.pushPinOn : MijIcons.pushPinOff, color: pinned ? t.accent : t.muted),
             onPressed: onPin,
           ),
           if (handle != null) handle!,
@@ -245,7 +245,7 @@ class RadioRow extends StatelessWidget {
                             PositionedDirectional(
                               top: 4,
                               end: 4,
-                              child: Icon(Icons.push_pin_rounded, size: 16, color: t.accent),
+                              child: Icon(MijIcons.pushPinOn, size: 16, color: t.accent),
                             ),
                         ],
                       ),

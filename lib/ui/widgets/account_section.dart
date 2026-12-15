@@ -75,7 +75,7 @@ class _AccountSectionState extends State<AccountSection> {
           ListTile(
             leading: _busy
                 ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
-                : const Icon(Icons.account_circle_rounded),
+                : Icon(MijIcons.accountCircle),
             title: const Text('تسجيل الدخول بحساب Google'),
             subtitle: Text(
               sync.available
@@ -113,12 +113,12 @@ class _AccountSectionState extends State<AccountSection> {
             child: SelectableText(sync.lastError!, style: sub.copyWith(fontSize: 11)),
           ),
         ListTile(
-          leading: const Icon(Icons.sync_rounded),
+          leading: Icon(MijIcons.sync),
           title: const Text('مزامنة الآن'),
           onTap: sync.status == SyncStatus.syncing ? null : sync.syncNow,
         ),
         ListTile(
-          leading: const Icon(Icons.logout_rounded),
+          leading: Icon(MijIcons.logout),
           title: const Text('تسجيل الخروج'),
           subtitle: Text('يبقى كل شيء على هذا الهاتف، وتتوقف المزامنة', style: sub),
           onTap: () async {
@@ -130,7 +130,7 @@ class _AccountSectionState extends State<AccountSection> {
           },
         ),
         ListTile(
-          leading: Icon(Icons.delete_forever_rounded, color: Colors.red.shade400),
+          leading: Icon(MijIcons.deleteForever, color: Colors.red.shade400),
           title: const Text('حذف بياناتي من الحساب'),
           subtitle: Text('يحذف النسخة المحفوظة في الحساب فقط، ويبقى ما على هذا الهاتف', style: sub),
           onTap: () async {

@@ -29,18 +29,18 @@ Future<void> showSleepTimerSheet(BuildContext context) {
               ),
               for (final m in const [15, 30, 45, 60, 90])
                 ListTile(
-                  leading: const Icon(Icons.bedtime_outlined),
+                  leading: Icon(MijIcons.bedtimeOff),
                   title: Text('$m دقيقة'),
                   onTap: () => set(after: Duration(minutes: m), message: 'ستتوقف الموسيقى بعد $m دقيقة'),
                 ),
               ListTile(
-                leading: const Icon(Icons.music_off_outlined),
+                leading: Icon(MijIcons.musicOff),
                 title: const Text('عند انتهاء هذه الأغنية'),
                 onTap: () => set(endOfSong: true, message: 'ستتوقف الموسيقى عند انتهاء الأغنية'),
               ),
               if (handler.sleepActive)
                 ListTile(
-                  leading: Icon(Icons.close_rounded, color: t.accent),
+                  leading: Icon(MijIcons.close, color: t.accent),
                   title: Text('إيقاف المؤقت', style: TextStyle(color: t.accent)),
                   onTap: () => set(message: 'تم إيقاف مؤقت النوم'),
                 ),
@@ -76,7 +76,7 @@ class SleepTimerButton extends StatelessWidget {
           }
           return TextButton.icon(
             onPressed: () => showSleepTimerSheet(context),
-            icon: Icon(handler.sleepActive ? Icons.bedtime_rounded : Icons.bedtime_outlined,
+            icon: Icon(handler.sleepActive ? MijIcons.bedtimeOn : MijIcons.bedtimeOff,
                 color: handler.sleepActive ? t.accent : t.text),
             label: Text(label ?? 'مؤقت النوم', style: TextStyle(color: handler.sleepActive ? t.accent : t.text)),
           );

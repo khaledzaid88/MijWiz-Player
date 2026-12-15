@@ -132,7 +132,7 @@ class _ImportReaderScreenState extends State<ImportReaderScreen> {
         actions: [
           IconButton(
             tooltip: 'إعادة التحميل',
-            icon: const Icon(Icons.refresh_rounded),
+            icon: Icon(MijIcons.refresh),
             onPressed: () => _web.reload(),
           ),
         ],
@@ -166,7 +166,7 @@ class _ImportReaderScreenState extends State<ImportReaderScreen> {
                         Expanded(
                           child: OutlinedButton.icon(
                             onPressed: _reading ? null : () => _read(),
-                            icon: const Icon(Icons.manage_search_rounded),
+                            icon: Icon(MijIcons.manageSearch),
                             label: const Text('اقرأ الأغاني'),
                           ),
                         ),

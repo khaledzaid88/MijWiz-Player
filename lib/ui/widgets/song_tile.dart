@@ -51,7 +51,7 @@ class SongTile extends StatelessWidget {
             width: 32,
             child: Center(
               child: isCurrent
-                  ? Icon(Icons.graphic_eq_rounded, color: t.accent)
+                  ? Icon(MijIcons.graphicEq, color: t.accent)
                   : Text('${number ?? ''}', style: TextStyle(color: t.muted)),
             ),
           );
@@ -76,7 +76,7 @@ class SongTile extends StatelessWidget {
             return Row(
               children: [
                 if (saved) ...[
-                  Icon(Icons.download_done_rounded, size: 14, color: t.accent),
+                  Icon(MijIcons.downloadDone, size: 14, color: t.accent),
                   const SizedBox(width: 4),
                 ],
                 if (queued) ...[
@@ -99,7 +99,7 @@ class SongTile extends StatelessWidget {
             );
           }),
           trailing: IconButton(
-            icon: const Icon(Icons.more_vert_rounded),
+            icon: Icon(MijIcons.moreVert),
             tooltip: 'خيارات',
             onPressed: () => showSongActions(context, song, playlistId: playlistId),
           ),

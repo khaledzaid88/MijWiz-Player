@@ -11,11 +11,12 @@ class MijNavBar extends StatelessWidget {
   final int index;
   final ValueChanged<int> onTap;
 
-  static const _items = [
-    (Icons.home_outlined, Icons.home_rounded, 'الرئيسية'),
-    (Icons.explore_outlined, Icons.explore_rounded, 'اكتشف'),
-    (Icons.library_music_outlined, Icons.library_music_rounded, 'مكتبتك'),
-  ];
+  // (inactive, active, name): the active icon is solid in every theme.
+  static List<(IconData, IconData, String)> get _items => [
+        (MijIcons.homeOff, MijIcons.homeOn, 'الرئيسية'),
+        (MijIcons.exploreOff, MijIcons.exploreOn, 'اكتشف'),
+        (MijIcons.libraryMusicOff, MijIcons.libraryMusicOn, 'مكتبتك'),
+      ];
 
   static const double height = 56;
   static const double _glow = 44;
@@ -28,7 +29,8 @@ class MijNavBar extends StatelessWidget {
       child: SizedBox(
         height: height,
         child: LayoutBuilder(builder: (context, c) {
-          final w = c.maxWidth / _items.length;
+          final items = _items;
+          final w = c.maxWidth / items.length;
           return Stack(
             children: [
               AnimatedPositionedDirectional(
@@ -50,15 +52,15 @@ class MijNavBar extends StatelessWidget {
               ),
               Row(
                 children: [
-                  for (var i = 0; i < _items.length; i++)
+                  for (var i = 0; i < items.length; i++)
                     Expanded(
                       child: Semantics(
                         button: true,
                         selected: i == index,
-                        label: _items[i].$3,
+                        label: items[i].$3,
                         excludeSemantics: true,
                         child: Tooltip(
-                          message: _items[i].$3,
+                          message: items[i].$3,
                           triggerMode: TooltipTriggerMode.longPress,
                           child: InkResponse(
                             onTap: () => onTap(i),
@@ -74,7 +76,7 @@ class MijNavBar extends StatelessWidget {
                                     tween: ColorTween(end: i == index ? t.accent : t.muted),
                                     duration: const Duration(milliseconds: 300),
                                     builder: (_, color, __) => Icon(
-                                      i == index ? _items[i].$2 : _items[i].$1,
+                                      i == index ? items[i].$2 : items[i].$1,
                                       color: color,
                                       size: 26,
                                     ),

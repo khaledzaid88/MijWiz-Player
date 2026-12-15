@@ -107,11 +107,11 @@ class _SearchScreenState extends State<SearchScreen> {
               onSubmitted: (v) => _run(v.trim()),
               decoration: InputDecoration(
                 hintText: 'ابحث عن فنان أو أغنية… (حتى بالعربيزي)',
-                prefixIcon: const Icon(Icons.search_rounded),
+                prefixIcon: Icon(MijIcons.search),
                 suffixIcon: _query.isEmpty
                     ? null
                     : IconButton(
-                        icon: const Icon(Icons.close_rounded),
+                        icon: Icon(MijIcons.close),
                         onPressed: () {
                           _controller.clear();
                           _run('');
@@ -173,8 +173,8 @@ class _SearchScreenState extends State<SearchScreen> {
                           SongTile(song: _songs[i], onTap: () => handler.playSongMix(_songs[i])),
                       ],
                       if (!_loadingSingers && _singers.isEmpty && _songs.isEmpty)
-                        const EmptyView(
-                          icon: Icons.search_off_rounded,
+                        EmptyView(
+                          icon: MijIcons.searchOff,
                           message: 'لا توجد نتائج. جرّب اسم الفنان، فكل صفحة فنان تفتحها تضيف أغانيه إلى البحث.',
                         ),
                     ],

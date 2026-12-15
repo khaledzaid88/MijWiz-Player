@@ -258,7 +258,7 @@ class _ImportScreenState extends State<ImportScreen> {
                   final text = data?.text?.trim();
                   if (text != null && text.isNotEmpty) setState(() => _input.text = text);
                 },
-                icon: const Icon(Icons.content_paste_rounded),
+                icon: Icon(MijIcons.contentPaste),
                 label: const Text('لصق'),
               ),
             ),
@@ -267,7 +267,7 @@ class _ImportScreenState extends State<ImportScreen> {
               flex: 2,
               child: FilledButton.icon(
                 onPressed: _start,
-                icon: const Icon(Icons.download_rounded),
+                icon: Icon(MijIcons.download),
                 label: const Text('استيراد'),
               ),
             ),
@@ -282,7 +282,7 @@ class _ImportScreenState extends State<ImportScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(children: [
-                  Icon(Icons.info_outline_rounded, color: t.accent),
+                  Icon(MijIcons.infoOutline, color: t.accent),
                   const SizedBox(width: 8),
                   Expanded(child: Text(_error!, style: const TextStyle(fontWeight: FontWeight.w600))),
                 ]),
@@ -295,7 +295,7 @@ class _ImportScreenState extends State<ImportScreen> {
                   const SizedBox(height: 10),
                   FilledButton.tonalIcon(
                     onPressed: _readPage,
-                    icon: const Icon(Icons.open_in_browser_rounded),
+                    icon: Icon(MijIcons.openInBrowser),
                     label: const Text('افتح الصفحة واقرأها'),
                   ),
                 ],
@@ -432,7 +432,7 @@ class _ImportScreenState extends State<ImportScreen> {
           width: 48,
           height: 48,
           decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(8)),
-          child: Icon(Icons.search_off_rounded, color: t.muted),
+          child: Icon(MijIcons.searchOff, color: t.muted),
         ),
         title: Text(m.track.parts.first, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.muted)),
         subtitle: Text(
@@ -484,7 +484,7 @@ class _ImportScreenState extends State<ImportScreen> {
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
           child: FilledButton.icon(
             onPressed: count == 0 ? null : _save,
-            icon: const Icon(Icons.playlist_add_check_rounded),
+            icon: Icon(MijIcons.playlistAddCheck),
             label: Text('حفظ القائمة ($count أغنية)'),
           ),
         ),
@@ -557,7 +557,7 @@ class _SongPickerState extends State<_SongPicker> {
               textInputAction: TextInputAction.search,
               onChanged: (v) => setState(() => _results = _search(v)),
               decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search_rounded),
+                prefixIcon: Icon(MijIcons.search),
                 hintText: 'ابحث عن الأغنية أو المطرب',
                 filled: true,
                 fillColor: t.surface,
@@ -577,7 +577,7 @@ class _SongPickerState extends State<_SongPicker> {
                         leading: Artwork(url: catalog.imageForSong(s), size: 44, label: s.title),
                         title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis),
                         subtitle: Text(s.singer, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.muted)),
-                        trailing: widget.match.chosen?.id == s.id ? Icon(Icons.check_rounded, color: t.accent) : null,
+                        trailing: widget.match.chosen?.id == s.id ? Icon(MijIcons.check, color: t.accent) : null,
                         onTap: () => Navigator.of(context).pop(s),
                       );
                     },

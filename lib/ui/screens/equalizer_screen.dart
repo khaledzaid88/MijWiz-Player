@@ -98,8 +98,8 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     final p = _params;
     Widget body;
     if (_unavailable) {
-      body = const EmptyView(
-        icon: Icons.equalizer_rounded,
+      body = EmptyView(
+        icon: MijIcons.equalizer,
         message: 'شغّل أي أغنية أولاً، ثم افتح المعادل الصوتي.',
       );
     } else if (p == null) {
