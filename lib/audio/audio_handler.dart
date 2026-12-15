@@ -120,7 +120,6 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
 
   bool _resumeAfterInterruption = false;
   DateTime? _interruptedAt;
-  bool _ducked = false;
 
   static bool _isExternalOutput(session.AudioDeviceType type) => !const {
         'unknown',
@@ -148,8 +147,9 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     final type = e.type;
     if (e.begin) {
       if (type == session.AudioInterruptionType.duck) {
-        _ducked = true;
-        if (_rampTimer == null) _player.setVolume(0.3);
+        // Android lowers the music by itself for a navigation prompt and
+        // brings it back after; lowering it here too could leave it low for
+        // good when the "done" signal never comes.
       } else if (_player.playing) {
         // A short interruption (a call) may resume; another app taking over may not.
         _resumeAfterInterruption = type == session.AudioInterruptionType.pause;
@@ -158,8 +158,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       }
     } else {
       if (type == session.AudioInterruptionType.duck) {
-        _ducked = false;
-        if (_rampTimer == null && !_fadingOut) _player.setVolume(1);
+        _restoreVolume();
       } else {
         final at = _interruptedAt;
         if (type == session.AudioInterruptionType.pause &&
@@ -398,7 +397,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
         unawaited(_player.play());
         unawaited(_ramp(1, Duration(seconds: fade)));
       } else {
-        await _player.setVolume(_ducked ? 0.3 : 1);
+        await _player.setVolume(1);
         unawaited(_player.play());
       }
       if (resolved.isRadio) {
@@ -607,6 +606,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       await _playIndex(_index);
       return;
     }
+    _restoreVolume();
     unawaited(_player.play());
   }
 
@@ -745,6 +745,11 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     _rampTimer = null;
     if (_rampDone != null && !_rampDone!.isCompleted) _rampDone!.complete();
     _rampDone = null;
+  }
+
+  /// Full volume, unless a fade is moving it right now.
+  void _restoreVolume() {
+    if (_rampTimer == null && !_fadingOut && _player.volume < 1) _player.setVolume(1);
   }
 
   /// Moves the volume smoothly to [target] over [over].
