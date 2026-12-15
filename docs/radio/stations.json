@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-14",
+ "checked": "2026-12-15",
  "stations": [
   {
    "id": "yabous",
@@ -7,7 +7,7 @@
    "city": "القدس",
    "freq": "87.8",
    "genre": "موسيقى ومنوعات",
-   "stream": "https://stream.yaboos.fm/live",
+   "stream": "http://stream.yaboos.fm/live",
    "homepage": "https://yaboos.fm/",
    "logo": "",
    "codec": "MP3",
@@ -210,6 +210,20 @@
    "bitrate": 128,
    "directoryName": "Radio alHara",
    "uuid": "cb9d0283-160c-40a6-8322-f59f90bc3975"
+  },
+  {
+   "id": "hebron",
+   "name": "راديو الخليل",
+   "city": "الخليل",
+   "freq": "90.4",
+   "genre": "أخبار ومنوعات",
+   "stream": "https://palestine.radioantennaweb.com/Hebron",
+   "homepage": "",
+   "logo": "",
+   "codec": "",
+   "bitrate": 0,
+   "directoryName": "AW Hebron",
+   "uuid": "orb:AW Hebron"
   },
   {
    "id": "hayat",
