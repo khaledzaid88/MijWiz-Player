@@ -2,7 +2,8 @@
 """Finds each MijWiz radio station's stream in the open Radio Browser directory,
 tests that it plays, and writes docs/radio/stations.json (working streams only).
 Run weekly by .github/workflows/radio.yml; prints a report of every station."""
-import json, re, socket, sys, urllib.parse, urllib.request
+import json
+import urllib.parse, re, socket, sys, urllib.parse, urllib.request
 from datetime import date
 
 UA = "MijWiz/2.0 (personal radio list check)"
@@ -40,13 +41,25 @@ def norm(s):
     s = re.sub("[أإآ]", "ا", s).replace("ة", "ه").replace("ى", "ي")
     return re.sub(r"[\s\-_.]+", "", s)
 
+# Hosts whose https certificate is broken: phones refuse those streams, so
+# the list gets the plain-http address instead.
+BAD_CERT = set()
+
+
+def phone_url(url):
+    host = urllib.parse.urlsplit(url).hostname or ""
+    return "http://" + url[8:] if url.startswith("https://") and host in BAD_CERT else url
+
+
 def plays(url):
     """True if the URL answers with audio (or a playlist that points to audio)."""
     try:
         status, ctype, data, final = get(url, 16384)
     except Exception as e:
         if url.startswith("https://") and "CERTIFICATE" in str(e):
-            return plays("http://" + url[8:])
+            BAD_CERT.add(urllib.parse.urlsplit(url).hostname or "")
+            ok, why = plays("http://" + url[8:])
+            return ok, f"bad https certificate; http: {why}"
         return False, str(e)[:60]
     ctype = ctype.lower()
     if status != 200:
@@ -184,13 +197,15 @@ for st in sources:
                 break
     if found:
         c, url = found
+        url = phone_url(url)
         out.append({
             "id": st["id"], "name": st["name"], "city": st["city"], "freq": st["freq"], "genre": st["genre"],
             "stream": url, "homepage": c.get("homepage") or "", "logo": c.get("favicon") or "",
             "codec": c.get("codec") or "", "bitrate": c.get("bitrate") or 0,
             "directoryName": c.get("name"), "uuid": c.get("stationuuid"),
         })
-        report.append(f"OK    {st['id']:<16} {c.get('name')} | {url}")
+        note = [x for x in tried if x.startswith("accepted") or "certificate" in x]
+        report.append(f"OK    {st['id']:<16} {c.get('name')} | {url}" + (f"   ({'; '.join(note)})" if note else ""))
     else:
         report.append(f"--    {st['id']:<16} {len(matches)} matches; " + "; ".join(tried[:3]))
 

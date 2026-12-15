@@ -7,6 +7,8 @@ on:
     paths-ignore:
       - 'docs/**'
       - 'tool/build_catalog.py'
+      - 'tool/radio_*'
+      - '.github/workflows/radio.yml'
       - '.github/workflows/catalog.yml'
       - '**.md'
   workflow_dispatch:
