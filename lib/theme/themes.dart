@@ -257,7 +257,6 @@ ThemeData buildThemeData(MijTheme t) {
     scaffoldBackgroundColor: Colors.transparent,
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
       TargetPlatform.android: BackdropPageTransitions(ZoomPageTransitionsBuilder()),
-      TargetPlatform.iOS: BackdropPageTransitions(CupertinoPageTransitionsBuilder()),
     }),
     filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(shape: btnShape)),
     elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(shape: btnShape)),

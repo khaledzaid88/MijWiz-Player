@@ -322,7 +322,7 @@ class CategoryGrid extends StatelessWidget {
 
   final Color accent;
 
-  static const List<IconData> _icons = [
+  static List<IconData> get _icons => [
     MijIcons.musicNote,
     MijIcons.radio,
     MijIcons.festival,

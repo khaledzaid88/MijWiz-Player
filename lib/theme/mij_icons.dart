@@ -41,7 +41,7 @@ class MijIcons {
   static IconData get close => _p(Icons.close, Icons.close_rounded, Icons.close_outlined, Icons.close_sharp);
   static IconData get contentPaste => _p(Icons.content_paste, Icons.content_paste_rounded, Icons.content_paste_outlined, Icons.content_paste_sharp);
   static IconData get deleteForever => _p(Icons.delete_forever, Icons.delete_forever_rounded, Icons.delete_forever_outlined, Icons.delete_forever_sharp);
-  static IconData get deleteOutline => _p(Icons.delete_outline, Icons.delete_outline_rounded, Icons.delete_outline_outlined, Icons.delete_outline_sharp);
+  static IconData get deleteOutline => _p(Icons.delete_outline, Icons.delete_outline_rounded, Icons.delete_outline, Icons.delete_outline_sharp);
   static IconData get deleteSweep => _p(Icons.delete_sweep, Icons.delete_sweep_rounded, Icons.delete_sweep_outlined, Icons.delete_sweep_sharp);
   static IconData get directionsCar => _p(Icons.directions_car, Icons.directions_car_rounded, Icons.directions_car_outlined, Icons.directions_car_sharp);
   static IconData get download => _p(Icons.download, Icons.download_rounded, Icons.download_outlined, Icons.download_sharp);
@@ -52,14 +52,14 @@ class MijIcons {
   static IconData get equalizer => _p(Icons.equalizer, Icons.equalizer_rounded, Icons.equalizer_outlined, Icons.equalizer_sharp);
   static IconData get explore => _p(Icons.explore, Icons.explore_rounded, Icons.explore_outlined, Icons.explore_sharp);
   static IconData get favorite => _p(Icons.favorite, Icons.favorite_rounded, Icons.favorite_outlined, Icons.favorite_sharp);
-  static IconData get favoriteBorder => _p(Icons.favorite_border, Icons.favorite_border_rounded, Icons.favorite_border_outlined, Icons.favorite_border_sharp);
+  static IconData get favoriteBorder => _p(Icons.favorite_border, Icons.favorite_border_rounded, Icons.favorite_border, Icons.favorite_border_sharp);
   static IconData get festival => _p(Icons.festival, Icons.festival_rounded, Icons.festival_outlined, Icons.festival_sharp);
   static IconData get graphicEq => _p(Icons.graphic_eq, Icons.graphic_eq_rounded, Icons.graphic_eq_outlined, Icons.graphic_eq_sharp);
   static IconData get history => _p(Icons.history, Icons.history_rounded, Icons.history_outlined, Icons.history_sharp);
   static IconData get home => _p(Icons.home, Icons.home_rounded, Icons.home_outlined, Icons.home_sharp);
   static IconData get hourglassEmpty => _p(Icons.hourglass_empty, Icons.hourglass_empty_rounded, Icons.hourglass_empty_outlined, Icons.hourglass_empty_sharp);
   static IconData get image => _p(Icons.image, Icons.image_rounded, Icons.image_outlined, Icons.image_sharp);
-  static IconData get infoOutline => _p(Icons.info_outline, Icons.info_outline_rounded, Icons.info_outline_outlined, Icons.info_outline_sharp);
+  static IconData get infoOutline => _p(Icons.info_outline, Icons.info_outline_rounded, Icons.info_outline, Icons.info_outline_sharp);
   static IconData get iosShare => _p(Icons.ios_share, Icons.ios_share_rounded, Icons.ios_share_outlined, Icons.ios_share_sharp);
   static IconData get keyboardArrowDown => _p(Icons.keyboard_arrow_down, Icons.keyboard_arrow_down_rounded, Icons.keyboard_arrow_down_outlined, Icons.keyboard_arrow_down_sharp);
   static IconData get landscape => _p(Icons.landscape, Icons.landscape_rounded, Icons.landscape_outlined, Icons.landscape_sharp);
@@ -86,7 +86,7 @@ class MijIcons {
   static IconData get queueMusic => _p(Icons.queue_music, Icons.queue_music_rounded, Icons.queue_music_outlined, Icons.queue_music_sharp);
   static IconData get radio => _p(Icons.radio, Icons.radio_rounded, Icons.radio_outlined, Icons.radio_sharp);
   static IconData get refresh => _p(Icons.refresh, Icons.refresh_rounded, Icons.refresh_outlined, Icons.refresh_sharp);
-  static IconData get removeCircleOutline => _p(Icons.remove_circle_outline, Icons.remove_circle_outline_rounded, Icons.remove_circle_outline_outlined, Icons.remove_circle_outline_sharp);
+  static IconData get removeCircleOutline => _p(Icons.remove_circle_outline, Icons.remove_circle_outline_rounded, Icons.remove_circle_outline, Icons.remove_circle_outline_sharp);
   static IconData get repeat => _p(Icons.repeat, Icons.repeat_rounded, Icons.repeat_outlined, Icons.repeat_sharp);
   static IconData get repeatOne => _p(Icons.repeat_one, Icons.repeat_one_rounded, Icons.repeat_one_outlined, Icons.repeat_one_sharp);
   static IconData get restore => _p(Icons.restore, Icons.restore_rounded, Icons.restore_outlined, Icons.restore_sharp);
