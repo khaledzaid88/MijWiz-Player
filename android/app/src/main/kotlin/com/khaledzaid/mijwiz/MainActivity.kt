@@ -13,9 +13,12 @@ class MainActivity : AudioServiceActivity() {
     private var pendingAction: String? = null
     private var fileResult: MethodChannel.Result? = null
     private var fileText: String? = null
+    private var video: VideoExporter? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Videos for social media (see VideoExporter).
+        video = VideoExporter(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         // Text shared to MijWiz from other apps (see ShareActivity).
         shareChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mijwiz/share").also {
             it.setMethodCallHandler { call, result ->
@@ -36,6 +39,15 @@ class MainActivity : AudioServiceActivity() {
                         pendingAction = null
                     }
                     "updateNotificationsEnabled" -> result.success(UpdateNotifier.enabled(this))
+                    // Keeps the screen on while a video is being made.
+                    "keepScreenOn" -> {
+                        if (call.arguments == true) {
+                            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        } else {
+                            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        }
+                        result.success(null)
+                    }
                     "setUpdateNotifications" -> {
                         UpdateNotifier.setEnabled(this, call.arguments == true)
                         result.success(null)

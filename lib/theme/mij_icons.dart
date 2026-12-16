@@ -67,6 +67,7 @@ class MijIcons {
   static IconData get logout => _p(Icons.logout, Icons.logout_rounded, Icons.logout_outlined, Icons.logout_sharp);
   static IconData get manageSearch => _p(Icons.manage_search, Icons.manage_search_rounded, Icons.manage_search_outlined, Icons.manage_search_sharp);
   static IconData get micExternalOn => _p(Icons.mic_external_on, Icons.mic_external_on_rounded, Icons.mic_external_on_outlined, Icons.mic_external_on_sharp);
+  static IconData get movie => _p(Icons.movie, Icons.movie_rounded, Icons.movie_outlined, Icons.movie_sharp);
   static IconData get moreVert => _p(Icons.more_vert, Icons.more_vert_rounded, Icons.more_vert_outlined, Icons.more_vert_sharp);
   static IconData get musicNote => _p(Icons.music_note, Icons.music_note_rounded, Icons.music_note_outlined, Icons.music_note_sharp);
   static IconData get musicOff => _p(Icons.music_off, Icons.music_off_rounded, Icons.music_off_outlined, Icons.music_off_sharp);

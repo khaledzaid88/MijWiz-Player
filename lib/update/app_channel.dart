@@ -6,6 +6,13 @@ import 'package:flutter/services.dart';
 /// when MijWiz is opened from one.
 class AppChannel {
   static const _channel = MethodChannel('mijwiz/app');
+
+  /// Keeps the screen on (while a video is being made).
+  static Future<void> keepScreenOn(bool on) async {
+    try {
+      await _channel.invokeMethod<void>('keepScreenOn', on);
+    } catch (_) {}
+  }
   static final _actions = StreamController<String>.broadcast();
   static bool _ready = false;
 

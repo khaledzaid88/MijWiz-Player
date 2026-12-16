@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../theme/themes.dart';
 import '../data/download_store.dart';
 import 'screens/poster_screen.dart';
+import 'screens/video_export_screen.dart';
 import 'screens/singer_screen.dart';
 import 'tag_editor.dart';
 import 'widgets/artwork.dart';
@@ -85,6 +86,14 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
               onTap: () {
                 close();
                 Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PosterScreen(song: song)));
+              },
+            ),
+            ListTile(
+              leading: Icon(MijIcons.movie),
+              title: const Text('فيديو للسوشيال ميديا'),
+              onTap: () {
+                close();
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VideoExportScreen(song: song)));
               },
             ),
             ListTile(

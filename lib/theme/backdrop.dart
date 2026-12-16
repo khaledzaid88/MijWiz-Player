@@ -52,9 +52,12 @@ class ThemeBackdrop extends StatelessWidget {
 /// Each theme's drawings, laid out on a 390 × 844 phone and scaled to the
 /// screen's width.
 class MotifPainter extends CustomPainter {
-  MotifPainter(this.t);
+  MotifPainter(this.t, {this.cover = false});
 
   final MijTheme t;
+
+  /// Fill any frame shape (videos): scale to cover it, centred.
+  final bool cover;
 
   static double opacityFor(String id) => switch (id) {
         'holiday' => .16,
@@ -68,9 +71,14 @@ class MotifPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final s = size.width / 390;
     canvas.save();
-    canvas.scale(s);
+    if (cover) {
+      final s = math.max(size.width / 390, size.height / 844);
+      canvas.translate((size.width - 390 * s) / 2, (size.height - 844 * s) / 2);
+      canvas.scale(s);
+    } else {
+      canvas.scale(size.width / 390);
+    }
     final p = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.6
@@ -248,7 +256,7 @@ class MotifPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant MotifPainter old) => old.t.id != t.id;
+  bool shouldRepaint(covariant MotifPainter old) => old.t.id != t.id || old.cover != cover;
 }
 
 /// A light, slow snowfall for the holiday theme.

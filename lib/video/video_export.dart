@@ -1,0 +1,177 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../data/catalog_api.dart';
+import '../data/models.dart';
+import 'video_scene.dart';
+
+/// The shapes a video can take, with the pixel size each platform wants.
+enum VideoShape { story, post, square, wide }
+
+extension VideoShapeInfo on VideoShape {
+  String get ratio => switch (this) {
+        VideoShape.story => '9:16',
+        VideoShape.post => '4:5',
+        VideoShape.square => '1:1',
+        VideoShape.wide => '16:9',
+      };
+  String get use => switch (this) {
+        VideoShape.story => 'ريلز · تيك توك · ستوري',
+        VideoShape.post => 'بوست · كاروسيل',
+        VideoShape.square => 'مربع',
+        VideoShape.wide => 'عرضي · فيسبوك · يوتيوب',
+      };
+  int get width => switch (this) {
+        VideoShape.story => 1080,
+        VideoShape.post => 1080,
+        VideoShape.square => 1080,
+        VideoShape.wide => 1920,
+      };
+  int get height => switch (this) {
+        VideoShape.story => 1920,
+        VideoShape.post => 1350,
+        VideoShape.square => 1080,
+        VideoShape.wide => 1080,
+      };
+  double get aspect => width / height;
+}
+
+/// Video codec inside the MP4. H.264 is what every platform recommends;
+/// H.265 makes smaller files and is accepted by Instagram, TikTok and Facebook.
+enum VideoCodec { h264, h265 }
+
+class VideoExportResult {
+  VideoExportResult(this.path, this.inGallery, this.bytes);
+  final String path;
+  final bool inGallery;
+  final int bytes;
+}
+
+class VideoExportCancelled implements Exception {}
+
+/// Renders the frames, hands them to the phone's encoder and saves the MP4.
+class VideoExporter {
+  static const _ch = MethodChannel('mijwiz/video');
+  static const fps = 30;
+
+  static Future<bool> hevcAvailable() async {
+    try {
+      final r = await _ch.invokeMapMethod<String, dynamic>('caps');
+      return r?['hevc'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Bit rate that keeps the file under ~70 MB (TikTok's limit for uploads
+  /// from Android is 72 MB) and at most 10 Mb/s.
+  static int bitrateFor(int seconds, VideoCodec codec, bool withAudio) {
+    final budget = (70 * 8 * 1000 * 1000) ~/ seconds.clamp(1, 100000) - (withAudio ? 200000 : 0);
+    final top = codec == VideoCodec.h265 ? 6000000 : 10000000;
+    return budget.clamp(2000000, top);
+  }
+
+  bool _cancel = false;
+  void cancel() => _cancel = true;
+
+  /// The song's MP3 on the phone: a downloaded copy, or fetched now.
+  static Future<String?> songFile(Song song, CatalogApi api, String? downloaded) async {
+    if (downloaded != null && await File(downloaded).exists()) return downloaded;
+    final dir = await getTemporaryDirectory();
+    final f = File('${dir.path}/export-${song.id}.mp3');
+    if (await f.exists() && await f.length() > 64 * 1024) return f.path;
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+    try {
+      final r = await api.resolveSong(song);
+      final url = r.audioUrl;
+      if (url == null) return null;
+      final req = await client.getUrl(Uri.parse(url));
+      CatalogApi.audioHeaders.forEach(req.headers.set);
+      final res = await req.close();
+      if (res.statusCode != 200) {
+        await res.drain<void>();
+        return null;
+      }
+      final part = File('${f.path}.part');
+      await res.pipe(part.openWrite());
+      await part.rename(f.path);
+      return f.path;
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<VideoExportResult> run({
+    required VideoScene scene,
+    required VideoShape shape,
+    required VideoCodec codec,
+    required bool withAudio,
+    required String? audioPath,
+    required String fileName,
+    required void Function(double progress, String stage) onProgress,
+  }) async {
+    final seconds = scene.durationSec;
+    final frames = seconds * fps;
+    List<double>? levels;
+    if (audioPath != null) {
+      onProgress(0, 'تجهيز الصوت…');
+      try {
+        final r = await _ch.invokeMethod<Object>('prepareAudio', {
+          'path': audioPath,
+          'startMs': scene.startSec * 1000,
+          'durMs': seconds * 1000,
+          'fps': fps,
+          'encode': withAudio,
+        });
+        if (r is Float64List) levels = r;
+        if (r is List) levels = r.map((e) => (e as num).toDouble()).toList();
+      } catch (_) {
+        if (withAudio) rethrow;
+      }
+    }
+    if (_cancel) throw VideoExportCancelled();
+    final size = await _ch.invokeMapMethod<String, dynamic>('begin', {
+      'width': shape.width,
+      'height': shape.height,
+      'fps': fps,
+      'bitrate': bitrateFor(seconds, codec, withAudio),
+      'hevc': codec == VideoCodec.h265,
+    });
+    final w = (size?['width'] as int?) ?? shape.width;
+    final h = (size?['height'] as int?) ?? shape.height;
+    final frameSize = ui.Size(w.toDouble(), h.toDouble());
+    try {
+      for (var i = 0; i < frames; i++) {
+        if (_cancel) throw VideoExportCancelled();
+        final t = i / fps;
+        final level = levels != null && levels.isNotEmpty
+            ? levels[i.clamp(0, levels.length - 1)]
+            : VideoScene.syntheticLevel(t);
+        final rec = ui.PictureRecorder();
+        scene.paint(ui.Canvas(rec), frameSize, t, level);
+        final pic = rec.endRecording();
+        final img = await pic.toImage(w, h);
+        pic.dispose();
+        final data = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+        img.dispose();
+        await _ch.invokeMethod<void>('frame', {'rgba': data!.buffer.asUint8List(), 'index': i});
+        if (i % 5 == 0) onProgress(i / frames, 'إنشاء الفيديو…');
+      }
+      onProgress(1, 'حفظ الفيديو…');
+      final r = await _ch.invokeMapMethod<String, dynamic>('finish', {'name': fileName});
+      return VideoExportResult(r!['path'] as String, r['gallery'] != null, (r['bytes'] as num).toInt());
+    } catch (e) {
+      try {
+        await _ch.invokeMethod<void>('cancel');
+      } catch (_) {}
+      rethrow;
+    }
+  }
+}
