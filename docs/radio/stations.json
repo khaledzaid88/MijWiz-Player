@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-15",
+ "checked": "2026-12-16",
  "stations": [
   {
    "id": "yabous",
@@ -161,13 +161,13 @@
    "city": "رام الله",
    "freq": "",
    "genre": "قرآن",
-   "stream": "https://sawtelghad.org:8888/;",
-   "homepage": "",
-   "logo": "",
-   "codec": "",
+   "stream": "https://live.atyaf.co/listen/shabab/stream",
+   "homepage": "https://live.atyaf.co/radio/shabab",
+   "logo": "https://live.atyaf.co/api/public/stations/shabab/logo",
+   "codec": "MP3",
    "bitrate": 0,
    "directoryName": "إذاعة القرآن الكريم",
-   "uuid": "orb:إذاعة القرآن الكريم"
+   "uuid": "c9aad029-ef98-45a4-bc71-63fad986f4de"
   },
   {
    "id": "bethlehem2000",
@@ -210,20 +210,6 @@
    "bitrate": 128,
    "directoryName": "Radio alHara",
    "uuid": "cb9d0283-160c-40a6-8322-f59f90bc3975"
-  },
-  {
-   "id": "hebron",
-   "name": "راديو الخليل",
-   "city": "الخليل",
-   "freq": "90.4",
-   "genre": "أخبار ومنوعات",
-   "stream": "https://palestine.radioantennaweb.com/Hebron",
-   "homepage": "",
-   "logo": "",
-   "codec": "",
-   "bitrate": 0,
-   "directoryName": "AW Hebron",
-   "uuid": "orb:AW Hebron"
   },
   {
    "id": "hayat",
