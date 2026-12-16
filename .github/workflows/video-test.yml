@@ -8,6 +8,7 @@ on:
     branches: [release-2.0]
     paths:
       - 'integration_test/**'
+      - 'tool/ci_video_test.sh'
       - 'lib/video/**'
       - 'android/app/src/main/kotlin/**'
       - '.github/workflows/video-test.yml'
@@ -56,9 +57,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: |
-            flutter test integration_test/video_export_test.dart -d emulator-5554 || echo "TEST FAILED"
-            mkdir -p out && adb pull /sdcard/Android/data/com.khaledzaid.mijwiz/files/vtest out/ || echo "PULL FAILED"
+          script: sh tool/ci_video_test.sh
 
       - name: Inspect the videos
         run: |

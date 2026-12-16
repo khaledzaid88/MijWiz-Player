@@ -77,11 +77,7 @@ void main() {
     for (final look in VideoLook.values) {
       for (final shape in VideoShape.values) {
         final s = scene(look, ids[k++ % ids.length], 30);
-        final rec = ui.PictureRecorder();
-        s.paint(ui.Canvas(rec), ui.Size(shape.width.toDouble(), shape.height.toDouble()), 2.5, 0.8);
-        final img = await rec.endRecording().toImage(shape.width ~/ 3, shape.height ~/ 3);
-        // (drawn at full size, saved small: scale the picture down)
-        img.dispose();
+        // Drawn at full size, saved at a third.
         final rec2 = ui.PictureRecorder();
         final c = ui.Canvas(rec2)..scale(1 / 3);
         s.paint(c, ui.Size(shape.width.toDouble(), shape.height.toDouble()), 2.5, 0.8);
@@ -122,5 +118,8 @@ void main() {
     await File('${out.path}/log.txt').writeAsString(log.toString());
     // ignore: avoid_print
     print(log);
+    // The workflow copies the folder off the emulator once this appears.
+    await File('${out.path}/done.txt').writeAsString('done');
+    await Future<void>.delayed(const Duration(seconds: 90));
   }, timeout: const Timeout(Duration(minutes: 30)));
 }
