@@ -57,7 +57,7 @@ class VideoScene {
   double _act(int i, double t, double level) {
     final b = _bars[i % _bars.length];
     final wobble = 0.5 + 0.5 * math.sin(t * b.$2 + b.$3);
-    return (0.12 + level * (0.45 + 0.55 * wobble) * b.$1).clamp(0.08, 1.0);
+    return (0.18 + level * (0.45 + 0.55 * wobble) * b.$1).clamp(0.18, 1.0);
   }
 
   /// Loudness when the song couldn't be analysed: a gentle made-up pulse.
@@ -70,7 +70,15 @@ class VideoScene {
     c.drawRect(Offset.zero & size, Paint()..color = th.bg);
     MotifPainter(th, cover: true).paint(c, size);
     if (th.id == 'holiday') _snow(c, size, t);
-    final k = math.min(w / 1080, h / 1350);
+    // Each look is laid out for a block 1080 wide; k fits it (and the name
+    // under it) into this frame.
+    final block = switch (look) {
+      VideoLook.vinyl => 1280.0,
+      VideoLook.wave => 1330.0,
+      VideoLook.title => 1350.0,
+      VideoLook.player => 1500.0,
+    };
+    final k = math.min(w / 1080, h / block);
     switch (look) {
       case VideoLook.vinyl:
         _vinyl(c, size, k, t, level);

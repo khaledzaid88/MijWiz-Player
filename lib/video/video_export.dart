@@ -132,6 +132,8 @@ class VideoExporter {
         });
         if (r is Float64List) levels = r;
         if (r is List) levels = r.map((e) => (e as num).toDouble()).toList();
+        // Silence (or nothing decoded): keep the bars moving anyway.
+        if (levels != null && levels.every((v) => v < 0.01)) levels = null;
       } catch (_) {
         if (withAudio) rethrow;
       }

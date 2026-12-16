@@ -67,7 +67,7 @@ void main() {
           theme: th(theme),
           title: 'اسم الأغنية الطويل نوعاً ما',
           singer: 'اسم المطرب',
-          startSec: 65,
+          startSec: 3,
           durationSec: dur,
         );
 

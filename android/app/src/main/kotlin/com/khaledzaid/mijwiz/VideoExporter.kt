@@ -202,6 +202,7 @@ class VideoExporter(private val context: Context, messenger: BinaryMessenger) {
         ex.release()
 
         val frames = n / 2
+        require(frames > rate / 2) { "the chosen part is outside the song" }
         // Short fades so the clip doesn't start or end with a click.
         val fadeIn = min(frames, rate / 10)
         val fadeOut = min(frames, rate * 3 / 10)
