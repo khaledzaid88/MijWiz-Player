@@ -69,6 +69,7 @@ void main() {
           singer: 'اسم المطرب',
           startSec: 3,
           durationSec: dur,
+          useLogo: look == VideoLook.vinyl || look == VideoLook.player,
         );
 
     // Still frames: every look in every shape.

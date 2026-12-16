@@ -39,6 +39,7 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
   VideoCodec _codec = VideoCodec.h264;
   bool _hevc = false;
   bool _audio = false;
+  bool _logo = false;
   int _dur = 30;
   int _start = 0;
   ui.Image? _cover;
@@ -101,6 +102,7 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
         durationSec: _dur,
         cover: _cover,
         fontFamily: _font,
+        useLogo: _logo,
       );
 
   String _clock(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
@@ -367,6 +369,9 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
             ),
             _label('الشكل'),
             _chips<VideoLook>(VideoLook.values, _look, (l) => l.label, (l) => _look = l),
+            _label('صورة الغلاف'),
+            _chips<bool>(const [false, true], _logo, (v) => v ? 'شعار MijWiz' : 'صورة الأغنية', (v) => _logo = v,
+                columns: 2),
             _label('المدة', _dur < 60 ? '$_dur ث' : '${_clock(_dur)} د'),
             Slider(
               value: _dur.toDouble(),

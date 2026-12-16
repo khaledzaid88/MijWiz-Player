@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/backdrop.dart';
 import '../theme/themes.dart';
+import '../ui/widgets/mij_logo.dart';
 
 enum VideoLook { vinyl, wave, title, player }
 
@@ -32,6 +33,7 @@ class VideoScene {
     required this.durationSec,
     this.cover,
     this.fontFamily,
+    this.useLogo = false,
   });
 
   final VideoLook look;
@@ -42,6 +44,9 @@ class VideoScene {
   final int durationSec;
   final ui.Image? cover;
   final String? fontFamily;
+
+  /// Show the MijWiz mark instead of the song's picture.
+  final bool useLogo;
 
   static final List<(double, double, double)> _bars = () {
     final r = math.Random(7);
@@ -249,8 +254,24 @@ class VideoScene {
     c.save();
     final clip = circle ? (Path()..addOval(r)) : (Path()..addRRect(RRect.fromRectAndRadius(r, Radius.circular(radius))));
     c.clipPath(clip);
-    final img = cover;
-    if (img != null) {
+    final img = useLogo ? null : cover;
+    if (useLogo) {
+      c.drawRect(r, Paint()..color = th.accent);
+      final inset = circle ? .2 : .12;
+      final side = r.width * (1 - 2 * inset);
+      c.save();
+      c.translate(r.left + r.width * inset, r.top + r.height * inset);
+      c.scale(side / 100);
+      c.drawPath(
+          MijIconPainter.markPath(),
+          Paint()
+            ..color = th.onAccent
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 10
+            ..strokeCap = StrokeCap.round
+            ..strokeJoin = StrokeJoin.round);
+      c.restore();
+    } else if (img != null) {
       paintImage(canvas: c, rect: r, image: img, fit: BoxFit.cover, filterQuality: FilterQuality.medium);
     } else {
       c.drawRect(r, Paint()..color = th.accent);
