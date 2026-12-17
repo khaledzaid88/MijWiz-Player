@@ -16,7 +16,8 @@ class AppChannel {
   static final _actions = StreamController<String>.broadcast();
   static bool _ready = false;
 
-  /// "update" when MijWiz was opened from an update notification.
+  /// "update" (update notification), "liked", "daylist", "car", "search"
+  /// (icon shortcuts) or "fresh" (new songs from followed singers).
   static Stream<String> get actions {
     _setup();
     return _actions.stream;
@@ -59,6 +60,32 @@ class AppChannel {
 
   /// Lets the person pick a file and returns its text (null if they cancelled).
   static Future<String?> openFile() => _channel.invokeMethod<String>('openFile');
+
+  /// A notice in the notification shade; tapping it opens [todo] in the app.
+  static Future<void> notify({required int id, required String title, required String text, String? todo}) async {
+    try {
+      await _channel.invokeMethod<void>('notify', {'id': id, 'title': title, 'text': text, 'do': todo});
+    } catch (_) {}
+  }
+
+  /// The song alarm: on, hour, minute, days (bit 0 = Monday), source, volume, next (ms).
+  static Future<Map<String, dynamic>> getAlarm() async {
+    try {
+      final m = await _channel.invokeMethod<Map<dynamic, dynamic>>('getAlarm');
+      return Map<String, dynamic>.from(m ?? const {});
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  static Future<Map<String, dynamic>> setAlarm(Map<String, dynamic> changes) async {
+    try {
+      final m = await _channel.invokeMethod<Map<dynamic, dynamic>>('setAlarm', changes);
+      return Map<String, dynamic>.from(m ?? const {});
+    } catch (_) {
+      return const {};
+    }
+  }
 
   static Future<void> setUpdateNotifications(bool on) async {
     try {

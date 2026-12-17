@@ -18,6 +18,7 @@ import 'equalizer_screen.dart';
 import 'poster_screen.dart';
 import '../nav.dart';
 import '../widgets/artwork.dart';
+import '../widgets/common.dart';
 import 'singer_screen.dart';
 
 /// Opens the full player over everything (the tab bar too).
@@ -34,14 +35,16 @@ void openPlayer(BuildContext context) {
 }
 
 class PlayerScreen extends StatelessWidget {
-  const PlayerScreen({super.key});
+  const PlayerScreen({super.key, this.embedded = false});
+
+  /// Shown beside the pages on wide screens: nothing to close.
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
     final handler = context.read<MijwizAudioHandler>();
     final t = context.mij;
-    return _DragToClose(
-      child: Scaffold(
+    final page = Scaffold(
       backgroundColor: t.bg,
       body: SafeArea(
         child: StreamBuilder<MediaItem?>(
@@ -61,11 +64,14 @@ class PlayerScreen extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
                     child: Row(
                       children: [
-                        IconButton(
-                          tooltip: 'إغلاق',
-                          icon: Icon(MijIcons.keyboardArrowDown, size: 32),
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
+                        if (embedded)
+                          const SizedBox(width: 48)
+                        else
+                          IconButton(
+                            tooltip: 'إغلاق',
+                            icon: Icon(MijIcons.keyboardArrowDown, size: 32),
+                            onPressed: () => Navigator.of(context).pop(),
+                          ),
                         Expanded(
                           child: Text('يُعزف الآن',
                               textAlign: TextAlign.center,
@@ -100,7 +106,7 @@ class PlayerScreen extends StatelessWidget {
                                     ? null
                                     : () {
                                         // Close the player and open the singer in the current tab.
-                                        Navigator.of(context).pop();
+                                        if (!embedded) Navigator.of(context).pop();
                                         MijNav.open(
                                             context,
                                             MaterialPageRoute<void>(
@@ -182,8 +188,8 @@ class PlayerScreen extends StatelessWidget {
           },
         ),
       ),
-    ),
     );
+    return embedded ? page : _DragToClose(child: page);
   }
 }
 

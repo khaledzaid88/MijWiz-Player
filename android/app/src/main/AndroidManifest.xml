@@ -11,6 +11,9 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Keeps the update check scheduled after the phone restarts -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- The song alarm rings on time, like a clock app -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
     <application
         android:label="MijWiz"
@@ -41,9 +44,34 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="mijwiz" android:host="song" />
             </intent-filter>
+            <!-- Long-press the app icon: liked, this time's list, car mode, search -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <!-- Links are handled by the app (app_links), not by Flutter's router -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
         </activity>
+
+        <!-- Quick-settings button: play/pause -->
+        <service
+            android:name=".MijTile"
+            android:exported="true"
+            android:icon="@drawable/mw_logo"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true" />
+        </service>
+
+        <!-- The song alarm, and planning it again after a restart -->
+        <receiver android:name=".MijAlarmReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Checks for a new MijWiz version every few hours and notifies -->
         <service
@@ -98,6 +126,28 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/mw_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".MijWidgetSmall"
+            android:exported="false"
+            android:label="MijWiz · صغير">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mw_widget_small_info" />
+        </receiver>
+        <receiver
+            android:name=".MijWidgetStrip"
+            android:exported="false"
+            android:label="MijWiz · شريط">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mw_widget_strip_info" />
         </receiver>
 
         <!-- Android Auto: MijWiz is a media app -->

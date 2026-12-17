@@ -341,8 +341,22 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
         toggleShuffle();
       case _kRepeat:
         cycleRepeat();
+      case 'mw_alarm':
+        await _alarm(extras?['source'] as String? ?? 'liked');
+      case 'mw_open':
+        // App shortcuts and the quick-settings tile.
+        await _restoring;
+        final what = extras?['what'] as String? ?? '';
+        if (what == 'liked' && library.liked.isNotEmpty) {
+          await playSongs(library.liked, shuffle: true);
+        } else if (what == 'daylist') {
+          await _alarmSource('daylist', start: true);
+        } else if (what == 'downloads') {
+          await _alarmSource('downloads', start: true);
+        }
       case 'mw_widget_toggle':
         // From the home-screen widget: play/pause, or pick up where you left off.
+        await _restoring;
         if (currentSong == null) {
           final recent = library.recent.take(30).toList();
           if (recent.isNotEmpty) await playSongs(recent);
@@ -875,6 +889,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> play() async {
+    await _restoring;
     if (_index < 0) {
       if (_songs.isNotEmpty) await _playIndex(0);
       return;
@@ -1282,7 +1297,12 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   /// Puts the last session back (paused) when the app starts.
-  Future<void> restoreSession() async {
+  Future<void>? _restoring;
+
+  /// Brings back the last song and queue, paused where it stopped.
+  Future<void> restoreSession() => _restoring ??= _restoreSession();
+
+  Future<void> _restoreSession() async {
     if (_index >= 0 || _songs.isNotEmpty) return;
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -1310,6 +1330,63 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       _broadcast();
     } catch (_) {}
   }
+
+  // ---------------------------------------------------------------- alarm
+
+  /// Fills the queue for an alarm or a shortcut. Returns false if empty.
+  Future<bool> _alarmSource(String source, {bool start = false}) async {
+    List<Song> list = const [];
+    var shuffle = true;
+    final cat = catalog;
+    switch (source) {
+      case 'last':
+        if (currentSong != null) {
+          if (start) await play();
+          return true;
+        }
+      case 'daylist':
+        if (cat != null && cat.ready) list = Discovery(cat, library).daylist()?.songs ?? const [];
+        shuffle = false;
+      case 'downloads':
+        list = (downloads?.songs ?? const <Song>[]);
+      default:
+        list = library.liked;
+    }
+    // Nothing there (or no internet for the catalogue): fall back on what's
+    // on the phone, then the liked songs, then the last session.
+    if (list.isEmpty) list = (downloads?.songs ?? const <Song>[]);
+    if (list.isEmpty) list = library.liked;
+    if (list.isEmpty) list = library.recent.take(40).toList();
+    if (list.isEmpty) {
+      if (currentSong != null && start) await play();
+      return currentSong != null;
+    }
+    if (start) await playSongs(list, shuffle: shuffle);
+    return true;
+  }
+
+  /// The song alarm: starts quietly and rises over a minute. Downloaded songs
+  /// come first when there's no connection.
+  Future<void> _alarm(String source) async {
+    await _restoring;
+    await _player.setVolume(0.15);
+    _alarmRamp?.cancel();
+    final ok = await _alarmSource(source, start: true);
+    if (!ok) return;
+    await _player.setVolume(0.15);
+    var v = 0.15;
+    _alarmRamp = Timer.periodic(const Duration(seconds: 2), (t) {
+      v += 0.03;
+      if (v >= 1 || !_player.playing && v > 0.4) {
+        t.cancel();
+        _player.setVolume(1);
+        return;
+      }
+      _player.setVolume(v);
+    });
+  }
+
+  Timer? _alarmRamp;
 
   // ---------------------------------------------------------------- fades
 
@@ -1550,7 +1627,14 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> playFromMediaId(String mediaId, [Map<String, dynamic>? extras]) async {
+    await _restoring;
     final sep = mediaId.lastIndexOf('|');
+    // The "resume" card (after a restart, or in the car): carry on from where
+    // the song stopped, with the same queue.
+    if (mediaId.startsWith('recent|') && currentSong?.id == mediaId.substring(7)) {
+      await play();
+      return;
+    }
     if (sep < 0) {
       final idx = _songs.indexWhere((s) => s.id == mediaId);
       if (idx >= 0) await _playIndex(idx);

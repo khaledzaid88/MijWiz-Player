@@ -50,6 +50,22 @@ class MainActivity : AudioServiceActivity() {
                         pendingAction = null
                     }
                     "updateNotificationsEnabled" -> result.success(UpdateNotifier.enabled(this))
+                    "notify" -> {
+                        MijNotify.show(
+                            this,
+                            call.argument<Int>("id") ?: 1,
+                            call.argument<String>("title") ?: "MijWiz",
+                            call.argument<String>("text") ?: "",
+                            call.argument<String>("do"),
+                        )
+                        result.success(null)
+                    }
+                    "getAlarm" -> result.success(MijAlarm.get(this))
+                    "setAlarm" -> {
+                        (call.arguments as? Map<*, *>)?.let { MijAlarm.set(this, it) }
+                        result.success(MijAlarm.get(this))
+                    }
+                    "isTablet" -> result.success(resources.configuration.smallestScreenWidthDp >= 600)
                     // Keeps the screen on while a video is being made.
                     "keepScreenOn" -> {
                         if (call.arguments == true) {
@@ -90,8 +106,9 @@ class MainActivity : AudioServiceActivity() {
                 }
             }
         }
-        if (intent?.action == UpdateNotifier.ACTION_UPDATE) pendingAction = "update"
+        intent?.let { actionOf(it) }?.let { pendingAction = it }
         UpdateNotifier.schedule(this)
+        MijAlarm.schedule(this)
     }
 
     @Deprecated("Activity results for the backup file pickers")
@@ -121,6 +138,13 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
+    /** What to open: an update notification, a shortcut or a notice. */
+    private fun actionOf(i: Intent): String? = when (i.action) {
+        UpdateNotifier.ACTION_UPDATE -> "update"
+        MijNotify.ACTION_DO -> i.getStringExtra("do")?.takeIf { it.isNotEmpty() }
+        else -> null
+    }
+
     companion object {
         private const val REQ_SAVE = 4801
         private const val REQ_OPEN = 4802
@@ -129,8 +153,8 @@ class MainActivity : AudioServiceActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (SharedText.pending != null) shareChannel?.invokeMethod("shared", null)
-        if (intent.action == UpdateNotifier.ACTION_UPDATE) {
-            pendingAction = "update"
+        actionOf(intent)?.let {
+            pendingAction = it
             appChannel?.invokeMethod("action", null)
         }
     }

@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../../data/download_store.dart';
 import '../../data/library_store.dart';
 import 'equalizer_screen.dart';
+import 'alarm_screen.dart';
+import 'car_settings_screen.dart';
 import 'taste_screen.dart';
 import 'song_list_screen.dart';
 import '../../data/backup.dart';
@@ -106,6 +108,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     : 'جلسة خاصة، المخفيّون من الاقتراحات، القوائم المستثناة',
                 style: TextStyle(color: t.muted, fontSize: 12.5)),
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TasteScreen())),
+          ),
+          ListTile(
+            leading: const Icon(Icons.alarm),
+            title: const Text('منبه بأغنية'),
+            subtitle: Text('صحّي على موسيقاك، بصوت بيعلى بالتدريج', style: TextStyle(color: t.muted, fontSize: 12.5)),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AlarmScreen())),
+          ),
+          ListTile(
+            leading: const Icon(Icons.directions_car_rounded),
+            title: const Text('وضع السيارة'),
+            subtitle: Text('للسيارات بدون أندرويد أوتو: أزرار كبيرة وشاشة شاعلة',
+                style: TextStyle(color: t.muted, fontSize: 12.5)),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CarSettingsScreen())),
           ),
           SwitchListTile(
             secondary: Icon(MijIcons.autoAwesome),

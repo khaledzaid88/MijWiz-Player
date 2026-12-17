@@ -9,12 +9,16 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'audio/audio_handler.dart';
+import 'car/car_mode.dart';
 import 'catalog/catalog_store.dart';
 import 'data/catalog_api.dart';
 import 'data/download_store.dart';
+import 'data/library_store.dart';
 import 'data/models.dart';
 import 'import/share_intake.dart';
+import 'ui/screens/car_mode_screen.dart';
 import 'ui/screens/import_screen.dart';
+import 'ui/screens/song_list_screen.dart';
 import 'ui/screens/player_screen.dart';
 import 'theme/themes.dart';
 import 'update/app_channel.dart';
@@ -117,14 +121,45 @@ class _AppShellState extends State<AppShell> {
     _shares = ShareIntake.stream.listen(_openImport);
     ShareIntake.start();
     // Opened from an "update available" notification.
-    _appActions = AppChannel.actions.listen((a) {
-      if (a == 'update') _openUpdateFromNotification();
-    });
+    _appActions = AppChannel.actions.listen(_onAction);
     AppChannel.start();
+    // The car's Bluetooth connected: car mode.
+    _carOpen = context.read<CarMode>().openRequests.listen((_) {
+      if (mounted) openCarMode(context);
+    });
   }
 
   StreamSubscription<Uri>? _links;
   StreamSubscription<String>? _shares;
+  StreamSubscription<void>? _carOpen;
+
+  /// Opened from a notification or an icon shortcut.
+  Future<void> _onAction(String a) async {
+    if (!mounted) return;
+    final handler = context.read<MijwizAudioHandler>();
+    switch (a) {
+      case 'update':
+        await _openUpdateFromNotification();
+      case 'liked':
+      case 'daylist':
+        await handler.customAction('mw_open', {'what': a});
+        if (mounted) openPlayer(context);
+      case 'car':
+        openCarMode(context);
+      case 'search':
+        setState(() => _tab = 1);
+        _navKeys[1].currentState?.popUntil((r) => r.isFirst);
+      case 'fresh':
+        final catalog = context.read<CatalogStore>();
+        final library = context.read<LibraryStore>();
+        final songs = [for (final id in library.freshFromFollowed) catalog.songById(id)].whereType<Song>().toList();
+        if (songs.isEmpty) return;
+        setState(() => _tab = 0);
+        _navKeys[0].currentState?.push(MaterialPageRoute<void>(
+          builder: (_) => SongListScreen.fixed(title: 'جديد من مطربينك', songs: songs),
+        ));
+    }
+  }
 
   void _openImport(String text) {
     if (!mounted) return;
@@ -137,6 +172,7 @@ class _AppShellState extends State<AppShell> {
     _links?.cancel();
     _shares?.cancel();
     _appActions?.cancel();
+    _carOpen?.cancel();
     super.dispose();
   }
 
@@ -229,23 +265,35 @@ class _AppShellState extends State<AppShell> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _onBack();
       },
-      child: Scaffold(
-        body: IndexedStack(
+      child: LayoutBuilder(builder: (context, c) {
+        // Tablets, unfolded phones and landscape: the player sits beside the
+        // pages instead of covering them.
+        final wide = c.maxWidth >= 840;
+        final pages = IndexedStack(
           index: _tab,
           children: [
             _tabNavigator(0, const HomeScreen()),
             _tabNavigator(1, const SearchScreen()),
             _tabNavigator(2, const LibraryScreen()),
           ],
-        ),
-        bottomNavigationBar: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const MiniPlayer(),
-            MijNavBar(index: _tab, onTap: _selectTab),
-          ],
-        ),
-      ),
+        );
+        return Scaffold(
+          body: wide
+              ? Row(children: [
+                  Expanded(child: pages),
+                  VerticalDivider(width: 1, color: context.mij.muted.withValues(alpha: .2)),
+                  SizedBox(width: (c.maxWidth * .38).clamp(340.0, 460.0), child: const PlayerScreen(embedded: true)),
+                ])
+              : pages,
+          bottomNavigationBar: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!wide) const MiniPlayer(),
+              MijNavBar(index: _tab, onTap: _selectTab),
+            ],
+          ),
+        );
+      }),
     );
   }
 }

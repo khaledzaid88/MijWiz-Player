@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sc_liked">المفضلة عشوائي</string>
+    <string name="sc_daylist">قائمة هالوقت</string>
+    <string name="sc_car">وضع السيارة</string>
+    <string name="sc_search">بحث</string>
+    <string name="tile_label">MijWiz</string>
+</resources>

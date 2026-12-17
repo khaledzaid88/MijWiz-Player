@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the MijWiz icon. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="liked" android:enabled="true"
+        android:icon="@drawable/mw_sc_liked"
+        android:shortcutShortLabel="@string/sc_liked">
+        <intent android:action="com.khaledzaid.mijwiz.DO"
+            android:targetPackage="com.khaledzaid.mijwiz"
+            android:targetClass="com.khaledzaid.mijwiz.MainActivity">
+            <extra android:name="do" android:value="liked" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="daylist" android:enabled="true"
+        android:icon="@drawable/mw_sc_daylist"
+        android:shortcutShortLabel="@string/sc_daylist">
+        <intent android:action="com.khaledzaid.mijwiz.DO"
+            android:targetPackage="com.khaledzaid.mijwiz"
+            android:targetClass="com.khaledzaid.mijwiz.MainActivity">
+            <extra android:name="do" android:value="daylist" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="car" android:enabled="true"
+        android:icon="@drawable/mw_sc_car"
+        android:shortcutShortLabel="@string/sc_car">
+        <intent android:action="com.khaledzaid.mijwiz.DO"
+            android:targetPackage="com.khaledzaid.mijwiz"
+            android:targetClass="com.khaledzaid.mijwiz.MainActivity">
+            <extra android:name="do" android:value="car" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="search" android:enabled="true"
+        android:icon="@drawable/mw_sc_search"
+        android:shortcutShortLabel="@string/sc_search">
+        <intent android:action="com.khaledzaid.mijwiz.DO"
+            android:targetPackage="com.khaledzaid.mijwiz"
+            android:targetClass="com.khaledzaid.mijwiz.MainActivity">
+            <extra android:name="do" android:value="search" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -42,7 +42,7 @@ import kotlin.math.sin
  * like. Dart sends the song (see [update]); the buttons talk to the playback
  * service through its media session, which also starts MijWiz if needed.
  */
-class MijWidget : AppWidgetProvider() {
+open class MijWidget : AppWidgetProvider() {
 
     companion object {
         private const val PREFS = "mw_widget"
@@ -180,15 +180,24 @@ class MijWidget : AppWidgetProvider() {
             )
         }
 
+        /** 0: the 4×2 card, 1: a 2×2 square, 2: a 4×1 strip. */
+        private val kinds = listOf(
+            MijWidget::class.java to 0,
+            MijWidgetSmall::class.java to 1,
+            MijWidgetStrip::class.java to 2,
+        )
+
         fun refresh(ctx: Context) {
             val mgr = AppWidgetManager.getInstance(ctx)
-            val ids = mgr.getAppWidgetIds(ComponentName(ctx, MijWidget::class.java))
-            for (id in ids) {
-                try {
-                    mgr.updateAppWidget(id, views(ctx, mgr, id))
-                } catch (_: Exception) {
+            for ((cls, kind) in kinds) {
+                for (id in mgr.getAppWidgetIds(ComponentName(ctx, cls))) {
+                    try {
+                        mgr.updateAppWidget(id, views(ctx, mgr, id, kind))
+                    } catch (_: Exception) {
+                    }
                 }
             }
+            MijTile.poke(ctx)
         }
 
         private fun pending(ctx: Context, action: String, code: Int): PendingIntent =
@@ -198,7 +207,7 @@ class MijWidget : AppWidgetProvider() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
 
-        private fun views(ctx: Context, mgr: AppWidgetManager, id: Int): RemoteViews {
+        internal fun views(ctx: Context, mgr: AppWidgetManager, id: Int, kind: Int): RemoteViews {
             val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val h = p.getFloat("hue", 18f)
             val s = p.getFloat("sat", 0.7f)
@@ -206,12 +215,19 @@ class MijWidget : AppWidgetProvider() {
             val playing = p.getBoolean("playing", false)
             val liked = p.getBoolean("liked", false)
             val radio = p.getBoolean("radio", false)
-            val v = RemoteViews(ctx.packageName, R.layout.mw_widget)
+            val v = RemoteViews(
+                ctx.packageName,
+                when (kind) {
+                    1 -> R.layout.mw_widget_small
+                    2 -> R.layout.mw_widget_strip
+                    else -> R.layout.mw_widget
+                },
+            )
 
             val opts: Bundle = mgr.getAppWidgetOptions(id)
             val dm = ctx.resources.displayMetrics
-            val wDp = max(opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300), 180)
-            val hDp = max(opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 150), 110)
+            val wDp = max(opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, if (kind == 1) 150 else 300), 100)
+            val hDp = max(opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, if (kind == 2) 64 else 150), 48)
             val scale = min(1f, 700f / (wDp * dm.density))
             val w = (wDp * dm.density * scale).roundToInt().coerceAtLeast(100)
             val hh = (hDp * dm.density * scale).roundToInt().coerceAtLeast(60)
@@ -220,9 +236,9 @@ class MijWidget : AppWidgetProvider() {
             v.setTextViewText(R.id.mw_title, if (title.isEmpty()) "MijWiz" else title)
             v.setTextViewText(R.id.mw_singer, if (title.isEmpty()) "اضغط ▶ لتكمل آخر ما سمعت" else (p.getString("singer", "") ?: ""))
             v.setInt(R.id.mw_logo, "setColorFilter", hsl(h, s + 0.1f, 0.8f))
-            v.setImageViewBitmap(R.id.mw_play, pill(dm.density, h, s, playing))
+            v.setImageViewBitmap(R.id.mw_play, pill(dm.density, h, s, playing, if (kind == 2) 0.82f else 1f))
             v.setImageViewResource(R.id.mw_like, if (liked) R.drawable.mw_like_on else R.drawable.mw_like)
-            v.setViewVisibility(R.id.mw_like, if (radio) android.view.View.GONE else android.view.View.VISIBLE)
+            v.setViewVisibility(R.id.mw_like, if (radio || kind != 0) android.view.View.GONE else android.view.View.VISIBLE)
 
             v.setOnClickPendingIntent(R.id.mw_play, pending(ctx, ACT_TOGGLE, 1))
             v.setOnClickPendingIntent(R.id.mw_next, pending(ctx, ACT_NEXT, 2))
@@ -276,9 +292,9 @@ class MijWidget : AppWidgetProvider() {
         }
 
         /** The play/pause pill in the picture's light colour. */
-        private fun pill(density: Float, hue: Float, s: Float, playing: Boolean): Bitmap {
-            val w = (110 * density).roundToInt()
-            val h = (44 * density).roundToInt()
+        private fun pill(density: Float, hue: Float, s: Float, playing: Boolean, k: Float = 1f): Bitmap {
+            val w = (110 * density * k).roundToInt()
+            val h = (44 * density * k).roundToInt()
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
             val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -305,12 +321,14 @@ class MijWidget : AppWidgetProvider() {
         }
     }
 
+    protected open val kind = 0
+
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
-        for (id in ids) mgr.updateAppWidget(id, views(ctx, mgr, id))
+        for (id in ids) mgr.updateAppWidget(id, views(ctx, mgr, id, kind))
     }
 
     override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, newOptions: Bundle) {
-        mgr.updateAppWidget(id, views(ctx, mgr, id))
+        mgr.updateAppWidget(id, views(ctx, mgr, id, kind))
     }
 
     override fun onReceive(ctx: Context, intent: Intent) {
@@ -377,4 +395,14 @@ class MijWidget : AppWidgetProvider() {
         edit.apply()
         refresh(ctx)
     }
+}
+
+/** 2×2: picture, song and a big play button with next. */
+class MijWidgetSmall : MijWidget() {
+    override val kind = 1
+}
+
+/** 4×1: a slim strip with the song and the three buttons. */
+class MijWidgetStrip : MijWidget() {
+    override val kind = 2
 }

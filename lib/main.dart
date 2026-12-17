@@ -10,12 +10,14 @@ import 'package:provider/provider.dart';
 import 'account/sync_service.dart';
 import 'app.dart';
 import 'audio/audio_handler.dart';
+import 'car/car_mode.dart';
 import 'catalog/catalog_store.dart';
 import 'radio/radio_store.dart';
 import 'data/download_store.dart';
 import 'data/catalog_api.dart';
 import 'data/library_store.dart';
 import 'theme/themes.dart';
+import 'update/app_channel.dart';
 import 'update/updater.dart';
 
 Future<void> main() async {
@@ -74,8 +76,11 @@ Future<void> main() async {
   handler.radio = radio;
   // The last song and queue come back, paused, where they were.
   unawaited(handler.restoreSession());
-  // The catalogue loads in the background so the app opens instantly.
-  unawaited(catalog.load(api));
+  // The catalogue loads in the background so the app opens instantly. Then:
+  // anything new from the singers you follow?
+  unawaited(catalog.load(api).then((_) => _checkFollowed(catalog, library)));
+  final car = CarMode();
+  unawaited(car.start());
 
   runApp(MultiProvider(
     providers: [
@@ -88,9 +93,29 @@ Future<void> main() async {
       ChangeNotifierProvider<DownloadStore>.value(value: downloads),
       ChangeNotifierProvider<RadioStore>.value(value: radio),
       ChangeNotifierProvider<SyncService>.value(value: sync),
+      ChangeNotifierProvider<CarMode>.value(value: car),
     ],
     child: const MijwizApp(),
   ));
+}
+
+void _checkFollowed(CatalogStore catalog, LibraryStore library) {
+  if (!catalog.ready || library.follows.isEmpty) return;
+  int freshOf(Map<String, dynamic> f) => (f['fresh'] as List? ?? const []).length;
+  final before = {for (final e in library.follows.entries) e.key: freshOf(e.value)};
+  final added = library.updateFollowed(catalog.songIdsOfSinger);
+  if (added <= 0) return;
+  final names = [
+    for (final e in library.follows.entries)
+      if (freshOf(e.value) > (before[e.key] ?? 0)) e.value['n']?.toString() ?? ''
+  ].where((n) => n.isNotEmpty).toList();
+  final who = names.length <= 3 ? names.join('، ') : '${names.take(3).join('، ')} وغيرهم';
+  AppChannel.notify(
+    id: 1,
+    title: 'جديد من مطربينك',
+    text: added == 1 ? 'أغنية جديدة من $who' : '$added أغاني جديدة من $who',
+    todo: 'fresh',
+  );
 }
 
 /// Copies the MijWiz artwork to a file so the lock screen, notification and
