@@ -11,6 +11,7 @@ import '../../data/library_store.dart';
 import '../../data/models.dart';
 import '../../theme/themes.dart';
 import '../sleep_timer_sheet.dart';
+import '../inspire_sheet.dart';
 import '../song_actions.dart';
 import 'equalizer_screen.dart';
 import 'poster_screen.dart';
@@ -149,6 +150,12 @@ class PlayerScreen extends StatelessWidget {
                           icon: Icon(MijIcons.queueMusic, color: t.text),
                           label: Text('الانتظار', style: TextStyle(color: t.text)),
                         ),
+                        if (song != null && !song.isRadio)
+                          TextButton.icon(
+                            onPressed: () => showInspireSheet(context, handler, song),
+                            icon: Icon(MijIcons.autoAwesome, color: t.accent),
+                            label: Text('إلهام', style: TextStyle(color: t.text)),
+                          ),
                         const Spacer(),
                         const SleepTimerButton(),
                         IconButton(
@@ -369,7 +376,10 @@ void _showQueue(BuildContext context, MijwizAudioHandler handler) {
                             ),
                       onTap: () => handler.skipToQueueItem(i),
                     );
-                    if (i != handler.autoplayFrom) return KeyedSubtree(key: ValueKey('q-$i-${s.id}'), child: tile);
+                    final inspired = i == handler.inspiredFrom && handler.inspiredBy != null;
+                    if (i != handler.autoplayFrom && !inspired) {
+                      return KeyedSubtree(key: ValueKey('q-$i-${s.id}'), child: tile);
+                    }
                     return Column(
                       key: ValueKey('q-$i-${s.id}'),
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -380,8 +390,15 @@ void _showQueue(BuildContext context, MijwizAudioHandler handler) {
                             children: [
                               Icon(MijIcons.autoAwesome, size: 18, color: t.accent),
                               const SizedBox(width: 8),
-                              Text('مقترحة لك بعد انتهاء القائمة',
-                                  style: TextStyle(color: t.accent, fontWeight: FontWeight.w700)),
+                              Expanded(
+                                child: Text(
+                                    inspired
+                                        ? 'مستوحاة من «${handler.inspiredBy!.title}»'
+                                        : 'مقترحة لك بعد انتهاء القائمة',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: t.accent, fontWeight: FontWeight.w700)),
+                              ),
                             ],
                           ),
                         ),

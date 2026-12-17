@@ -42,6 +42,8 @@ jobs:
           F=android/app/build.gradle.kts
           sed -i -E 's/minSdk = flutter\.minSdkVersion/minSdk = maxOf(flutter.minSdkVersion, 23)/' "$F"
           grep -n "minSdk" "$F"
+          # The home-screen widget talks to the playback service's media session.
+          printf '\ndependencies {\n    implementation("androidx.media:media:1.7.0")\n}\n' >> "$F"
 
       # Bundle the newest weekly catalogue (categories, charts, full search).
       - name: Bundle the catalogue

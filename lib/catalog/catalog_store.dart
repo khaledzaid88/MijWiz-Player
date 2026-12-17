@@ -77,6 +77,9 @@ class _CatalogData {
 }
 
 /// MijWiz's own catalogue: every song with its region, style, mood and era.
+/// How a song inspires a new list (see [CatalogStore.inspiredBy]).
+enum InspireMode { mix, singer, tag }
+
 class CatalogStore extends ChangeNotifier {
   static const _kOverrides = 'tag_overrides_v1';
   static const _kCatalogStamp = 'catalog_stamp';
@@ -481,6 +484,126 @@ class CatalogStore extends ChangeNotifier {
       perSinger[k] = (perSinger[k] ?? 0) + 1;
       out.add(s);
       if (out.length >= count) break;
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- inspiration
+
+  /// The categories a song belongs to (mood, style, region, era), for the
+  /// "إلهام" chips; the song's own tags, else its singer's.
+  List<TagCategory> tagsOfSong(Song song) {
+    if (!ready) return const [];
+    final i = _songIndexById[song.id];
+    final tags = i != null ? _songTags[i] : singerTags(song.singerId ?? '').toSet();
+    final out = <TagCategory>[];
+    for (final d in const [Dimension.mood, Dimension.style, Dimension.region, Dimension.era]) {
+      for (final t in tags) {
+        final c = categoryByTag(t);
+        if (c != null && c.dimension == d) out.add(c);
+      }
+    }
+    return out;
+  }
+
+  /// A new list inspired by [seed] ("play more like this"):
+  /// - [InspireMode.mix]: songs in the same mood, style, region and era, from
+  ///   many singers (a few of the same singer's);
+  /// - [InspireMode.singer]: more of the same singer, favourites first;
+  /// - [InspireMode.tag]: songs of one category ([tag]) that suit the seed.
+  /// Liked and often-played songs rank higher; [exclude] (just heard) is left
+  /// out unless liked. About a fifth are less-known songs, for discovery.
+  List<Song> inspiredBy(Song seed,
+      {InspireMode mode = InspireMode.mix,
+      String? tag,
+      Set<String> exclude = const {},
+      Set<String> liked = const {},
+      Map<String, int> plays = const {},
+      int count = 30}) {
+    if (!ready) return const [];
+    final si = _songIndexById[seed.id];
+    final singerId = si != null ? songs[si].singerId : seed.singerId;
+    final seedTags = (si != null ? _songTags[si] : singerTags(singerId ?? '').toSet())
+        .where((t) => !t.startsWith('c:'))
+        .toSet();
+    double weight(String t) => switch (t[0]) { 'm' => 1.6, 's' => 1.4, 'r' => 1.0, 'e' => 0.9, _ => 0.6 };
+    final seedWeight = seedTags.fold<double>(0, (a, t) => a + weight(t));
+
+    final Iterable<int> pool;
+    if (mode == InspireMode.singer) {
+      pool = singerId == null ? const <int>[] : (_singerSongs[singerId] ?? const <int>[]);
+    } else if (mode == InspireMode.tag && tag != null) {
+      pool = tag.startsWith('c:')
+          ? songsFor(tag).map((s) => _songIndexById[s.id]).whereType<int>()
+          : (_tagIndex[tag] ?? const <int>[]);
+    } else {
+      final idx = <int>{};
+      for (final t in seedTags) {
+        idx.addAll(_tagIndex[t] ?? const <int>[]);
+      }
+      if (singerId != null) idx.addAll(_singerSongs[singerId] ?? const <int>[]);
+      pool = idx;
+    }
+
+    final rnd = Random();
+    final scored = <(Song, double)>[];
+    for (final i in pool) {
+      final s = songs[i];
+      if (s.id == seed.id) continue;
+      final isLiked = liked.contains(s.id);
+      if (exclude.contains(s.id) && !isLiked) continue;
+      var score = 0.0;
+      if (seedWeight > 0) {
+        var shared = 0.0;
+        for (final t in _songTags[i]) {
+          if (seedTags.contains(t)) shared += weight(t);
+        }
+        score += 3 * shared / seedWeight;
+      }
+      if (mode == InspireMode.mix && s.singerId != null && s.singerId == singerId) score += 0.5;
+      score += log(1 + (s.listens ?? 0)) / 12;
+      if (isLiked) score += 0.6;
+      score += min(plays[s.id] ?? 0, 10) * 0.05;
+      score += rnd.nextDouble() * 0.35; // a little chance, so each press differs
+      scored.add((s, score));
+    }
+    if (scored.isEmpty) return const [];
+    scored.sort((a, b) => b.$2.compareTo(a.$2));
+
+    if (mode == InspireMode.singer) {
+      // Favourites first, then the best-loved, lightly mixed.
+      final fav = scored.where((e) => liked.contains(e.$1.id)).map((e) => e.$1).toList()..shuffle(rnd);
+      final rest = scored.where((e) => !liked.contains(e.$1.id)).map((e) => e.$1).toList();
+      final top = rest.take(count * 2).toList()..shuffle(rnd);
+      return [...fav.take(count ~/ 3), ...top].take(count).toList();
+    }
+
+    // The best matches, plus ~20% less-known songs from the good part of the list.
+    final head = scored.take(max(count * 4, 80)).toList();
+    final listensSorted = head.map((e) => e.$1.listens ?? 0).toList()..sort();
+    final median = listensSorted[listensSorted.length ~/ 2];
+    final quiet = head.where((e) => (e.$1.listens ?? 0) < median).map((e) => e.$1).toList()..shuffle(rnd);
+    final main = head.map((e) => e.$1).where((s) => !quiet.take(count ~/ 5).contains(s)).toList();
+    final picks = <Song>[...main.take(count - min(count ~/ 5, quiet.length)), ...quiet.take(count ~/ 5)]
+      ..shuffle(rnd);
+
+    // Variety: never the same singer twice in a row, at most two per ten.
+    final out = <Song>[];
+    final waiting = List.of(picks);
+    String key(Song s) => s.singerId ?? s.singer;
+    while (waiting.isNotEmpty && out.length < count) {
+      final window = out.length >= 9 ? out.sublist(out.length - 9) : out;
+      var i = waiting.indexWhere((s) =>
+          (out.isEmpty || key(out.last) != key(s)) && window.where((o) => key(o) == key(s)).length < 2);
+      if (i < 0) {
+        // Only the same singers are left: take more matches from further down.
+        final more = scored.map((e) => e.$1).where((s) => !out.contains(s) && !waiting.contains(s)).toList();
+        final j = more.indexWhere((s) => out.isEmpty || key(out.last) != key(s));
+        if (j < 0) break;
+        waiting.add(more[j]);
+        continue;
+      }
+      out.add(waiting.removeAt(i));
     }
     return out;
   }

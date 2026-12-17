@@ -87,6 +87,19 @@
             </intent-filter>
         </receiver>
 
+        <!-- Home-screen widget: the song playing now, with controls -->
+        <receiver
+            android:name=".MijWidget"
+            android:exported="false"
+            android:label="MijWiz">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mw_widget_info" />
+        </receiver>
+
         <!-- Android Auto: MijWiz is a media app -->
         <meta-data
             android:name="com.google.android.gms.car.application"

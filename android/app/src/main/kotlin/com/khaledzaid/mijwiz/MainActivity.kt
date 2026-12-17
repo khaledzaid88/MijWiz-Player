@@ -19,6 +19,17 @@ class MainActivity : AudioServiceActivity() {
         super.configureFlutterEngine(flutterEngine)
         // Videos for social media (see VideoExporter).
         video = VideoExporter(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        // The home-screen widget (see MijWidget). Uses only the app context, so
+        // it keeps working after this screen closes while music plays on.
+        val appCtx = applicationContext
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mijwiz/widget").setMethodCallHandler { call, result ->
+            if (call.method == "update") {
+                (call.arguments as? Map<*, *>)?.let { MijWidget.update(appCtx, it) }
+                result.success(null)
+            } else {
+                result.notImplemented()
+            }
+        }
         // Text shared to MijWiz from other apps (see ShareActivity).
         shareChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mijwiz/share").also {
             it.setMethodCallHandler { call, result ->

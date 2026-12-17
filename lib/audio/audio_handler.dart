@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart' as session;
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -215,6 +216,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
               MediaControl.custom(androidIcon: 'drawable/mw_repeat', label: 'التكرار متوقف', name: _kRepeat),
             _ => MediaControl.custom(androidIcon: 'drawable/mw_repeat_on', label: 'تكرار القائمة', name: _kRepeat),
           },
+          MediaControl.custom(androidIcon: 'drawable/mw_inspire', label: 'إلهام: أغانٍ تشبهها', name: _kInspire),
         ],
       ],
       // No seekForward/seekBackward: cars and widgets would show ±10 s buttons
@@ -237,11 +239,41 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       repeatMode: _repeat,
       shuffleMode: _shuffle,
     ));
+    _pushWidget(playing);
+  }
+
+  // ---------------------------------------------------------------- home-screen widget
+
+  static const _widget = MethodChannel('mijwiz/widget');
+  String _widgetKey = '';
+
+  /// Sends the song and its state to the home-screen widget when they change.
+  void _pushWidget(bool playing) {
+    final s = currentSong;
+    final art = s == null
+        ? null
+        : s.isRadio
+            ? CatalogApi.displayImage(s.image)
+            : (catalog?.imageForSong(s) ?? CatalogApi.displayImage(s.image));
+    final liked = s != null && !s.isRadio && library.isLiked(s.id);
+    final key = '${s?.id}|$playing|$liked|$art';
+    if (key == _widgetKey) return;
+    _widgetKey = key;
+    _widget.invokeMethod<void>('update', {
+      'title': s?.title ?? '',
+      'singer': s?.singer ?? '',
+      'playing': playing,
+      'liked': liked,
+      'radio': s?.isRadio ?? false,
+      'art': art,
+      'headers': CatalogApi.imageHeaders,
+    }).catchError((Object _) {});
   }
 
   static const _kLike = 'mw_like';
   static const _kShuffle = 'mw_shuffle';
   static const _kRepeat = 'mw_repeat';
+  static const _kInspire = 'mw_inspire';
 
   /// Whether the like button last sent to the car showed "liked".
   bool _likedShown = false;
@@ -264,6 +296,19 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
         toggleShuffle();
       case _kRepeat:
         cycleRepeat();
+      case 'mw_widget_toggle':
+        // From the home-screen widget: play/pause, or pick up where you left off.
+        if (currentSong == null) {
+          final recent = library.recent.take(30).toList();
+          if (recent.isNotEmpty) await playSongs(recent);
+        } else if (_player.playing) {
+          await pause();
+        } else {
+          await play();
+        }
+      case _kInspire:
+        final n = await inspire();
+        _errors.add(n > 0 ? 'إلهام: $n أغنية تشبه «${currentSong?.title ?? ''}»' : 'ما لقينا أغاني تشبهها');
       default:
         return super.customAction(name, extras);
     }
@@ -309,6 +354,9 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     _seed = List.of(list);
     _seedTag = inspirationTag;
     _autoplayFrom = -1;
+    _inspiredFrom = -1;
+    _inspiredBy = null;
+    _beforeInspire = null;
     _songs = List.of(list);
     _unshuffled = null;
     _shuffle = AudioServiceShuffleMode.none;
@@ -357,6 +405,86 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     }
   }
 
+  // ---------------------------------------------------------------- inspiration
+
+  /// Where the list made by [inspire] starts in the queue (-1: none), and
+  /// the song that inspired it.
+  int _inspiredFrom = -1;
+  int get inspiredFrom => _inspiredFrom;
+  Song? _inspiredBy;
+  Song? get inspiredBy => _inspiredBy;
+
+  /// The queue as it was before the last [inspire], for "تراجع".
+  ({List<Song> songs, List<Song>? unshuffled, int index, List<Song> seed, String? seedTag, int autoplayFrom,
+      AudioServiceShuffleMode shuffle, int inspiredFrom, Song? inspiredBy})? _beforeInspire;
+
+  /// "Play more like this": the song playing now goes on, and everything
+  /// after it becomes a list it inspires. Returns how many songs were added
+  /// (0: nothing found; the queue is left as it was).
+  Future<int> inspire({InspireMode mode = InspireMode.mix, String? tag}) async {
+    final current = currentSong;
+    if (current == null || current.isRadio) return 0;
+    final likedIds = library.liked.map((s) => s.id).toSet();
+    var list = catalog?.inspiredBy(current,
+            mode: mode,
+            tag: tag,
+            exclude: library.recent.take(40).map((s) => s.id).toSet(),
+            liked: likedIds,
+            plays: library.playCounts) ??
+        const <Song>[];
+    if (list.isEmpty && mode != InspireMode.singer) {
+      // Not in the catalogue: the songs the site lists as related.
+      try {
+        list = (await api.relatedSongs(current.id)).take(30).toList();
+      } catch (_) {}
+    }
+    if (list.isEmpty || currentSong != current) return 0;
+    _beforeInspire = (
+      songs: List.of(_songs),
+      unshuffled: _unshuffled == null ? null : List.of(_unshuffled!),
+      index: _index,
+      seed: _seed,
+      seedTag: _seedTag,
+      autoplayFrom: _autoplayFrom,
+      shuffle: _shuffle,
+      inspiredFrom: _inspiredFrom,
+      inspiredBy: _inspiredBy,
+    );
+    _songs = [..._songs.take(_index + 1), ...list];
+    _unshuffled = null;
+    _shuffle = AudioServiceShuffleMode.none;
+    _seed = [current];
+    _seedTag = mode == InspireMode.tag ? tag : null;
+    _autoplayFrom = -1;
+    _inspiredFrom = _index + 1;
+    _inspiredBy = current;
+    _publishQueue();
+    _broadcast();
+    return list.length;
+  }
+
+  /// Undoes the last [inspire] (only while the same song is playing).
+  bool undoInspire() {
+    final b = _beforeInspire;
+    final current = currentSong;
+    if (b == null || current == null || b.index < 0 || b.index >= b.songs.length || b.songs[b.index] != current) {
+      return false;
+    }
+    _songs = b.songs;
+    _unshuffled = b.unshuffled;
+    _index = b.index;
+    _seed = b.seed;
+    _seedTag = b.seedTag;
+    _autoplayFrom = b.autoplayFrom;
+    _shuffle = b.shuffle;
+    _inspiredFrom = b.inspiredFrom;
+    _inspiredBy = b.inspiredBy;
+    _beforeInspire = null;
+    _publishQueue();
+    _broadcast();
+    return true;
+  }
+
   void addToQueue(Song s) {
     _songs.add(s);
     _unshuffled?.add(s);
@@ -384,6 +512,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     _unshuffled?.remove(s);
     if (i < _index) _index--;
     if (_autoplayFrom > i) _autoplayFrom--;
+    if (_inspiredFrom > i) _inspiredFrom--;
     _publishQueue();
     _broadcast();
   }
