@@ -488,6 +488,10 @@ class CatalogStore extends ChangeNotifier {
     return out;
   }
 
+  /// Ids of a singer's songs in the catalogue (to spot new ones later).
+  List<String> songIdsOfSinger(String singerId) =>
+      ready ? [for (final i in _singerSongs[singerId] ?? const <int>[]) songs[i].id] : const [];
+
   // ---------------------------------------------------------------- taste filter
 
   /// Songs the listener hid ("مش عاجبتني"): left out of every suggestion.

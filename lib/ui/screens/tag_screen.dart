@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../data/library_store.dart';
 
 import '../../audio/audio_handler.dart';
 import '../../catalog/catalog_store.dart';
@@ -57,6 +58,21 @@ class TagScreen extends StatelessWidget {
             expandedHeight: 170,
             backgroundColor: category.color,
             foregroundColor: Colors.white,
+            actions: [
+              Builder(builder: (context) {
+                final library = context.watch<LibraryStore>();
+                final pinned = library.isPinned('tag', category.tag);
+                return IconButton(
+                  tooltip: pinned ? 'إلغاء التثبيت' : 'تثبيت فوق',
+                  icon: Icon(pinned ? Icons.push_pin : Icons.push_pin_outlined),
+                  onPressed: () {
+                    if (!library.togglePin('tag', category.tag, category.nameAr)) {
+                      showMessage(context, 'في ${LibraryStore.maxPins} مثبّتين. شيل واحد أول');
+                    }
+                  },
+                );
+              }),
+            ],
             flexibleSpace: FlexibleSpaceBar(
               titlePadding: const EdgeInsetsDirectional.only(start: 56, bottom: 14, end: 16),
               title: Text(category.nameAr,

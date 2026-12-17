@@ -561,6 +561,33 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     _broadcast();
   }
 
+  /// Removes several songs from the queue (never the one playing).
+  void removeManyFromQueue(Set<int> indexes) {
+    for (final i in indexes.toList()..sort((a, b) => b.compareTo(a))) {
+      if (i < 0 || i >= _songs.length || i == _index) continue;
+      final s = _songs.removeAt(i);
+      _unshuffled?.remove(s);
+      if (i < _index) _index--;
+      if (_autoplayFrom > i) _autoplayFrom--;
+      if (_inspiredFrom > i) _inspiredFrom--;
+    }
+    _publishQueue();
+    _broadcast();
+  }
+
+  /// Shuffles what's after the song playing again (shuffle stays on).
+  void reshuffle() {
+    if (_index < 0 || _index >= _songs.length - 1) return;
+    final rest = _songs.sublist(_index + 1)..shuffle(Random());
+    _songs = [..._songs.take(_index + 1), ...rest];
+    if (_shuffle == AudioServiceShuffleMode.none) {
+      _unshuffled ??= List.of(_songs);
+      _shuffle = AudioServiceShuffleMode.all;
+    }
+    _publishQueue();
+    _broadcast();
+  }
+
   void moveInQueue(int oldIndex, int newIndex) {
     if (oldIndex < 0 || oldIndex >= _songs.length) return;
     if (newIndex > oldIndex) newIndex -= 1;

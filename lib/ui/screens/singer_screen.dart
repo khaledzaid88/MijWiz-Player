@@ -137,6 +137,47 @@ class _SingerScreenState extends State<SingerScreen> {
                         style: TextStyle(color: t.muted),
                       ),
                       _SingerTags(singerId: widget.singerId, name: d.singer.name),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Builder(builder: (context) {
+                            final following = library.isFollowing(widget.singerId);
+                            return following
+                                ? FilledButton.tonalIcon(
+                                    onPressed: () => library.toggleFollow(key: widget.singerId, name: d.singer.name),
+                                    icon: const Icon(Icons.check, size: 18),
+                                    label: const Text('متابَع'),
+                                  )
+                                : OutlinedButton.icon(
+                                    onPressed: () {
+                                      library.toggleFollow(
+                                        key: widget.singerId,
+                                        name: d.singer.name,
+                                        singerId: widget.singerId,
+                                        image: d.singer.image,
+                                        knownSongIds: [
+                                          ...context.read<CatalogStore>().songIdsOfSinger(widget.singerId),
+                                          ...d.songs.map((s) => s.id),
+                                        ],
+                                      );
+                                      showMessage(context, 'رح نخبرك لما ينزل إله إشي جديد');
+                                    },
+                                    icon: const Icon(Icons.notifications_none, size: 18),
+                                    label: const Text('متابعة'),
+                                  );
+                          }),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            tooltip: library.isPinned('singer', widget.singerId) ? 'إلغاء التثبيت' : 'تثبيت فوق',
+                            icon: Icon(library.isPinned('singer', widget.singerId) ? Icons.push_pin : Icons.push_pin_outlined),
+                            onPressed: () {
+                              if (!library.togglePin('singer', widget.singerId, d.singer.name, image: d.singer.image)) {
+                                showMessage(context, 'في ${LibraryStore.maxPins} مثبّتين. شيل واحد أول');
+                              }
+                            },
+                          ),
+                        ]),
+                      ),
                       PlayShuffleRow(
                         onPlay: songs.isEmpty ? null : () => handler.playSongs(songs),
                         onShuffle: songs.isEmpty ? null : () => handler.playSongs(songs, shuffle: true),

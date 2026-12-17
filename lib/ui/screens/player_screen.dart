@@ -12,6 +12,7 @@ import '../../data/models.dart';
 import '../../theme/themes.dart';
 import '../sleep_timer_sheet.dart';
 import '../inspire_sheet.dart';
+import '../selection.dart';
 import '../song_actions.dart';
 import 'equalizer_screen.dart';
 import 'poster_screen.dart';
@@ -332,12 +333,20 @@ void _showQueue(BuildContext context, MijwizAudioHandler handler) {
       expand: false,
       initialChildSize: 0.7,
       maxChildSize: 0.95,
-      builder: (ctx, scroll) => StreamBuilder<List<MediaItem>>(
+      builder: (ctx, scroll) {
+        var selecting = false;
+        final sel = <int>{};
+        return StatefulBuilder(builder: (ctx, setSheet) => StreamBuilder<List<MediaItem>>(
         stream: handler.queue,
         builder: (ctx, snap) {
           final t = ctx.mij;
           final songs = handler.songs;
           final current = handler.currentIndex;
+          sel.removeWhere((i) => i >= songs.length);
+          void endSelect() => setSheet(() {
+                selecting = false;
+                sel.clear();
+              });
           return Column(
             children: [
               Padding(
@@ -346,10 +355,56 @@ void _showQueue(BuildContext context, MijwizAudioHandler handler) {
                   children: [
                     const Text('قائمة الانتظار', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                     const Spacer(),
-                    Text('${songs.length} أغنية', style: TextStyle(color: t.muted)),
+                    Text(selecting ? 'محدد ${sel.length}' : '${songs.length} أغنية', style: TextStyle(color: t.muted)),
+                    IconButton(
+                      tooltip: 'خلط من جديد',
+                      icon: Icon(Icons.shuffle_on_outlined, color: t.accent),
+                      onPressed: current < songs.length - 1
+                          ? () {
+                              handler.reshuffle();
+                              showMessage(ctx, 'انخلطت الأغاني الجاية من جديد');
+                            }
+                          : null,
+                    ),
+                    IconButton(
+                      tooltip: selecting ? 'إلغاء التحديد' : 'تحديد أكثر من أغنية',
+                      icon: Icon(selecting ? Icons.close : Icons.checklist),
+                      onPressed: () => selecting ? endSelect() : setSheet(() => selecting = true),
+                    ),
                   ],
                 ),
               ),
+              if (selecting)
+                Expanded(
+                  child: ListView.builder(
+                    controller: scroll,
+                    itemCount: songs.length,
+                    itemBuilder: (ctx, i) => CheckboxListTile(
+                      value: sel.contains(i),
+                      onChanged: i == current
+                          ? null
+                          : (v) => setSheet(() => v == true ? sel.add(i) : sel.remove(i)),
+                      title: Text(songs[i].title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: i == current ? t.accent : t.text)),
+                      subtitle: Text(songs[i].singer, style: TextStyle(color: t.muted, fontSize: 12)),
+                      controlAffinity: ListTileControlAffinity.leading,
+                    ),
+                  ),
+                ),
+              if (selecting)
+                SelectionBar(
+                  selected: [for (final i in sel.toList()..sort()) songs[i]],
+                  onDone: endSelect,
+                  showPlayNext: false,
+                  removeLabel: 'إزالة',
+                  onRemove: () {
+                    handler.removeManyFromQueue(Set.of(sel));
+                    endSelect();
+                  },
+                ),
+              if (!selecting)
               Expanded(
                 child: ReorderableListView.builder(
                   scrollController: scroll,
@@ -411,7 +466,8 @@ void _showQueue(BuildContext context, MijwizAudioHandler handler) {
             ],
           );
         },
-      ),
+      ));
+      },
     ),
   );
 }

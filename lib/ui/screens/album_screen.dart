@@ -43,6 +43,17 @@ class _AlbumScreenState extends State<AlbumScreen> {
     final library = context.watch<LibraryStore>();
     final t = context.mij;
     return PageScaffold(
+      actions: [
+        IconButton(
+          tooltip: library.isPinned('album', widget.albumId) ? 'إلغاء التثبيت' : 'تثبيت فوق',
+          icon: Icon(library.isPinned('album', widget.albumId) ? Icons.push_pin : Icons.push_pin_outlined),
+          onPressed: () {
+            if (!library.togglePin('album', widget.albumId, widget.initialTitle.isEmpty ? 'ألبوم' : widget.initialTitle)) {
+              showMessage(context, 'في ${LibraryStore.maxPins} مثبّتين. شيل واحد أول');
+            }
+          },
+        ),
+      ],
       body: FutureBuilder<AlbumDetails>(
         future: _future,
         builder: (context, snap) {

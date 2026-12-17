@@ -7,6 +7,7 @@ import '../../data/library_store.dart';
 import '../../data/models.dart';
 import '../../theme/themes.dart';
 import '../folders.dart';
+import '../selection.dart';
 import '../song_actions.dart';
 import '../widgets/common.dart';
 import '../widgets/song_tile.dart';
@@ -54,6 +55,13 @@ class SongListScreen extends StatefulWidget {
 
 class _SongListScreenState extends State<SongListScreen> {
   SongSort _sort = SongSort.site;
+  bool _selecting = false;
+  final Set<String> _sel = {};
+
+  void _endSelect() => setState(() {
+        _selecting = false;
+        _sel.clear();
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -90,7 +98,26 @@ class _SongListScreenState extends State<SongListScreen> {
     final dl = context.watch<DownloadStore>();
     final missing = base.where((s) => !dl.isDownloaded(s.id)).toList();
     final actions = <Widget>[
-      if (widget.source != ListSource.downloads && base.isNotEmpty)
+      if (base.isNotEmpty)
+        IconButton(
+          tooltip: _selecting ? 'إلغاء التحديد' : 'تحديد أكثر من أغنية',
+          icon: Icon(_selecting ? Icons.close : Icons.checklist),
+          onPressed: () => _selecting ? _endSelect() : setState(() => _selecting = true),
+        ),
+      if (_selecting)
+        TextButton(
+          onPressed: () => setState(() {
+            if (_sel.length == songs.length) {
+              _sel.clear();
+            } else {
+              _sel
+                ..clear()
+                ..addAll(songs.map((s) => s.id));
+            }
+          }),
+          child: Text(_sel.length == songs.length ? 'لا شيء' : 'الكل'),
+        ),
+      if (!_selecting && widget.source != ListSource.downloads && base.isNotEmpty)
         IconButton(
           tooltip: missing.isEmpty ? 'كل الأغاني منزّلة' : 'تنزيل الكل',
           icon: Icon(missing.isEmpty ? MijIcons.downloadDone : MijIcons.downloadForOffline,
@@ -212,6 +239,26 @@ class _SongListScreenState extends State<SongListScreen> {
                   : 'لا توجد أغانٍ بعد',
         ),
       ]);
+    } else if (_selecting) {
+      body = ListView.builder(
+        itemCount: songs.length + 1,
+        itemBuilder: (context, i) {
+          if (i == 0) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Text('محدد ${_sel.length} من ${songs.length}', style: TextStyle(color: t.accent, fontWeight: FontWeight.w700)),
+            );
+          }
+          final s = songs[i - 1];
+          return CheckboxListTile(
+            value: _sel.contains(s.id),
+            onChanged: (v) => setState(() => v == true ? _sel.add(s.id) : _sel.remove(s.id)),
+            title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text(s.singer, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.muted)),
+            controlAffinity: ListTileControlAffinity.leading,
+          );
+        },
+      );
     } else if (canReorder) {
       body = ReorderableListView.builder(
         header: header,
@@ -236,6 +283,44 @@ class _SongListScreenState extends State<SongListScreen> {
           );
         },
       );
+    }
+    if (_selecting) {
+      final chosen = [for (final x in songs) if (_sel.contains(x.id)) x];
+      body = Column(children: [
+        Expanded(child: body),
+        SelectionBar(
+          selected: chosen,
+          onDone: _endSelect,
+          onRemove: pl != null
+              ? () {
+                  for (final x in chosen) {
+                    library.removeFromPlaylist(pl.id, x.id);
+                  }
+                  showMessage(context, 'انشالت ${chosen.length} أغنية من القائمة');
+                  _endSelect();
+                }
+              : widget.source == ListSource.liked
+                  ? () {
+                      for (final x in chosen) {
+                        if (library.isLiked(x.id)) library.toggleLike(x);
+                      }
+                      _endSelect();
+                    }
+                  : widget.source == ListSource.downloads
+                      ? () {
+                          for (final x in chosen) {
+                            dl.remove(x.id);
+                          }
+                          _endSelect();
+                        }
+                      : null,
+          removeLabel: widget.source == ListSource.liked
+              ? 'من المفضلة'
+              : widget.source == ListSource.downloads
+                  ? 'حذف'
+                  : 'إزالة',
+        ),
+      ]);
     }
     return PageScaffold(title: title, actions: actions, body: body);
   }
