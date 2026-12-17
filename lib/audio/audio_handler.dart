@@ -101,6 +101,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       },
     );
     _player.playingStream.listen((_) => _broadcast());
+    library.addListener(_onLibraryChanged);
     _player.positionStream.listen(_watchFade);
     _player.positionStream.listen(_countListen);
     _player.icyMetadataStream.listen(_onIcy);
@@ -190,11 +191,31 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     if (processing == AudioProcessingState.idle && currentSong != null && !_stopped) {
       processing = AudioProcessingState.ready; // keep the notification while a song is chosen
     }
+    final song = currentSong;
+    final extras = song != null && !song.isRadio;
+    _likedShown = extras && library.isLiked(song.id);
     playbackState.add(playbackState.value.copyWith(
       controls: [
         MediaControl.skipToPrevious,
         if (playing) MediaControl.pause else MediaControl.play,
         MediaControl.skipToNext,
+        // Shown by Android Auto (and the notification on Android 13+) as
+        // extra buttons; not for live radio, where they mean nothing.
+        if (extras) ...[
+          _likedShown
+              ? MediaControl.custom(androidIcon: 'drawable/mw_like_on', label: 'إزالة من المفضلة', name: _kLike)
+              : MediaControl.custom(androidIcon: 'drawable/mw_like', label: 'إضافة إلى المفضلة', name: _kLike),
+          _shuffle == AudioServiceShuffleMode.none
+              ? MediaControl.custom(androidIcon: 'drawable/mw_shuffle', label: 'تشغيل عشوائي', name: _kShuffle)
+              : MediaControl.custom(androidIcon: 'drawable/mw_shuffle_on', label: 'إيقاف التشغيل العشوائي', name: _kShuffle),
+          switch (_repeat) {
+            AudioServiceRepeatMode.one =>
+              MediaControl.custom(androidIcon: 'drawable/mw_repeat_one', label: 'تكرار الأغنية', name: _kRepeat),
+            AudioServiceRepeatMode.none =>
+              MediaControl.custom(androidIcon: 'drawable/mw_repeat', label: 'التكرار متوقف', name: _kRepeat),
+            _ => MediaControl.custom(androidIcon: 'drawable/mw_repeat_on', label: 'تكرار القائمة', name: _kRepeat),
+          },
+        ],
       ],
       // No seekForward/seekBackward: cars and widgets would show ±10 s buttons
       // instead of previous / next.
@@ -216,6 +237,36 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       repeatMode: _repeat,
       shuffleMode: _shuffle,
     ));
+  }
+
+  static const _kLike = 'mw_like';
+  static const _kShuffle = 'mw_shuffle';
+  static const _kRepeat = 'mw_repeat';
+
+  /// Whether the like button last sent to the car showed "liked".
+  bool _likedShown = false;
+
+  /// A like changed in the app (or by sync): update the car's button.
+  void _onLibraryChanged() {
+    final song = currentSong;
+    final liked = song != null && !song.isRadio && library.isLiked(song.id);
+    if (liked != _likedShown) _broadcast();
+  }
+
+  @override
+  Future<dynamic> customAction(String name, [Map<String, dynamic>? extras]) async {
+    switch (name) {
+      case _kLike:
+        final song = currentSong;
+        if (song != null && !song.isRadio) library.toggleLike(song);
+        _broadcast();
+      case _kShuffle:
+        toggleShuffle();
+      case _kRepeat:
+        cycleRepeat();
+      default:
+        return super.customAction(name, extras);
+    }
   }
 
   MediaItem toMediaItem(Song s, {String? id}) {
