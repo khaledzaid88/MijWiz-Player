@@ -71,7 +71,9 @@ class VideoExporter(private val context: Context, messenger: BinaryMessenger) {
                     val durMs = call.argument<Number>("durMs")!!.toLong()
                     val fps = call.argument<Int>("fps")!!
                     val encode = call.argument<Boolean>("encode") == true
-                    run { prepareAudio(path, startMs, durMs, fps, encode) }
+                    val fadeInMs = call.argument<Number>("fadeInMs")?.toLong() ?: 0L
+                    val fadeOutMs = call.argument<Number>("fadeOutMs")?.toLong() ?: 0L
+                    run { prepareAudio(path, startMs, durMs, fps, encode, fadeInMs, fadeOutMs) }
                 }
                 "begin" -> {
                     val w = call.argument<Int>("width")!!
@@ -120,7 +122,7 @@ class VideoExporter(private val context: Context, messenger: BinaryMessenger) {
     private class EncodedAudio(val format: MediaFormat, val samples: List<Sample>)
 
     /** Decodes the segment; returns one loudness level (0–1) per video frame. */
-    private fun prepareAudio(path: String, startMs: Long, durMs: Long, fps: Int, encode: Boolean): DoubleArray {
+    private fun prepareAudio(path: String, startMs: Long, durMs: Long, fps: Int, encode: Boolean, fadeInMs: Long = 0, fadeOutMs: Long = 0): DoubleArray {
         audio = null
         val ex = MediaExtractor()
         ex.setDataSource(path)
@@ -203,17 +205,18 @@ class VideoExporter(private val context: Context, messenger: BinaryMessenger) {
 
         val frames = n / 2
         require(frames > rate / 2) { "the chosen part is outside the song" }
-        // Short fades so the clip doesn't start or end with a click.
-        val fadeIn = min(frames, rate / 10)
-        val fadeOut = min(frames, rate * 3 / 10)
+        // Fades: the ones asked for, and at least a short one at each end so
+        // the clip doesn't start or end with a click. Squared, so they sound even.
+        val fadeIn = min(frames / 2, max(rate / 10, (fadeInMs * rate / 1000).toInt()))
+        val fadeOut = min(frames / 2, max(rate * 3 / 10, (fadeOutMs * rate / 1000).toInt()))
         for (i in 0 until fadeIn) {
-            val g = i.toFloat() / fadeIn
+            val g = (i.toFloat() / fadeIn).let { it * it }
             pcm[2 * i] = (pcm[2 * i] * g).toInt().toShort()
             pcm[2 * i + 1] = (pcm[2 * i + 1] * g).toInt().toShort()
         }
         for (i in 0 until fadeOut) {
             val k = frames - 1 - i
-            val g = i.toFloat() / fadeOut
+            val g = (i.toFloat() / fadeOut).let { it * it }
             pcm[2 * k] = (pcm[2 * k] * g).toInt().toShort()
             pcm[2 * k + 1] = (pcm[2 * k + 1] * g).toInt().toShort()
         }

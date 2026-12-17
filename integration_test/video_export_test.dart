@@ -122,6 +122,9 @@ void main() {
           audioPath: song,
           fileName: name,
           onProgress: (_, __) {},
+          // The car looks also try the fades (in 1 s, out 1.5 s).
+          fadeInSec: look.usesArtColours ? 1 : 0,
+          fadeOutSec: look.usesArtColours ? 1.5 : 0,
         );
         await File(r.path).copy('${out.path}/$name.mp4');
         log.writeln('$name: OK ${r.bytes} bytes, gallery=${r.inGallery}, ${sw.elapsedMilliseconds} ms');

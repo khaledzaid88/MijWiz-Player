@@ -116,6 +116,8 @@ class VideoExporter {
     required String? audioPath,
     required String fileName,
     required void Function(double progress, String stage) onProgress,
+    double fadeInSec = 0,
+    double fadeOutSec = 0,
   }) async {
     final seconds = scene.durationSec;
     final frames = seconds * fps;
@@ -129,6 +131,8 @@ class VideoExporter {
           'durMs': seconds * 1000,
           'fps': fps,
           'encode': withAudio,
+          'fadeInMs': (fadeInSec * 1000).round(),
+          'fadeOutMs': (fadeOutSec * 1000).round(),
         });
         if (r is Float64List) levels = r;
         if (r is List) levels = r.map((e) => (e as num).toDouble()).toList();
