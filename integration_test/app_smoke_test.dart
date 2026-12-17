@@ -29,6 +29,12 @@ void main() {
     if (await out.exists()) await out.delete(recursive: true);
     await out.create(recursive: true);
     final log = StringBuffer();
+    final clock = Stopwatch()..start();
+    Future<void> note(String line) async {
+      log.writeln('[${clock.elapsed.inSeconds}s] $line');
+      // Written as it goes, so a slow or stuck step still leaves a log.
+      await File('${out.path}/log.txt').writeAsString(log.toString());
+    }
     final errors = <String>[];
     final oldOnError = FlutterError.onError;
     FlutterError.onError = (d) {
@@ -73,7 +79,7 @@ void main() {
       for (var i = 0; i < 120 && !catalog.ready; i++) {
         await tester.pump(const Duration(milliseconds: 500));
       }
-      log.writeln('catalog ready: ${catalog.ready} songs: ${catalog.songs.length}');
+      await note('catalog ready: ${catalog.ready} songs: ${catalog.songs.length}');
       final library = ctx.read<LibraryStore>();
       if (catalog.ready && library.recent.isEmpty) {
         final some = [...catalog.songsInTag('s:tarab').take(6), ...catalog.songsInTag('r:lev').take(6)];
@@ -97,12 +103,15 @@ void main() {
       }
       final picks = d.smartPicks(library.recent, 6);
       log.writeln('smart picks: ${picks.map((s) => s.title).join(' | ')}');
+      await note('discovery done');
       await settle(2000);
       await shot('home');
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+      await note('home shot');
+      await tester.dragFrom(const Offset(200, 600), const Offset(0, -500));
       await shot('home-scrolled');
 
       Future<void> open(Widget page, String name, {Future<void> Function()? then}) async {
+        await note('open $name');
         final nav = Navigator.of(tester.element(find.byType(Scaffold).first), rootNavigator: true);
         nav.push(MaterialPageRoute<void>(builder: (_) => page));
         await settle(2500);

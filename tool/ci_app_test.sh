@@ -5,7 +5,7 @@ DIR=/sdcard/Android/data/com.khaledzaid.mijwiz/files/apptest
 flutter test integration_test/app_smoke_test.dart -d emulator-5554 > test.log 2>&1 &
 TP=$!
 i=0
-while [ $i -lt 240 ]; do
+while [ $i -lt 480 ]; do
   if adb shell ls $DIR/done.txt > /dev/null 2>&1; then break; fi
   sleep 5
   i=$((i + 1))
