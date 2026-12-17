@@ -4,6 +4,12 @@ name: App smoke test
 # keeps screenshots and a log on the ci-apptest branch.
 on:
   workflow_dispatch:
+  push:
+    branches: [release-2.0]
+    paths:
+      - 'integration_test/app_smoke_test.dart'
+      - 'tool/ci_app_test.sh'
+      - '.github/workflows/app-test.yml'
 
 permissions:
   contents: write
