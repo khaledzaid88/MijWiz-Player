@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../audio/audio_handler.dart';
 import '../catalog/catalog_store.dart';
-import '../catalog/taxonomy.dart';
 import '../data/models.dart';
 import '../theme/mij_icons.dart';
 import '../theme/themes.dart';
@@ -12,7 +11,7 @@ import '../theme/themes.dart';
 /// inspires — the same mood, more of the singer, or one of its categories.
 Future<void> showInspireSheet(BuildContext context, MijwizAudioHandler handler, Song song) async {
   final messenger = ScaffoldMessenger.of(context);
-  final tags = context.read<CatalogStore>().tagsOfSong(song);
+  final tags = context.read<CatalogStore>().inspireCategories(song);
   final choice = await showModalBottomSheet<(InspireMode, String?, String)>(
     context: context,
     showDragHandle: true,

@@ -492,7 +492,7 @@ class CatalogStore extends ChangeNotifier {
 
   /// The categories a song belongs to (mood, style, region, era), for the
   /// "إلهام" chips; the song's own tags, else its singer's.
-  List<TagCategory> tagsOfSong(Song song) {
+  List<TagCategory> inspireCategories(Song song) {
     if (!ready) return const [];
     final i = _songIndexById[song.id];
     final tags = i != null ? _songTags[i] : singerTags(song.singerId ?? '').toSet();
