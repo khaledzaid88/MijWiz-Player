@@ -62,14 +62,25 @@ void main() {
     final song = await _testSong(await getTemporaryDirectory());
     final themes = <MijTheme>[...mijThemes, holidayTheme];
     MijTheme th(String id) => themes.firstWhere((t) => t.id == id);
-    VideoScene scene(VideoLook look, String theme, int dur) => VideoScene(
+    // A made-up song picture: a pink sun over a dark purple sea.
+    final coverRec = ui.PictureRecorder();
+    final cc = ui.Canvas(coverRec);
+    cc.drawRect(const ui.Rect.fromLTWH(0, 0, 600, 600), ui.Paint()..color = const ui.Color(0xFF3B1230));
+    cc.drawCircle(const ui.Offset(220, 420), 290, ui.Paint()..color = const ui.Color(0xFFE0457B));
+    cc.drawCircle(const ui.Offset(440, 150), 100, ui.Paint()..color = const ui.Color(0xFFF7B2C9));
+    final coverImg = await coverRec.endRecording().toImage(600, 600);
+    final artColor = await VideoScene.artColorOf(coverImg);
+    log.writeln('art colour: $artColor');
+    VideoScene scene(VideoLook look, String theme, int dur, {bool logo = false}) => VideoScene(
           look: look,
           theme: th(theme),
           title: 'اسم الأغنية الطويل نوعاً ما',
           singer: 'اسم المطرب',
           startSec: 3,
           durationSec: dur,
-          useLogo: look == VideoLook.vinyl || look == VideoLook.player,
+          useLogo: look.usesArtColours ? logo : (look == VideoLook.vinyl || look == VideoLook.player),
+          cover: look.usesArtColours ? coverImg : null,
+          artColor: look.usesArtColours ? artColor : null,
         );
 
     // Still frames: every look in every shape.
@@ -77,7 +88,7 @@ void main() {
     var k = 0;
     for (final look in VideoLook.values) {
       for (final shape in VideoShape.values) {
-        final s = scene(look, ids[k++ % ids.length], 30);
+        final s = scene(look, ids[k++ % ids.length], 30, logo: shape == VideoShape.square);
         // Drawn at full size, saved at a third.
         final rec2 = ui.PictureRecorder();
         final c = ui.Canvas(rec2)..scale(1 / 3);
@@ -96,6 +107,8 @@ void main() {
       (VideoLook.wave, 'holiday', VideoShape.post, VideoCodec.h264, false),
       (VideoLook.title, 'tarab', VideoShape.square, hevc ? VideoCodec.h265 : VideoCodec.h264, true),
       (VideoLook.player, 'andalus', VideoShape.wide, VideoCodec.h264, true),
+      (VideoLook.auto, 'mahragan', VideoShape.story, VideoCodec.h264, true),
+      (VideoLook.carplay, 'tarab', VideoShape.wide, VideoCodec.h264, true),
     ];
     for (final (look, theme, shape, codec, audio) in cases) {
       final sw = Stopwatch()..start();

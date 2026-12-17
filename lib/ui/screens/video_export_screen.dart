@@ -43,6 +43,7 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
   int _dur = 30;
   int _start = 0;
   ui.Image? _cover;
+  Color? _artColor;
   final _time = ValueNotifier<double>(0);
   late final Ticker _ticker;
   AudioPlayer? _preview;
@@ -79,7 +80,12 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
     final stream = CachedNetworkImageProvider(url, headers: CatalogApi.imageHeaders).resolve(ImageConfiguration.empty);
     late ImageStreamListener l;
     l = ImageStreamListener((info, _) {
-      if (mounted) setState(() => _cover = info.image.clone());
+      if (!mounted) return;
+      final img = info.image.clone();
+      setState(() => _cover = img);
+      VideoScene.artColorOf(img).then((c) {
+        if (mounted) setState(() => _artColor = c);
+      }).catchError((_) {});
       stream.removeListener(l);
     }, onError: (_, __) => stream.removeListener(l));
     stream.addListener(l);
@@ -103,6 +109,7 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
         cover: _cover,
         fontFamily: _font,
         useLogo: _logo,
+        artColor: _artColor,
       );
 
   String _clock(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
@@ -368,7 +375,7 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
               }),
             ),
             _label('الشكل'),
-            _chips<VideoLook>(VideoLook.values, _look, (l) => l.label, (l) => _look = l),
+            _chips<VideoLook>(VideoLook.values, _look, (l) => l.label, (l) => _look = l, columns: 3),
             _label('صورة الغلاف'),
             _chips<bool>(const [false, true], _logo, (v) => v ? 'شعار MijWiz' : 'صورة الأغنية', (v) => _logo = v,
                 columns: 2),
@@ -461,6 +468,9 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
                 label: Text(_previewing ? 'إيقاف الاستماع' : 'استمع إلى المقطع'),
               ),
             ),
+            if (_look.usesArtColours && !_logo)
+              _label('الألوان', 'من صورة الأغنية')
+            else ...[
             _label('الثيم'),
             _chips<MijTheme>(themes, themes.firstWhere((x) => x.id == _theme.id, orElse: () => themes.first),
                 (x) => x.nameAr, (x) => _theme = x,
@@ -471,6 +481,7 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
                       margin: const EdgeInsets.only(bottom: 3),
                       decoration: BoxDecoration(shape: BoxShape.circle, color: x.accent),
                     )),
+            ],
             _label('المقاس'),
             _chips<VideoShape>(VideoShape.values, _shape, (s) => s.ratio, (s) => _shape = s,
                 sub: (s) => s.use,
