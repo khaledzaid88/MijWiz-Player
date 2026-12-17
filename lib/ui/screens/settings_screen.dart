@@ -114,19 +114,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(s == 0 ? 'متوقف' : 'تخفت الأغنية في آخر $s ثوانٍ وتبدأ التالية تدريجياً',
+                  Text(
+                      s == 0
+                          ? 'متوقف · الأغاني تتتابع بدون فراغ بينها'
+                          : lib.crossfade
+                              ? 'التالية تبدأ تحت آخر $s ثوانٍ من الأغنية، زي الدي جي'
+                              : 'تخفت الأغنية في آخر $s ثوانٍ وتبدأ التالية تدريجياً',
                       style: TextStyle(color: t.muted, fontSize: 12.5)),
                   Directionality(
                     textDirection: TextDirection.ltr,
                     child: Slider(
                       min: 0,
-                      max: 10,
-                      divisions: 10,
-                      value: s.toDouble(),
+                      max: 12,
+                      divisions: 12,
+                      value: s.clamp(0, 12).toDouble(),
                       label: s == 0 ? 'متوقف' : '$s ث',
                       onChanged: (v) => lib.fadeSeconds = v.round(),
                     ),
                   ),
+                  if (s > 0)
+                    SegmentedButton<bool>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(value: true, label: Text('تداخل')),
+                        ButtonSegment(value: false, label: Text('تلاشي')),
+                      ],
+                      selected: {lib.crossfade},
+                      onSelectionChanged: (v) => lib.crossfade = v.first,
+                    ),
                 ],
               ),
             );

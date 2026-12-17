@@ -47,6 +47,7 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     'theme_before_holiday',
     'autoplay_similar',
     'fade_seconds',
+    'crossfade_overlap',
     'eq_enabled',
     'eq_preset',
     'radio_pins',

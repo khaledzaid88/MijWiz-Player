@@ -29,26 +29,47 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   final CatalogApi api;
   CatalogStore? catalog;
   final LibraryStore library;
-  /// The phone's equalizer, applied to everything MijWiz plays (Android).
-  final AndroidEqualizer equalizer = AndroidEqualizer();
-  late final AudioPlayer _player = AudioPlayer(
-    // Interruptions are handled in _init, so that a car or headphones
-    // disconnecting always cancels an automatic resume.
-    handleInterruptions: false,
-    audioPipeline: AudioPipeline(androidAudioEffects: [equalizer]),
-    // Keep up to 15 minutes ahead in memory (normally 50 s), so a whole song
-    // is loaded early and weak signal doesn't stop it.
-    audioLoadConfiguration: const AudioLoadConfiguration(
-      androidLoadControl: AndroidLoadControl(
-        minBufferDuration: Duration(minutes: 3),
-        maxBufferDuration: Duration(minutes: 15),
-        bufferForPlaybackDuration: Duration(milliseconds: 2500),
-        bufferForPlaybackAfterRebufferDuration: Duration(seconds: 8),
-        prioritizeTimeOverSizeThresholds: true,
-        backBufferDuration: Duration(seconds: 30),
-      ),
-    ),
-  );
+  // Two players take turns: while one plays, the next song waits ready in
+  // the other, so it starts with no gap — or under the end of this one when
+  // the transition is an overlap. Each has its own equalizer.
+  final AndroidEqualizer _eqA = AndroidEqualizer();
+  final AndroidEqualizer _eqB = AndroidEqualizer();
+  late final AudioPlayer _pA = _makePlayer(_eqA);
+  late final AudioPlayer _pB = _makePlayer(_eqB);
+  int _active = 0;
+
+  /// The player of the song playing now.
+  AudioPlayer get _player => _active == 0 ? _pA : _pB;
+
+  /// The other player: holds the next song, or the end of the last one fading out.
+  AudioPlayer get _standby => _active == 0 ? _pB : _pA;
+
+  /// The phone's equalizer for the song playing now (Android).
+  AndroidEqualizer get equalizer => _active == 0 ? _eqA : _eqB;
+
+  AudioPlayer _makePlayer(AndroidEqualizer eq) => AudioPlayer(
+        // Interruptions are handled in _init, so that a car or headphones
+        // disconnecting always cancels an automatic resume.
+        handleInterruptions: false,
+        audioPipeline: AudioPipeline(androidAudioEffects: [eq]),
+        // Keep up to 15 minutes ahead in memory (normally 50 s), so a whole song
+        // is loaded early and weak signal doesn't stop it.
+        audioLoadConfiguration: const AudioLoadConfiguration(
+          androidLoadControl: AndroidLoadControl(
+            minBufferDuration: Duration(minutes: 3),
+            maxBufferDuration: Duration(minutes: 15),
+            bufferForPlaybackDuration: Duration(milliseconds: 2500),
+            bufferForPlaybackAfterRebufferDuration: Duration(seconds: 8),
+            prioritizeTimeOverSizeThresholds: true,
+            backBufferDuration: Duration(seconds: 30),
+          ),
+        ),
+      );
+
+  // Position and buffer of whichever player is current, for the screens.
+  final StreamController<Duration> _posCtl = StreamController<Duration>.broadcast();
+  final StreamController<Duration> _bufCtl = StreamController<Duration>.broadcast();
+
   DownloadStore? downloads;
   final StreamController<String> _errors = StreamController<String>.broadcast();
 
@@ -75,9 +96,9 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   List<Song> get songs => List.unmodifiable(_songs);
   int get currentIndex => _index;
   Song? get currentSong => (_index >= 0 && _index < _songs.length) ? _songs[_index] : null;
-  Stream<Duration> get positionStream => _player.positionStream;
-  Stream<Duration> get bufferedStream => _player.bufferedPositionStream;
-  Duration get position => _player.position;
+  Stream<Duration> get positionStream => _posCtl.stream;
+  Stream<Duration> get bufferedStream => _bufCtl.stream;
+  Duration get position => _resumeAt ?? _player.position;
   Duration? get duration => _player.duration;
   Stream<String> get errors => _errors.stream;
 
@@ -92,29 +113,49 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       });
       s.interruptionEventStream.listen(_onInterruption);
     } catch (_) {}
-    _player.bufferedPositionStream.listen(_watchBuffer);
-
-    _player.playbackEventStream.listen(
-      (_) => _broadcast(),
-      onError: (Object e, StackTrace st) {
-        _errors.add('حدث خطأ أثناء التشغيل');
-        _broadcast();
-      },
-    );
-    _player.playingStream.listen((_) => _broadcast());
+    for (final p in [_pA, _pB]) {
+      bool cur() => identical(p, _player);
+      p.bufferedPositionStream.listen((b) {
+        if (!cur()) return;
+        _bufCtl.add(b);
+        _watchBuffer(b);
+      });
+      p.playbackEventStream.listen(
+        (_) {
+          if (cur()) _broadcast();
+        },
+        onError: (Object e, StackTrace st) {
+          if (!cur()) return;
+          _errors.add('حدث خطأ أثناء التشغيل');
+          _broadcast();
+        },
+      );
+      p.playingStream.listen((_) {
+        if (cur()) _broadcast();
+      });
+      p.positionStream.listen((pos) {
+        if (!cur()) return;
+        if (_resumeAt == null) _posCtl.add(pos);
+        _watchFade(pos);
+        _countListen(pos);
+        _watchNext(pos);
+        _saveSessionSoon();
+      });
+      p.icyMetadataStream.listen((m) {
+        if (cur()) _onIcy(m);
+      });
+      p.processingStateStream.listen((state) {
+        if (state == ProcessingState.completed && cur()) _onCompleted();
+      });
+      p.durationStream.listen((d) {
+        if (!cur()) return;
+        final item = mediaItem.value;
+        if (item != null && d != null && item.duration != d) {
+          mediaItem.add(item.copyWith(duration: d));
+        }
+      });
+    }
     library.addListener(_onLibraryChanged);
-    _player.positionStream.listen(_watchFade);
-    _player.positionStream.listen(_countListen);
-    _player.icyMetadataStream.listen(_onIcy);
-    _player.processingStateStream.listen((state) {
-      if (state == ProcessingState.completed) _onCompleted();
-    });
-    _player.durationStream.listen((d) {
-      final item = mediaItem.value;
-      if (item != null && d != null && item.duration != d) {
-        mediaItem.add(item.copyWith(duration: d));
-      }
-    });
     _broadcast();
   }
 
@@ -232,7 +273,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       androidCompactActionIndices: const [0, 1, 2],
       processingState: processing,
       playing: playing,
-      updatePosition: _player.position,
+      updatePosition: _resumeAt ?? _player.position,
       bufferedPosition: _player.bufferedPosition,
       speed: _player.speed,
       queueIndex: _index < 0 ? null : _index,
@@ -532,6 +573,16 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
 
   Future<void> _playIndex(int i) async {
     if (i < 0 || i >= _songs.length) return;
+    // A restored session resumes only its own song where it was.
+    if (_resumeAt != null && _songs[i].id != _resumeSongId) {
+      _resumeAt = null;
+      _posCtl.add(Duration.zero);
+    }
+    if (_resumeAt == null && _nextReady(i)) {
+      await _handoff();
+      return;
+    }
+    _dropStandby();
     final token = ++_loadToken;
     _stopped = false;
     _index = i;
@@ -539,6 +590,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     final song = _songs[i];
     mediaItem.add(toMediaItem(song));
     _broadcast();
+    _saveSessionSoon(now: true);
     try {
       if (_player.playing) await _fadeOutAndPause();
       _cancelRamp();
@@ -568,6 +620,11 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
         );
       }
       if (token != _loadToken) return;
+      final resume = _resumeAt;
+      if (resume != null) {
+        _resumeAt = null;
+        if (resume > Duration.zero) await _player.seek(resume);
+      }
       _loading = false;
       _errorsInRow = 0;
       unawaited(_applySavedEqualizer());
@@ -759,6 +816,8 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       if (_repeat == AudioServiceRepeatMode.one) {
         await _player.seek(Duration.zero);
         unawaited(_player.play());
+      } else if (_nextReady(_index + 1)) {
+        await _handoff();
       } else if (_index < _songs.length - 1) {
         await _playIndex(_index + 1);
       } else if (_repeat != AudioServiceRepeatMode.none && _songs.isNotEmpty) {
@@ -782,7 +841,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       if (_songs.isNotEmpty) await _playIndex(0);
       return;
     }
-    if (_player.processingState == ProcessingState.idle) {
+    if (_player.processingState == ProcessingState.idle || _resumeAt != null) {
       await _playIndex(_index);
       return;
     }
@@ -791,20 +850,30 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   @override
-  Future<void> pause() {
+  Future<void> pause() async {
     _resumeAfterInterruption = false;
-    return _player.pause();
+    _endFadeAway();
+    await _player.pause();
+    _saveSessionSoon(now: true);
   }
 
   @override
   Future<void> stop() async {
     _stopped = true;
+    _dropStandby();
+    _saveSessionSoon(now: true);
     await _player.stop();
     playbackState.add(playbackState.value.copyWith(processingState: AudioProcessingState.idle, playing: false));
   }
 
   @override
   Future<void> seek(Duration position) async {
+    if (_resumeAt != null) {
+      _resumeAt = position;
+      _posCtl.add(position);
+      _broadcast();
+      return;
+    }
     if (_fadingOut) {
       _cancelRamp();
       _fadingOut = false;
@@ -914,6 +983,240 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     if (!_player.playing) await stop();
   }
 
+
+  // ---------------------------------------------------------------- next song ready (gapless, overlap)
+
+  int _readyIndex = -1;
+  String? _readyId;
+  bool _readying = false;
+  int _readyToken = 0;
+  Timer? _fadeAwayTimer;
+  AudioPlayer? _fadingAway;
+
+  /// True when the other player holds song [i] and it's the next one.
+  bool _nextReady(int i) =>
+      i == _index + 1 &&
+      i == _readyIndex &&
+      i < _songs.length &&
+      _songs[i].id == _readyId &&
+      _standby.processingState == ProcessingState.ready;
+
+  void _dropStandby() {
+    _readyToken++;
+    _readyIndex = -1;
+    _readyId = null;
+    _endFadeAway();
+    if (_standby.processingState != ProcessingState.idle) unawaited(_standby.stop());
+  }
+
+  void _endFadeAway() {
+    _fadeAwayTimer?.cancel();
+    _fadeAwayTimer = null;
+    final p = _fadingAway;
+    _fadingAway = null;
+    if (p != null) {
+      unawaited(p.stop().then((_) => p.setVolume(1)));
+    }
+  }
+
+  /// Near the end of a song, gets the next one ready in the other player;
+  /// in overlap mode, starts it under the end of this one.
+  void _watchNext(Duration pos) {
+    final d = _player.duration;
+    final song = currentSong;
+    if (d == null || song == null || song.isRadio || _loading) return;
+    if (_repeat == AudioServiceRepeatMode.one || _sleepAfterSong) return;
+    final remaining = d - pos;
+    final next = _index + 1;
+    if (next >= _songs.length || _songs[next].isRadio) return;
+    if (!_readying && _readyIndex != next && _fadingAway == null && remaining < const Duration(seconds: 40)) {
+      unawaited(_getReady(next));
+    }
+    final fade = library.fadeSeconds;
+    if (library.crossfade &&
+        fade > 0 &&
+        _player.playing &&
+        d.inSeconds >= fade * 3 &&
+        remaining <= Duration(seconds: fade) &&
+        remaining > const Duration(milliseconds: 300) &&
+        _nextReady(next) &&
+        !_handingOff) {
+      unawaited(_handoff(overlap: remaining));
+    }
+  }
+
+  Future<void> _getReady(int i) async {
+    final song = _songs[i];
+    final token = ++_readyToken;
+    _readying = true;
+    final sb = _standby;
+    try {
+      final local = downloads?.pathOf(song.id) ?? await _prefetchedPath(song.id);
+      AudioSource src;
+      if (local != null) {
+        src = AudioSource.file(local, tag: song.id);
+      } else {
+        final r = song.audioUrl != null ? song : await api.resolveSong(song);
+        if (token != _readyToken || i >= _songs.length || _songs[i].id != song.id) return;
+        _songs[i] = r;
+        src = AudioSource.uri(Uri.parse(r.audioUrl!), headers: CatalogApi.audioHeaders, tag: r.id);
+      }
+      if (token != _readyToken || !identical(sb, _standby)) return;
+      await sb.setVolume(1);
+      await sb.setAudioSource(src);
+      if (token != _readyToken || i >= _songs.length || _songs[i].id != song.id) {
+        unawaited(sb.stop());
+        return;
+      }
+      _readyIndex = i;
+      _readyId = song.id;
+    } catch (_) {
+      // Not ready: the song will load the usual way when its turn comes.
+    } finally {
+      if (token == _readyToken) _readying = false;
+    }
+  }
+
+  bool _handingOff = false;
+
+  /// Moves to the next song, already loaded in the other player: at once (no
+  /// gap), or under the last [overlap] of this one.
+  Future<void> _handoff({Duration? overlap}) async {
+    if (_handingOff) return;
+    _handingOff = true;
+    try {
+      final old = _player;
+      final i = _readyIndex;
+      _readyIndex = -1;
+      _readyId = null;
+      _readyToken++;
+      _loadToken++;
+      _endFadeAway();
+      _cancelRamp();
+      _fadingOut = false;
+      _active = 1 - _active;
+      _index = i;
+      _loading = false;
+      _stopped = false;
+      _nowPlaying = null;
+      final song = _songs[i];
+      final p = _player;
+      mediaItem.add(toMediaItem(song));
+      unawaited(_applySavedEqualizer(force: true));
+      if (overlap != null) {
+        await p.setVolume(0);
+        unawaited(p.play());
+        unawaited(_ramp(1, overlap));
+        // The end of the last song fades away under the new one.
+        _fadingAway = old;
+        final start = old.volume;
+        final steps = max(1, overlap.inMilliseconds ~/ 100);
+        var step = 0;
+        _fadeAwayTimer = Timer.periodic(const Duration(milliseconds: 100), (t) {
+          step++;
+          old.setVolume((start * (1 - step / steps)).clamp(0.0, 1.0).toDouble());
+          if (step >= steps) {
+            t.cancel();
+            _endFadeAway();
+          }
+        });
+      } else {
+        unawaited(old.stop());
+        final fade = library.fadeSeconds;
+        if (!library.crossfade && fade > 0) {
+          // "Fade" transitions: this song fades in, as when it loads normally.
+          await p.setVolume(0);
+          unawaited(p.play());
+          unawaited(_ramp(1, Duration(seconds: fade)));
+        } else {
+          await p.setVolume(1);
+          unawaited(p.play());
+        }
+      }
+      _errorsInRow = 0;
+      _radioRetries = 0;
+      _startListenCount(song);
+      unawaited(_prefetch(i + 1));
+      _aheadFor = -1;
+      _broadcast();
+      _saveSessionSoon(now: true);
+    } finally {
+      _handingOff = false;
+    }
+  }
+
+  // ---------------------------------------------------------------- last session
+
+  static const _kSession = 'last_session_v1';
+  Duration? _resumeAt;
+  String? _resumeSongId;
+  Timer? _saveTimer;
+  DateTime _savedAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Remembers the queue, the song and where it was, so the next time the app
+  /// opens it's right there in the player, paused.
+  void _saveSessionSoon({bool now = false}) {
+    if (now) {
+      _saveTimer?.cancel();
+      _saveTimer = null;
+      unawaited(_saveSession());
+      return;
+    }
+    if (DateTime.now().difference(_savedAt) < const Duration(seconds: 10)) return;
+    _savedAt = DateTime.now();
+    unawaited(_saveSession());
+  }
+
+  Future<void> _saveSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final song = currentSong;
+      if (song == null || _songs.isEmpty) return;
+      // Keep up to 150 songs around the current one.
+      final from = max(0, _index - 50);
+      final list = _songs.sublist(from, min(_songs.length, from + 150));
+      await prefs.setString(
+          _kSession,
+          jsonEncode({
+            'songs': list.map((s) => s.toJson()).toList(),
+            'index': _index - from,
+            'pos': (_resumeAt ?? _player.position).inMilliseconds,
+            'repeat': _repeat.index,
+            'seedTag': _seedTag,
+          }));
+    } catch (_) {}
+  }
+
+  /// Puts the last session back (paused) when the app starts.
+  Future<void> restoreSession() async {
+    if (_index >= 0 || _songs.isNotEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_kSession);
+      if (raw == null) return;
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      final list = [
+        for (final e in (j['songs'] as List? ?? const [])) Song.fromJson(Map<String, dynamic>.from(e as Map))
+      ];
+      final idx = (j['index'] as num?)?.toInt() ?? -1;
+      if (list.isEmpty || idx < 0 || idx >= list.length || _index >= 0) return;
+      _songs = list;
+      _index = idx;
+      _seedTag = j['seedTag'] as String?;
+      _seed = const [];
+      final r = (j['repeat'] as num?)?.toInt() ?? 0;
+      _repeat = AudioServiceRepeatMode.values[r.clamp(0, AudioServiceRepeatMode.values.length - 1)];
+      final song = _songs[idx];
+      // Radio is live: start it fresh. A song resumes where it was.
+      _resumeAt = song.isRadio ? Duration.zero : Duration(milliseconds: (j['pos'] as num?)?.toInt() ?? 0);
+      _resumeSongId = song.id;
+      mediaItem.add(toMediaItem(song));
+      _publishQueue();
+      _posCtl.add(_resumeAt!);
+      _broadcast();
+    } catch (_) {}
+  }
+
   // ---------------------------------------------------------------- fades
 
   Timer? _rampTimer;
@@ -937,13 +1240,14 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     _cancelRamp();
     final done = Completer<void>();
     _rampDone = done;
-    final start = _player.volume;
+    final p = _player;
+    final start = p.volume;
     final steps = max(1, over.inMilliseconds ~/ 100);
     var step = 0;
     _rampTimer = Timer.periodic(const Duration(milliseconds: 100), (t) {
       step++;
       final v = start + (target - start) * (step / steps);
-      _player.setVolume(v.clamp(0.0, 1.0).toDouble());
+      p.setVolume(v.clamp(0.0, 1.0).toDouble());
       if (step >= steps) {
         t.cancel();
         if (!done.isCompleted) done.complete();
@@ -990,6 +1294,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   void _watchFade(Duration pos) {
+    if (library.crossfade) return; // overlap mode: see _watchNext
     final fade = library.fadeSeconds;
     final d = _player.duration;
     if (fade <= 0 || d == null || !_player.playing || _fadingOut) return;
@@ -1057,8 +1362,8 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   bool _eqApplied = false;
 
   /// Applies the saved equalizer once the audio output exists.
-  Future<void> _applySavedEqualizer() async {
-    if (_eqApplied) return;
+  Future<void> _applySavedEqualizer({bool force = false}) async {
+    if (_eqApplied && !force) return;
     _eqApplied = true;
     try {
       final prefs = await SharedPreferences.getInstance();

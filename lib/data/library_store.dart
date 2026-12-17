@@ -117,6 +117,17 @@ class LibraryStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  static const kCrossfade = 'crossfade_overlap';
+
+  /// With a transition length set: the next song starts under the end of
+  /// this one (true, like a DJ), or this one fades out first (false).
+  bool get crossfade => _prefs.getBool(kCrossfade) ?? true;
+
+  set crossfade(bool on) {
+    _prefs.setBool(kCrossfade, on);
+    notifyListeners();
+  }
+
   // ---------------------------------------------------------------- hidden albums
 
   bool isAlbumHidden(String albumId) => hiddenAlbums.containsKey(albumId);
