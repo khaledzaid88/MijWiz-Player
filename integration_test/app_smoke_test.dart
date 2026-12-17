@@ -1,0 +1,147 @@
+// Opens the real app on an Android emulator, walks through the new screens of
+// 2.6 and keeps screenshots and a log (see .github/workflows/app-test.yml).
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:mijwiz/catalog/catalog_store.dart';
+import 'package:mijwiz/catalog/discovery.dart';
+import 'package:mijwiz/data/library_store.dart';
+import 'package:mijwiz/main.dart' as app;
+import 'package:mijwiz/ui/screens/alarm_screen.dart';
+import 'package:mijwiz/ui/screens/car_mode_screen.dart';
+import 'package:mijwiz/ui/screens/car_settings_screen.dart';
+import 'package:mijwiz/ui/screens/discover_feed_screen.dart';
+import 'package:mijwiz/ui/screens/quiz_screen.dart';
+import 'package:mijwiz/ui/screens/taste_screen.dart';
+import 'package:mijwiz/ui/screens/text_playlist_screen.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('app smoke', (tester) async {
+    final ext = await getExternalStorageDirectory();
+    final out = Directory('${ext!.path}/apptest');
+    if (await out.exists()) await out.delete(recursive: true);
+    await out.create(recursive: true);
+    final log = StringBuffer();
+    final errors = <String>[];
+    final oldOnError = FlutterError.onError;
+    FlutterError.onError = (d) {
+      errors.add(d.exceptionAsString().split('\n').first);
+      log.writeln('FLUTTER ERROR: ${d.exceptionAsString()}\n${d.stack.toString().split('\n').take(8).join('\n')}');
+    };
+
+    Future<void> settle([int ms = 1500]) async {
+      for (var i = 0; i < ms ~/ 100; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    var shotsOk = true;
+    var n = 0;
+    Future<void> shot(String name) async {
+      await settle(800);
+      n++;
+      if (!shotsOk) return;
+      try {
+        final bytes = await binding.takeScreenshot(name);
+        await File('${out.path}/${n.toString().padLeft(2, '0')}-$name.png').writeAsBytes(bytes);
+      } catch (e) {
+        shotsOk = false;
+        log.writeln('screenshot failed: $e');
+      }
+    }
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('onboarded_v1', true);
+      // A little listening history so the made lists have a taste to follow.
+      app.main();
+      await settle(4000);
+      try {
+        await binding.convertFlutterSurfaceToImage();
+      } catch (e) {
+        log.writeln('convert surface: $e');
+      }
+      final ctx = tester.element(find.byType(Scaffold).first);
+      final catalog = ctx.read<CatalogStore>();
+      for (var i = 0; i < 120 && !catalog.ready; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      log.writeln('catalog ready: ${catalog.ready} songs: ${catalog.songs.length}');
+      final library = ctx.read<LibraryStore>();
+      if (catalog.ready && library.recent.isEmpty) {
+        final some = [...catalog.songsInTag('s:tarab').take(6), ...catalog.songsInTag('r:lev').take(6)];
+        for (final s in some) {
+          library.addRecent(s);
+        }
+        for (final s in some.take(3)) {
+          library.toggleLike(s);
+        }
+      }
+      final d = Discovery(catalog, library);
+      final mixes = d.dailyMixes();
+      log.writeln('daily mixes: ${mixes.length} ${mixes.map((m) => '${m.title}(${m.songs.length})').join(', ')}');
+      final w = d.weekly();
+      log.writeln('weekly: ${w?.songs.length}');
+      final dl = d.daylist();
+      log.writeln('daylist: ${dl?.title} (${dl?.songs.length})');
+      for (final q in ['طرب حزين تسعينات', 'دبكة للأعراس', 'عمرو دياب', 'خليجي رومانسي', 'كلام فاضي']) {
+        final r = d.fromText(q);
+        log.writeln('fromText "$q": tags=${r.tags} singers=${r.singers.length} songs=${r.list?.songs.length} title=${r.list?.title}');
+      }
+      final picks = d.smartPicks(library.recent, 6);
+      log.writeln('smart picks: ${picks.map((s) => s.title).join(' | ')}');
+      await settle(2000);
+      await shot('home');
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+      await shot('home-scrolled');
+
+      Future<void> open(Widget page, String name, {Future<void> Function()? then}) async {
+        final nav = Navigator.of(tester.element(find.byType(Scaffold).first), rootNavigator: true);
+        nav.push(MaterialPageRoute<void>(builder: (_) => page));
+        await settle(2500);
+        await shot(name);
+        if (then != null) await then();
+        nav.pop();
+        await settle(800);
+      }
+
+      await open(const TextPlaylistScreen(), 'text-playlist', then: () async {
+        await tester.tap(find.text('طرب حزين تسعينات'));
+        await shot('text-playlist-result');
+      });
+      await open(const QuizScreen(), 'quiz', then: () async {
+        final first = find.text('طرب أصيل');
+        if (first.evaluate().isNotEmpty) {
+          await tester.tap(first);
+          await settle(6000);
+          await shot('quiz-round');
+        }
+      });
+      await open(const DiscoverFeedScreen(), 'feed');
+      await open(const AlarmScreen(), 'alarm');
+      await open(const CarSettingsScreen(), 'car-settings');
+      await open(const TasteScreen(), 'taste');
+      await open(const CarModeScreen(), 'car-mode');
+      await tester.binding.setSurfaceSize(const Size(1000, 700));
+      await settle(1500);
+      await shot('wide');
+      await tester.binding.setSurfaceSize(null);
+    } catch (e, st) {
+      log.writeln('TEST ERROR: $e\n$st');
+    }
+    FlutterError.onError = oldOnError;
+    log.writeln('errors: ${errors.length}');
+    for (final e in errors.toSet()) {
+      log.writeln(' - $e');
+    }
+    await File('${out.path}/log.txt').writeAsString(log.toString());
+    await File('${out.path}/done.txt').writeAsString('done');
+  });
+}
