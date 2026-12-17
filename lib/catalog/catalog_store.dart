@@ -494,11 +494,6 @@ class CatalogStore extends ChangeNotifier {
     return i == null ? const {} : _songTags[i];
   }
 
-  Song? songById(String id) {
-    final i = _songIndexById[id];
-    return i == null ? null : songs[i];
-  }
-
   /// Catalogue songs in a category (indexes resolved to songs).
   List<Song> songsInTag(String tag) =>
       [for (final i in _tagIndex[tag] ?? const <int>[]) songs[i]];

@@ -7,6 +7,7 @@ import '../../audio/audio_handler.dart';
 import '../../car/car_mode.dart';
 import '../../catalog/catalog_store.dart';
 import '../../data/library_store.dart';
+import '../../data/models.dart';
 import '../../theme/themes.dart';
 import '../../update/app_channel.dart';
 import '../widgets/artwork.dart';
