@@ -11,7 +11,9 @@ import '../../theme/themes.dart';
 import '../widgets/artwork.dart';
 import '../widgets/browse_tiles.dart';
 import '../widgets/common.dart';
+import '../widgets/made_lists.dart';
 import '../widgets/mij_logo.dart';
+import '../widgets/pinned_grid.dart';
 import '../widgets/song_tile.dart';
 import 'album_screen.dart';
 import 'artists_screen.dart';
@@ -126,6 +128,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const RadioRow(),
+              const PinnedGrid(padding: EdgeInsets.fromLTRB(16, 10, 16, 0)),
+              const ForYouSection(),
             ];
 
             if (library.recent.isNotEmpty) {

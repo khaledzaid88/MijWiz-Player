@@ -163,6 +163,49 @@ class LibraryStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---------------------------------------------------------------- time of day
+
+  static const _kSlotPlays = 'slot_plays';
+
+  /// Part of the day: 0 morning (5–11), 1 noon (11–16), 2 evening (16–20),
+  /// 3 night (20–24), 4 late night (0–5).
+  static int slotOf(DateTime t) {
+    final h = t.hour;
+    if (h >= 5 && h < 11) return 0;
+    if (h >= 11 && h < 16) return 1;
+    if (h >= 16 && h < 20) return 2;
+    if (h >= 20) return 3;
+    return 4;
+  }
+
+  /// What was listened to in each part of the day: slot -> song id -> count.
+  Map<int, Map<String, int>> get slotPlays {
+    final out = <int, Map<String, int>>{};
+    final v = _json(_kSlotPlays, const {})['v'];
+    if (v is Map) {
+      v.forEach((k, m) {
+        final slot = int.tryParse('$k');
+        if (slot != null && m is Map) out[slot] = {for (final e in m.entries) '${e.key}': (e.value as num).toInt()};
+      });
+    }
+    return out;
+  }
+
+  void _addSlotPlay(String id) {
+    final all = slotPlays;
+    final slot = slotOf(DateTime.now());
+    final m = all[slot] ?? <String, int>{};
+    m[id] = (m[id] ?? 0) + 1;
+    if (m.length > 250) {
+      final keep = (m.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(200);
+      m
+        ..clear()
+        ..addEntries(keep);
+    }
+    all[slot] = m;
+    _prefs.setString(_kSlotPlays, jsonEncode({for (final e in all.entries) '${e.key}': e.value}));
+  }
+
   // ---------------------------------------------------------------- taste
 
   static String singerKey(Song s) => (s.singerId?.isNotEmpty ?? false) ? s.singerId! : s.singer;
@@ -411,6 +454,7 @@ class LibraryStore extends ChangeNotifier {
   // ---------------------------------------------------------------- history
 
   void addRecent(Song song) {
+    _addSlotPlay(song.id);
     recent.removeWhere((s) => s.id == song.id);
     recent.insert(0, song);
     if (recent.length > 80) recent.removeRange(80, recent.length);

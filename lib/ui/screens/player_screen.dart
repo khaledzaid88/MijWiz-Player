@@ -270,9 +270,30 @@ class _Controls extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               IconButton(
-                tooltip: 'عشوائي',
-                icon: Icon(MijIcons.shuffle, color: shuffle ? t.accent : t.muted),
-                onPressed: handler.toggleShuffle,
+                tooltip: !shuffle
+                    ? 'عشوائي'
+                    : handler.smartShuffle
+                        ? 'عشوائي ذكي: بيضيف أغاني بتشبه قائمتك'
+                        : 'عشوائي (اضغط كمان للذكي)',
+                icon: Badge(
+                  isLabelVisible: shuffle && handler.smartShuffle,
+                  backgroundColor: t.accent,
+                  smallSize: 7,
+                  label: const Icon(Icons.auto_awesome, size: 9, color: Colors.black),
+                  child: Icon(shuffle && handler.smartShuffle ? Icons.shuffle_on_rounded : MijIcons.shuffle,
+                      color: shuffle ? t.accent : t.muted),
+                ),
+                onPressed: () {
+                  handler.toggleShuffle();
+                  final msg = handler.playbackState.value.shuffleMode == AudioServiceShuffleMode.none
+                      ? 'العشوائي متوقف'
+                      : handler.smartShuffle
+                          ? 'عشوائي ذكي: كل 3 أغاني بنضيف وحدة بتشبه ذوقك'
+                          : 'عشوائي';
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 2)));
+                },
               ),
               IconButton(
                 tooltip: 'السابق',
@@ -421,7 +442,18 @@ void _showQueue(BuildContext context, MijwizAudioHandler handler) {
                           style: TextStyle(
                               color: isCurrent ? t.accent : t.text,
                               fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500)),
-                      subtitle: Text(s.singer, style: TextStyle(color: t.muted, fontSize: 12)),
+                      subtitle: Row(children: [
+                        if (handler.isSmartPick(s)) ...[
+                          Icon(Icons.auto_awesome, size: 12, color: t.accent),
+                          const SizedBox(width: 4),
+                        ],
+                        Expanded(
+                          child: Text(s.singer,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: t.muted, fontSize: 12)),
+                        ),
+                      ]),
                       trailing: isCurrent
                           ? Icon(MijIcons.graphicEq, color: t.accent)
                           : IconButton(

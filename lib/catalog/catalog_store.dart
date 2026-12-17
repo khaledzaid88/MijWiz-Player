@@ -488,6 +488,27 @@ class CatalogStore extends ChangeNotifier {
     return out;
   }
 
+  /// The catalogue's tags of a song (empty when it isn't in the catalogue).
+  Set<String> tagsOfId(String id) {
+    final i = _songIndexById[id];
+    return i == null ? const {} : _songTags[i];
+  }
+
+  Song? songById(String id) {
+    final i = _songIndexById[id];
+    return i == null ? null : songs[i];
+  }
+
+  /// Catalogue songs in a category (indexes resolved to songs).
+  List<Song> songsInTag(String tag) =>
+      [for (final i in _tagIndex[tag] ?? const <int>[]) songs[i]];
+
+  /// A singer id for a name as typed (normalized), if the catalogue has one.
+  String? singerIdForName(String name) => _singerIdByName[normalizeArabic(name)];
+
+  /// Every singer name in the catalogue, normalized, with its id.
+  Map<String, String> get singerIdsByName => _singerIdByName;
+
   /// Ids of a singer's songs in the catalogue (to spot new ones later).
   List<String> songIdsOfSinger(String singerId) =>
       ready ? [for (final i in _singerSongs[singerId] ?? const <int>[]) songs[i].id] : const [];

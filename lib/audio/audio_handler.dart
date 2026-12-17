@@ -13,6 +13,7 @@ import '../radio/radio_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../catalog/catalog_store.dart';
+import '../catalog/discovery.dart';
 import '../catalog/taxonomy.dart';
 import '../data/catalog_api.dart';
 import '../data/download_store.dart';
@@ -249,7 +250,10 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
               : MediaControl.custom(androidIcon: 'drawable/mw_like', label: 'إضافة إلى المفضلة', name: _kLike),
           _shuffle == AudioServiceShuffleMode.none
               ? MediaControl.custom(androidIcon: 'drawable/mw_shuffle', label: 'تشغيل عشوائي', name: _kShuffle)
-              : MediaControl.custom(androidIcon: 'drawable/mw_shuffle_on', label: 'إيقاف التشغيل العشوائي', name: _kShuffle),
+              : MediaControl.custom(
+                  androidIcon: 'drawable/mw_shuffle_on',
+                  label: _smart ? 'إيقاف العشوائي الذكي' : 'عشوائي ذكي',
+                  name: _kShuffle),
           switch (_repeat) {
             AudioServiceRepeatMode.one =>
               MediaControl.custom(androidIcon: 'drawable/mw_repeat_one', label: 'تكرار الأغنية', name: _kRepeat),
@@ -403,6 +407,8 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     _songs = List.of(list);
     _unshuffled = null;
     _shuffle = AudioServiceShuffleMode.none;
+    _smart = false;
+    _smartIds.clear();
     var start = startIndex.clamp(0, _songs.length - 1);
     if (shuffle) {
       _unshuffled = List.of(_songs);
@@ -497,6 +503,8 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     _fromPlaylist = null;
     _unshuffled = null;
     _shuffle = AudioServiceShuffleMode.none;
+    _smart = false;
+    _smartIds.clear();
     _seed = [current];
     _seedTag = mode == InspireMode.tag ? tag : null;
     _autoplayFrom = -1;
@@ -980,6 +988,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   @override
   Future<void> setShuffleMode(AudioServiceShuffleMode shuffleMode) async {
     final current = currentSong;
+    if (shuffleMode == AudioServiceShuffleMode.none && _smart) _setSmart(false);
     if (shuffleMode == AudioServiceShuffleMode.none) {
       if (_unshuffled != null) {
         _songs = List.of(_unshuffled!);
@@ -1008,8 +1017,60 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     setRepeatMode(next);
   }
 
-  void toggleShuffle() => setShuffleMode(
-      _shuffle == AudioServiceShuffleMode.none ? AudioServiceShuffleMode.all : AudioServiceShuffleMode.none);
+  /// Off → shuffle → smart shuffle (shuffle plus a fitting song you haven't
+  /// got in the list after every three) → off.
+  void toggleShuffle() {
+    if (_shuffle == AudioServiceShuffleMode.none) {
+      setShuffleMode(AudioServiceShuffleMode.all);
+    } else if (!_smart) {
+      _setSmart(true);
+    } else {
+      _setSmart(false);
+      setShuffleMode(AudioServiceShuffleMode.none);
+    }
+  }
+
+  bool _smart = false;
+  final Set<String> _smartIds = {};
+
+  /// Whether smart shuffle is on (shown as a second shuffle state).
+  bool get smartShuffle => _smart;
+
+  /// Songs added by smart shuffle (marked in the queue).
+  bool isSmartPick(Song s) => _smartIds.contains(s.id);
+
+  void _setSmart(bool on) {
+    if (on == _smart) return;
+    _smart = on;
+    if (on) {
+      final cat = catalog;
+      if (cat != null && cat.ready && _index >= 0) {
+        final rest = _songs.sublist(_index + 1);
+        final picks = Discovery(cat, library).smartPicks(_songs, (rest.length / 3).ceil().clamp(3, 40));
+        final out = <Song>[];
+        var p = 0;
+        for (var i = 0; i < rest.length; i++) {
+          out.add(rest[i]);
+          if (i % 3 == 2 && p < picks.length) out.add(picks[p++]);
+        }
+        while (out.length < 6 && p < picks.length) {
+          out.add(picks[p++]);
+        }
+        _smartIds.addAll(picks.take(p).map((s) => s.id));
+        _songs = [..._songs.take(_index + 1), ...out];
+      }
+    } else if (_smartIds.isNotEmpty) {
+      final current = currentSong;
+      _songs = [
+        for (var i = 0; i < _songs.length; i++)
+          if (i == _index || !_smartIds.contains(_songs[i].id)) _songs[i]
+      ];
+      _index = current == null ? -1 : _songs.indexOf(current);
+      _smartIds.clear();
+    }
+    _publishQueue();
+    _broadcast();
+  }
 
   @override
   Future<void> onTaskRemoved() async {
@@ -1062,7 +1123,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     final remaining = d - pos;
     final next = _index + 1;
     if (next >= _songs.length || _songs[next].isRadio) return;
-    if (!_readying && _readyIndex != next && _fadingAway == null && remaining < const Duration(seconds: 40)) {
+    if (!_readying && (_readyIndex != next || _songs[next].id != _readyId) && _fadingAway == null && remaining < const Duration(seconds: 40)) {
       unawaited(_getReady(next));
     }
     final fade = library.fadeSeconds;
