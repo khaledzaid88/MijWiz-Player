@@ -139,6 +139,15 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
                   close();
                 },
               ),
+            ListTile(
+              leading: Icon(Icons.thumb_down_alt_outlined),
+              title: Text(library.isSuppressed(song) ? 'مخفية من الاقتراحات' : 'مش عاجبتني'),
+              subtitle: Text('ما تطلع بالاقتراحات والإلهام والمكسات', style: TextStyle(color: t.muted, fontSize: 12)),
+              onTap: () {
+                close();
+                showNotForMe(context, song);
+              },
+            ),
             if (song.singerId != null)
               ListTile(
                 leading: Icon(MijIcons.person),
@@ -157,6 +166,60 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
       );
     },
   );
+}
+
+/// «مش عاجبتني»: hide a song (for good or 30 days) or a singer from every
+/// suggestion. Lists and albums you open yourself still play them.
+Future<void> showNotForMe(BuildContext context, Song song) async {
+  final library = context.read<LibraryStore>();
+  final singer = song.singer.split(' - ').first;
+  final choice = await showModalBottomSheet<int>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (library.isSuppressed(song))
+          ListTile(
+            leading: const Icon(Icons.undo),
+            title: const Text('رجّعها للاقتراحات'),
+            onTap: () => Navigator.pop(ctx, 0),
+          ),
+        ListTile(
+          leading: const Icon(Icons.snooze),
+          title: const Text('ما تقترحها لمدة 30 يوم'),
+          onTap: () => Navigator.pop(ctx, 1),
+        ),
+        ListTile(
+          leading: const Icon(Icons.block),
+          title: const Text('ما تقترح هالأغنية أبداً'),
+          onTap: () => Navigator.pop(ctx, 2),
+        ),
+        if (singer.isNotEmpty)
+          ListTile(
+            leading: const Icon(Icons.person_off_outlined),
+            title: Text('ما تقترح أغاني $singer'),
+            onTap: () => Navigator.pop(ctx, 3),
+          ),
+        const SizedBox(height: 8),
+      ]),
+    ),
+  );
+  if (choice == null || !context.mounted) return;
+  switch (choice) {
+    case 0:
+      library.unhideSong(song.id);
+      library.unhideSinger(LibraryStore.singerKey(song));
+      showMessage(context, 'رجعت للاقتراحات');
+    case 1:
+      library.hideSong(song, forHowLong: const Duration(days: 30));
+      showMessage(context, 'ما رح تطلع بالاقتراحات لمدة 30 يوم');
+    case 2:
+      library.hideSong(song);
+      showMessage(context, 'ما رح تطلع بالاقتراحات بعد اليوم');
+    case 3:
+      library.hideSinger(song);
+      showMessage(context, 'ما رح نقترح أغاني $singer');
+  }
 }
 
 Future<String?> askForName(BuildContext context, {String title = 'قائمة تشغيل جديدة', String initial = ''}) {

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../data/download_store.dart';
 import '../../data/library_store.dart';
 import 'equalizer_screen.dart';
+import 'taste_screen.dart';
 import 'song_list_screen.dart';
 import '../../data/backup.dart';
 import '../../theme/themes.dart';
@@ -96,6 +97,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SectionHeader('التشغيل'),
+          ListTile(
+            leading: const Icon(Icons.tune),
+            title: const Text('الذوق والخصوصية'),
+            subtitle: Text(
+                context.watch<LibraryStore>().privateSession
+                    ? 'الجلسة الخاصة شغّالة'
+                    : 'جلسة خاصة، المخفيّون من الاقتراحات، القوائم المستثناة',
+                style: TextStyle(color: t.muted, fontSize: 12.5)),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TasteScreen())),
+          ),
           SwitchListTile(
             secondary: Icon(MijIcons.autoAwesome),
             title: const Text('أغانٍ مشابهة بعد انتهاء القائمة'),

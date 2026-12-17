@@ -389,9 +389,11 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   /// Replaces the queue with [list] and starts playing.
   /// [inspirationTag] is the category the list came from (for example "m:romantic");
   /// suggestions after the list ends then stay in that category.
-  Future<void> playSongs(List<Song> list, {int startIndex = 0, bool shuffle = false, String? inspirationTag}) async {
+  Future<void> playSongs(List<Song> list,
+      {int startIndex = 0, bool shuffle = false, String? inspirationTag, String? fromPlaylist}) async {
     _radioRetries = 0;
     if (list.isEmpty) return;
+    _fromPlaylist = fromPlaylist;
     _seed = List.of(list);
     _seedTag = inspirationTag;
     _autoplayFrom = -1;
@@ -476,7 +478,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     if (list.isEmpty && mode != InspireMode.singer) {
       // Not in the catalogue: the songs the site lists as related.
       try {
-        list = (await api.relatedSongs(current.id)).take(30).toList();
+        list = (await api.relatedSongs(current.id)).where((s) => !library.isSuppressed(s)).take(30).toList();
       } catch (_) {}
     }
     if (list.isEmpty || currentSong != current) return 0;
@@ -492,6 +494,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       inspiredBy: _inspiredBy,
     );
     _songs = [..._songs.take(_index + 1), ...list];
+    _fromPlaylist = null;
     _unshuffled = null;
     _shuffle = AudioServiceShuffleMode.none;
     _seed = [current];
@@ -910,7 +913,10 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       if (more.isEmpty && currentSong != null) {
         // No catalogue match: fall back to the songs the site lists as related.
         try {
-          more = (await api.relatedSongs(currentSong!.id)).where((s) => !exclude.contains(s.id)).take(20).toList();
+          more = (await api.relatedSongs(currentSong!.id))
+              .where((s) => !exclude.contains(s.id) && !library.isSuppressed(s))
+              .take(20)
+              .toList();
         } catch (_) {}
       }
       if (more.isEmpty) return false;
@@ -1265,6 +1271,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   static const Duration listenThreshold = Duration(seconds: 30);
 
   Song? _countSong;
+  String? _fromPlaylist;
   Duration _listened = Duration.zero;
   Duration? _lastPos;
   bool _counted = false;
@@ -1289,6 +1296,9 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     final need = d != null && d < const Duration(minutes: 1) ? d ~/ 2 : listenThreshold;
     if (_listened >= need) {
       _counted = true;
+      // Private session, or a playlist kept out of the taste: not recorded.
+      final fp = _fromPlaylist;
+      if (library.privateSession || (fp != null && library.isExcluded(fp))) return;
       library.addRecent(song);
     }
   }

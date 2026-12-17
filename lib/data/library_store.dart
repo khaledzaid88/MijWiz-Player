@@ -26,6 +26,7 @@ class LibraryStore extends ChangeNotifier {
 
   Future<void> load() async {
     _prefs = await SharedPreferences.getInstance();
+    _loadPersonal();
     liked
       ..clear()
       ..addAll(_readSongs(_kLiked));
@@ -82,6 +83,269 @@ class LibraryStore extends ChangeNotifier {
 
   void _writePlaylists() {
     _prefs.setString(_kPlaylists, jsonEncode(playlists.map((p) => p.toJson()).toList()));
+  }
+
+
+  // ================================================================ personal (2.6)
+  // Taste controls, pins, playlist folders and followed singers. Each is one
+  // JSON setting, synced with the account as a whole.
+
+  static const kHiddenSongs = 'taste_hidden_songs';
+  static const kHiddenSingers = 'taste_hidden_singers';
+  static const kExcludedPlaylists = 'taste_excluded_playlists';
+  static const kPins = 'lib_pins';
+  static const kFolders = 'lib_folders';
+  static const kFollows = 'lib_follows';
+  static const _kPrivateUntil = 'private_until';
+  static const personalKeys = {kHiddenSongs, kHiddenSingers, kExcludedPlaylists, kPins, kFolders, kFollows};
+
+  /// song id -> {t: title, s: singer, u: hidden until (ms), 0 = for good}
+  final Map<String, Map<String, dynamic>> hiddenSongs = {};
+
+  /// singer key -> {n: name, u: until}
+  final Map<String, Map<String, dynamic>> hiddenSingers = {};
+  final Set<String> excludedPlaylists = {};
+
+  /// Pinned on top: {k: kind (playlist|singer|album|tag|liked|downloads), id, t: title, img}
+  final List<Map<String, dynamic>> pins = [];
+
+  /// Playlist folders: {id, n: name, p: [playlist ids]}
+  final List<Map<String, dynamic>> folders = [];
+
+  /// singer key -> {n: name, id: singerId, img, known: [song ids], fresh: [song ids], at: ms}
+  final Map<String, Map<String, dynamic>> follows = {};
+
+  Map<String, dynamic> _json(String key, Object fallback) {
+    try {
+      final raw = _prefs.getString(key);
+      if (raw == null) return {'v': fallback};
+      return {'v': jsonDecode(raw)};
+    } catch (_) {
+      return {'v': fallback};
+    }
+  }
+
+  void _loadPersonal() {
+    Map<String, Map<String, dynamic>> mapOf(String key) {
+      final v = _json(key, const {})['v'];
+      final out = <String, Map<String, dynamic>>{};
+      if (v is Map) v.forEach((k, e) => out[k.toString()] = Map<String, dynamic>.from(e as Map));
+      return out;
+    }
+
+    List<Map<String, dynamic>> listOf(String key) {
+      final v = _json(key, const [])['v'];
+      return [if (v is List) for (final e in v) Map<String, dynamic>.from(e as Map)];
+    }
+
+    hiddenSongs
+      ..clear()
+      ..addAll(mapOf(kHiddenSongs));
+    hiddenSingers
+      ..clear()
+      ..addAll(mapOf(kHiddenSingers));
+    excludedPlaylists
+      ..clear()
+      ..addAll([for (final e in (_json(kExcludedPlaylists, const [])['v'] as List? ?? const [])) e.toString()]);
+    pins
+      ..clear()
+      ..addAll(listOf(kPins));
+    folders
+      ..clear()
+      ..addAll(listOf(kFolders));
+    follows
+      ..clear()
+      ..addAll(mapOf(kFollows));
+  }
+
+  void _savePersonal(String key, Object value) {
+    _prefs.setString(key, jsonEncode(value));
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------- taste
+
+  static String singerKey(Song s) => (s.singerId?.isNotEmpty ?? false) ? s.singerId! : s.singer;
+
+  bool _stillOn(Map<String, dynamic>? e) {
+    if (e == null) return false;
+    final u = (e['u'] as num?)?.toInt() ?? 0;
+    return u == 0 || u > DateTime.now().millisecondsSinceEpoch;
+  }
+
+  bool isSongHidden(String id) => _stillOn(hiddenSongs[id]);
+  bool isSingerHidden(Song s) => _stillOn(hiddenSingers[singerKey(s)]) || _stillOn(hiddenSingers[s.singer]);
+
+  /// Left out of suggestions, mixes, inspiration and discovery.
+  bool isSuppressed(Song s) => isSongHidden(s.id) || isSingerHidden(s);
+
+  void hideSong(Song s, {Duration? forHowLong}) {
+    hiddenSongs[s.id] = {
+      't': s.title,
+      's': s.singer,
+      'u': forHowLong == null ? 0 : DateTime.now().add(forHowLong).millisecondsSinceEpoch,
+    };
+    _savePersonal(kHiddenSongs, hiddenSongs);
+  }
+
+  void hideSinger(Song s) {
+    hiddenSingers[singerKey(s)] = {'n': s.singer.split(' - ').first, 'u': 0};
+    _savePersonal(kHiddenSingers, hiddenSingers);
+  }
+
+  void unhideSong(String id) {
+    hiddenSongs.remove(id);
+    _savePersonal(kHiddenSongs, hiddenSongs);
+  }
+
+  void unhideSinger(String key) {
+    hiddenSingers.remove(key);
+    _savePersonal(kHiddenSingers, hiddenSingers);
+  }
+
+  /// Private session: nothing played counts for history or taste, for 6 hours.
+  bool get privateSession => (_prefs.getInt(_kPrivateUntil) ?? 0) > DateTime.now().millisecondsSinceEpoch;
+  DateTime? get privateUntil {
+    final u = _prefs.getInt(_kPrivateUntil) ?? 0;
+    return u > DateTime.now().millisecondsSinceEpoch ? DateTime.fromMillisecondsSinceEpoch(u) : null;
+  }
+
+  set privateSession(bool on) {
+    _prefs.setInt(_kPrivateUntil, on ? DateTime.now().add(const Duration(hours: 6)).millisecondsSinceEpoch : 0);
+    notifyListeners();
+  }
+
+  bool isExcluded(String playlistId) => excludedPlaylists.contains(playlistId);
+
+  void setExcluded(String playlistId, bool excluded) {
+    excluded ? excludedPlaylists.add(playlistId) : excludedPlaylists.remove(playlistId);
+    _savePersonal(kExcludedPlaylists, excludedPlaylists.toList());
+  }
+
+  // ---------------------------------------------------------------- pins
+
+  static const maxPins = 6;
+
+  bool isPinned(String kind, String id) => pins.any((p) => p['k'] == kind && p['id'] == id);
+
+  /// Pins or unpins; returns false when there are already [maxPins].
+  bool togglePin(String kind, String id, String title, {String? image}) {
+    final i = pins.indexWhere((p) => p['k'] == kind && p['id'] == id);
+    if (i >= 0) {
+      pins.removeAt(i);
+    } else {
+      if (pins.length >= maxPins) return false;
+      pins.add({'k': kind, 'id': id, 't': title, if (image != null) 'img': image});
+    }
+    _savePersonal(kPins, pins);
+    return true;
+  }
+
+  void reorderPins(int from, int to) {
+    if (from < 0 || from >= pins.length) return;
+    final p = pins.removeAt(from);
+    pins.insert(to.clamp(0, pins.length), p);
+    _savePersonal(kPins, pins);
+  }
+
+  // ---------------------------------------------------------------- folders
+
+  Map<String, dynamic>? folderOf(String playlistId) {
+    for (final f in folders) {
+      if ((f['p'] as List? ?? const []).contains(playlistId)) return f;
+    }
+    return null;
+  }
+
+  String createFolder(String name) {
+    final id = 'f${DateTime.now().millisecondsSinceEpoch}';
+    folders.add({'id': id, 'n': name, 'p': <String>[]});
+    _savePersonal(kFolders, folders);
+    return id;
+  }
+
+  void renameFolder(String id, String name) {
+    for (final f in folders) {
+      if (f['id'] == id) f['n'] = name;
+    }
+    _savePersonal(kFolders, folders);
+  }
+
+  /// Deletes the folder; its playlists stay, outside any folder.
+  void deleteFolder(String id) {
+    folders.removeWhere((f) => f['id'] == id);
+    _savePersonal(kFolders, folders);
+  }
+
+  /// Moves a playlist into [folderId], or out of every folder when null.
+  void movePlaylistToFolder(String playlistId, String? folderId) {
+    for (final f in folders) {
+      (f['p'] as List).remove(playlistId);
+    }
+    if (folderId != null) {
+      for (final f in folders) {
+        if (f['id'] == folderId) f['p'] = [...(f['p'] as List), playlistId];
+      }
+    }
+    _savePersonal(kFolders, folders);
+  }
+
+  // ---------------------------------------------------------------- followed singers
+
+  bool isFollowing(String key) => follows.containsKey(key);
+
+  void toggleFollow({required String key, required String name, String? singerId, String? image, List<String> knownSongIds = const []}) {
+    if (follows.remove(key) == null) {
+      follows[key] = {
+        'n': name,
+        if (singerId != null) 'id': singerId,
+        if (image != null) 'img': image,
+        'known': knownSongIds,
+        'fresh': <String>[],
+        'at': DateTime.now().millisecondsSinceEpoch,
+      };
+    }
+    _savePersonal(kFollows, follows);
+  }
+
+  /// Song ids new from followed singers, newest first, not yet seen.
+  List<String> get freshFromFollowed => [
+        for (final f in follows.values) ...[for (final id in (f['fresh'] as List? ?? const [])) id.toString()]
+      ];
+
+  /// After a catalogue update: songs by followed singers that weren't known
+  /// before become "new". Returns how many are new this time.
+  int updateFollowed(List<String> Function(String singerId) songIdsOf) {
+    var added = 0;
+    for (final f in follows.values) {
+      final id = f['id'] as String?;
+      if (id == null) continue;
+      final now = songIdsOf(id);
+      if (now.isEmpty) continue;
+      final known = {for (final k in (f['known'] as List? ?? const [])) k.toString()};
+      if (known.isEmpty) {
+        f['known'] = now; // first time: nothing is "new"
+        continue;
+      }
+      final fresh = [for (final s in now) if (!known.contains(s)) s];
+      if (fresh.isEmpty) continue;
+      added += fresh.length;
+      f['fresh'] = [...fresh, ...(f['fresh'] as List? ?? const [])].take(30).toList();
+      f['known'] = now;
+    }
+    if (added > 0) _savePersonal(kFollows, follows);
+    return added;
+  }
+
+  void markFreshSeen() {
+    var changed = false;
+    for (final f in follows.values) {
+      if ((f['fresh'] as List? ?? const []).isNotEmpty) {
+        f['fresh'] = <String>[];
+        changed = true;
+      }
+    }
+    if (changed) _savePersonal(kFollows, follows);
   }
 
   // ---------------------------------------------------------------- likes

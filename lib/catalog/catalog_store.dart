@@ -463,7 +463,7 @@ class CatalogStore extends ChangeNotifier {
     final scored = <MapEntry<int, double>>[];
     for (final i in pool) {
       final s = songs[i];
-      if (exclude.contains(s.id)) continue;
+      if (exclude.contains(s.id) || _hidden(s)) continue;
       var score = 0.0;
       for (final t in _songTags[i]) {
         final c = tagCounts[t];
@@ -487,6 +487,12 @@ class CatalogStore extends ChangeNotifier {
     }
     return out;
   }
+
+  // ---------------------------------------------------------------- taste filter
+
+  /// Songs the listener hid ("مش عاجبتني"): left out of every suggestion.
+  bool Function(Song)? suppressed;
+  bool _hidden(Song s) => suppressed?.call(s) ?? false;
 
   // ---------------------------------------------------------------- inspiration
 
@@ -549,7 +555,7 @@ class CatalogStore extends ChangeNotifier {
     final scored = <(Song, double)>[];
     for (final i in pool) {
       final s = songs[i];
-      if (s.id == seed.id) continue;
+      if (s.id == seed.id || _hidden(s)) continue;
       final isLiked = liked.contains(s.id);
       if (exclude.contains(s.id) && !isLiked) continue;
       var score = 0.0;

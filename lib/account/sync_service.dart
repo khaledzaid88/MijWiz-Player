@@ -52,6 +52,12 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     'eq_preset',
     'radio_pins',
     'downloads_wifi_only',
+    'taste_hidden_songs',
+    'taste_hidden_singers',
+    'taste_excluded_playlists',
+    'lib_pins',
+    'lib_folders',
+    'lib_follows',
   };
 
   static const _kMeta = 'sync_meta_v1';

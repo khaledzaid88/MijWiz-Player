@@ -55,7 +55,7 @@ Future<void> main() async {
   final sync = SyncService(onRemoteApplied: (keys) async {
     const libKeys = {
       SyncService.kLiked, SyncService.kRecent, SyncService.kPlaylists, SyncService.kCounts, SyncService.kHidden,
-      'autoplay_similar', 'fade_seconds', LibraryStore.kCrossfade,
+      'autoplay_similar', 'fade_seconds', LibraryStore.kCrossfade, ...LibraryStore.personalKeys,
     };
     if (keys.any(libKeys.contains)) await library.reload();
     if (keys.contains('theme_id')) await themeController.reload();
@@ -69,6 +69,7 @@ Future<void> main() async {
   unawaited(sync.init());
 
   handler.catalog = catalog;
+  catalog.suppressed = library.isSuppressed;
   handler.downloads = downloads;
   handler.radio = radio;
   // The last song and queue come back, paused, where they were.

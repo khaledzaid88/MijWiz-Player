@@ -6,6 +6,7 @@ import '../../data/download_store.dart';
 import '../../data/library_store.dart';
 import '../../data/models.dart';
 import '../../theme/themes.dart';
+import '../folders.dart';
 import '../song_actions.dart';
 import '../widgets/common.dart';
 import '../widgets/song_tile.dart';
@@ -126,6 +127,16 @@ class _SongListScreenState extends State<SongListScreen> {
             if (v == 'rename') {
               final name = await askForName(context, title: 'إعادة تسمية', initial: pl.name);
               if (name != null) library.renamePlaylist(pl.id, name);
+            } else if (v == 'exclude') {
+              final now = !library.isExcluded(pl.id);
+              library.setExcluded(pl.id, now);
+              showMessage(context, now ? 'هالقائمة ما رح تأثر على اقتراحاتك' : 'رجعت تأثر على اقتراحاتك');
+            } else if (v == 'pin') {
+              if (!library.togglePin('playlist', pl.id, pl.name)) {
+                showMessage(context, 'في ${LibraryStore.maxPins} مثبّتين. شيل واحد أول');
+              }
+            } else if (v == 'folder') {
+              await pickFolderFor(context, pl.id);
             } else if (v == 'delete') {
               final ok = await showDialog<bool>(
                 context: context,
@@ -144,9 +155,15 @@ class _SongListScreenState extends State<SongListScreen> {
               }
             }
           },
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'rename', child: Text('إعادة تسمية')),
-            PopupMenuItem(value: 'delete', child: Text('حذف القائمة')),
+          itemBuilder: (_) => [
+            const PopupMenuItem(value: 'rename', child: Text('إعادة تسمية')),
+            PopupMenuItem(
+                value: 'exclude',
+                child: Text(library.isExcluded(pl.id) ? 'رجّعها لذوقي' : 'استثناء من ذوقي')),
+            PopupMenuItem(
+                value: 'pin', child: Text(library.isPinned('playlist', pl.id) ? 'إلغاء التثبيت' : 'تثبيت فوق')),
+            const PopupMenuItem(value: 'folder', child: Text('نقل إلى مجلد')),
+            const PopupMenuItem(value: 'delete', child: Text('حذف القائمة')),
           ],
         ),
       if (widget.source == ListSource.recent && base.isNotEmpty)
@@ -169,8 +186,8 @@ class _SongListScreenState extends State<SongListScreen> {
               style: TextStyle(color: t.muted)),
         ),
         PlayShuffleRow(
-          onPlay: songs.isEmpty ? null : () => handler.playSongs(songs),
-          onShuffle: songs.isEmpty ? null : () => handler.playSongs(songs, shuffle: true),
+          onPlay: songs.isEmpty ? null : () => handler.playSongs(songs, fromPlaylist: pl?.id),
+          onShuffle: songs.isEmpty ? null : () => handler.playSongs(songs, shuffle: true, fromPlaylist: pl?.id),
           trailing: SortButton(
             value: _sort,
             onChanged: (s) => setState(() => _sort = s),
@@ -204,7 +221,7 @@ class _SongListScreenState extends State<SongListScreen> {
           key: ValueKey('pl-${songs[i].id}'),
           song: songs[i],
           playlistId: pl.id,
-          onTap: () => handler.playSongs(songs, startIndex: i),
+          onTap: () => handler.playSongs(songs, startIndex: i, fromPlaylist: pl.id),
         ),
       );
     } else {
@@ -215,7 +232,7 @@ class _SongListScreenState extends State<SongListScreen> {
           return SongTile(
             song: songs[i - 1],
             playlistId: pl?.id,
-            onTap: () => handler.playSongs(songs, startIndex: i - 1),
+            onTap: () => handler.playSongs(songs, startIndex: i - 1, fromPlaylist: pl?.id),
           );
         },
       );
