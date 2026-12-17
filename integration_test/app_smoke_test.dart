@@ -151,6 +151,10 @@ void main() {
       log.writeln(' - $e');
     }
     await File('${out.path}/log.txt').writeAsString(log.toString());
+    // ignore: avoid_print
+    print(log);
+    // The workflow copies the folder off the emulator once this appears.
     await File('${out.path}/done.txt').writeAsString('done');
-  });
+    await Future<void>.delayed(const Duration(seconds: 90));
+  }, timeout: const Timeout(Duration(minutes: 30)));
 }
