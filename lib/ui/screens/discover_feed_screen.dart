@@ -38,7 +38,7 @@ class _DiscoverFeedScreenState extends State<DiscoverFeedScreen> {
     final handler = context.read<MijwizAudioHandler>();
     if (handler.playbackState.value.playing) handler.pause();
     _songs = _build();
-    if (_songs.isNotEmpty) _playPage(0);
+    if (_songs.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _playPage(0));
   }
 
   List<Song> _build() {
@@ -58,6 +58,7 @@ class _DiscoverFeedScreenState extends State<DiscoverFeedScreen> {
   }
 
   Future<void> _playPage(int i) async {
+    if (!mounted) return;
     setState(() {
       _page = i;
       _failed = false;

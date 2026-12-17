@@ -29,10 +29,14 @@ class _AlarmScreenState extends State<AlarmScreen> {
   @override
   void initState() {
     super.initState();
-    AppChannel.getAlarm().then((a) => setState(() {
+    AppChannel.getAlarm().then((a) {
+      if (mounted) {
+        setState(() {
           _a = a;
           _loaded = true;
-        }));
+        });
+      }
+    });
   }
 
   Future<void> _set(Map<String, dynamic> m) async {
