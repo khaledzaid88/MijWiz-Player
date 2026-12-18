@@ -614,19 +614,41 @@ class CatalogStore extends ChangeNotifier {
       ..shuffle(rnd);
 
     // Variety: never the same singer twice in a row, at most two per ten.
+    // When only the same singers are left, more matches come from further
+    // down the list, one at a time (each song is looked at once at most, so
+    // this stays quick even with tens of thousands of matches).
+    String key(Song s) => s.singerId ?? s.singer;
     final out = <Song>[];
     final waiting = List.of(picks);
-    String key(Song s) => s.singerId ?? s.singer;
-    while (waiting.isNotEmpty && out.length < count) {
-      final window = out.length >= 9 ? out.sublist(out.length - 9) : out;
-      var i = waiting.indexWhere((s) =>
-          (out.isEmpty || key(out.last) != key(s)) && window.where((o) => key(o) == key(s)).length < 2);
+    final seen = <String>{for (final s in picks) s.id};
+    var next = 0; // position in [scored] for more matches
+    bool fits(Song s) {
+      if (out.isNotEmpty && key(out.last) == key(s)) return false;
+      var n = 0;
+      for (var j = max(0, out.length - 9); j < out.length; j++) {
+        if (key(out[j]) == key(s)) n++;
+      }
+      return n < 2;
+    }
+
+    while (out.length < count) {
+      var i = waiting.indexWhere(fits);
       if (i < 0) {
-        // Only the same singers are left: take more matches from further down.
-        final more = scored.map((e) => e.$1).where((s) => !out.contains(s) && !waiting.contains(s)).toList();
-        final j = more.indexWhere((s) => out.isEmpty || key(out.last) != key(s));
-        if (j < 0) break;
-        waiting.add(more[j]);
+        // Look further down for one that fits.
+        Song? found;
+        while (next < scored.length && found == null) {
+          final s = scored[next++].$1;
+          if (seen.add(s.id) && fits(s)) found = s;
+        }
+        if (found == null) {
+          // Nothing else fits (a singer's own songs): relax the rule.
+          i = waiting.indexWhere((s) => out.isEmpty || key(out.last) != key(s));
+          if (i < 0) i = waiting.isEmpty ? -1 : 0;
+          if (i < 0) break;
+          out.add(waiting.removeAt(i));
+          continue;
+        }
+        out.add(found);
         continue;
       }
       out.add(waiting.removeAt(i));
