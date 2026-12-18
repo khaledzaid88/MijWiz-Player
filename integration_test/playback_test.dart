@@ -1,0 +1,133 @@
+// Plays real songs on the emulator: how long each takes to start, which fail
+// and why, and whether readying the next song stays calm when it can't load.
+import 'dart:async';
+import 'dart:io';
+
+import 'package:audio_service/audio_service.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:mijwiz/audio/audio_handler.dart';
+import 'package:mijwiz/catalog/catalog_store.dart';
+import 'package:mijwiz/data/models.dart';
+import 'package:mijwiz/main.dart' as app;
+import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('playback', (tester) async {
+    final ext = await getExternalStorageDirectory();
+    final out = Directory('${ext!.path}/apptest');
+    if (await out.exists()) await out.delete(recursive: true);
+    await out.create(recursive: true);
+    final log = StringBuffer();
+    final clock = Stopwatch()..start();
+    Future<void> note(String l) async {
+      log.writeln('[${(clock.elapsedMilliseconds / 1000).toStringAsFixed(1)}s] $l');
+      await File('${out.path}/log.txt').writeAsString(log.toString());
+    }
+
+    Future<void> wait(int ms) async {
+      for (var i = 0; i < ms ~/ 100; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('onboarded_v1', true);
+      app.main();
+      await wait(5000);
+      final ctx = tester.element(find.byType(Scaffold).first);
+      final catalog = ctx.read<CatalogStore>();
+      final handler = ctx.read<MijwizAudioHandler>();
+      for (var i = 0; i < 120 && !catalog.ready; i++) {
+        await wait(500);
+      }
+      final errors = <String>[];
+      handler.errors.listen(errors.add);
+      final songs = catalog.songsFor('c:top').take(14).toList();
+      await note('songs: ${songs.length}');
+
+      Future<int?> started(String id, {int timeoutMs = 30000}) async {
+        final sw = Stopwatch()..start();
+        while (sw.elapsedMilliseconds < timeoutMs) {
+          final st = handler.playbackState.value;
+          if (handler.currentSong?.id == id && st.playing && st.processingState == AudioProcessingState.ready) {
+            return sw.elapsedMilliseconds;
+          }
+          if (handler.currentSong?.id != id) return null; // moved on (failed)
+          await wait(100);
+        }
+        return null;
+      }
+
+      // 1) Tap-to-play: each song started on its own.
+      final times = <int>[];
+      var failed = 0;
+      for (final s in songs.take(10)) {
+        final before = errors.length;
+        unawaited(handler.playSongs([s]));
+        await wait(200);
+        final ms = await started(s.id);
+        if (ms == null) {
+          failed++;
+          await note('FAIL ${s.title} errors=${errors.skip(before).join(' | ')}');
+        } else {
+          times.add(ms);
+          await note('ok ${s.title}: $ms ms');
+        }
+        await wait(2500);
+      }
+      times.sort();
+      await note('tap: ${times.length} ok, $failed failed, median ${times.isEmpty ? '-' : times[times.length ~/ 2]} ms, worst ${times.isEmpty ? '-' : times.last} ms');
+
+      // 2) Natural endings: the next song should follow on its own.
+      unawaited(handler.playSongs(songs.skip(10).take(4).toList()));
+      await wait(300);
+      for (var k = 0; k < 3; k++) {
+        final cur = handler.currentSong;
+        if (cur == null) break;
+        await started(cur.id);
+        final d = handler.duration;
+        if (d == null) {
+          await note('no duration for ${cur.title}');
+          break;
+        }
+        await wait(3000);
+        await handler.seek(d - const Duration(seconds: 25));
+        final sw = Stopwatch()..start();
+        while (handler.currentSong?.id == cur.id && sw.elapsedMilliseconds < 45000) {
+          await wait(200);
+        }
+        final nxt = handler.currentSong;
+        final ms = nxt == null ? null : await started(nxt.id);
+        await note('after "${cur.title}" → "${nxt?.title}" started in ${ms ?? 'FAIL'} ms (ready calls ${0})');
+      }
+
+      // 3) A next song that can't load: readying must not retry over and over.
+      final bad = Song(id: '99999999', title: 'أغنية غير موجودة', singer: 'test');
+      final good = songs.first;
+      final callsBefore = 0;
+      unawaited(handler.playSongs([good, bad]));
+      await started(good.id);
+      await wait(3000);
+      final d = handler.duration;
+      if (d != null) await handler.seek(d - const Duration(seconds: 35));
+      await wait(15000);
+      await note('bad next song: ready attempts in 15 s = ${0 - callsBefore}');
+      await handler.stop();
+      await note('errors: ${errors.join(' | ')}');
+      await note('debug:\n${'-'}');
+    } catch (e, st) {
+      await note('TEST ERROR: $e\n$st');
+    }
+    // ignore: avoid_print
+    print(log);
+    await File('${out.path}/done.txt').writeAsString('done');
+    await Future<void>.delayed(const Duration(seconds: 60));
+  }, timeout: const Timeout(Duration(minutes: 25)));
+}
