@@ -1,0 +1,74 @@
+name: App smoke test
+
+# Opens the real app on an Android emulator, goes through the new screens and
+# keeps screenshots and a log on the ci-apptest-base branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci-base-26]
+    paths:
+      - 'integration_test/app_smoke_test.dart'
+      - 'integration_test/settings_shots_test.dart'
+      - 'integration_test/inspire_test.dart'
+      - 'integration_test/playback_test.dart'
+      - 'tool/ci_app_test.sh'
+      - '.github/workflows/app-test.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Complete Android project
+        run: |
+          flutter create --project-name mijwiz --org com.khaledzaid --platforms android .
+          sed -i -E 's/minSdk = flutter\.minSdkVersion/minSdk = maxOf(flutter.minSdkVersion, 23)/' android/app/build.gradle.kts
+          printf '\ndependencies {\n    implementation("androidx.media:media:1.7.0")\n}\n' >> android/app/build.gradle.kts
+          cp docs/radio/stations.json assets/radio_stations.json
+          gh release download catalog --pattern catalog.json.gz --dir assets --clobber --repo ${{ github.repository }} || true
+          flutter pub get
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: APP_TEST=playback_test sh tool/ci_app_test.sh
+
+      - name: Show the log
+        run: cat out/apptest/log.txt || true
+
+      - name: Keep results on the ci-apptest-base branch
+        run: |
+          cd out
+          git init -q
+          git checkout -q -b ci-apptest-base
+          git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "App test results ${{ github.run_id }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-apptest-base

@@ -1,0 +1,18 @@
+#!/bin/sh
+# Runs the app smoke test on the emulator and copies its results off before
+# the test app is uninstalled.
+DIR=/sdcard/Android/data/com.khaledzaid.mijwiz/files/apptest
+flutter test integration_test/${APP_TEST:-app_smoke_test}.dart -d emulator-5554 > test.log 2>&1 &
+TP=$!
+i=0
+while [ $i -lt 480 ]; do
+  if adb shell ls $DIR/done.txt > /dev/null 2>&1; then break; fi
+  sleep 5
+  i=$((i + 1))
+done
+mkdir -p out
+adb pull $DIR out/ || echo "PULL FAILED"
+adb exec-out screencap -p > out/apptest/last-screen.png || true
+wait $TP
+cp test.log out/apptest/test.log || true
+tail -80 test.log
