@@ -133,6 +133,20 @@ void main() {
       if (d != null) await handler.seek(d - const Duration(seconds: 35));
       await wait(15000);
       await note('bad next song: ready attempts in 15 s = ${handler.debugReadyCalls - callsBefore}');
+      // 4) A song from «استمعت مؤخراً» whose kept link no longer works.
+      final real = songs[3];
+      final stale = Song(
+        id: real.id,
+        title: real.title,
+        singer: real.singer,
+        singerId: real.singerId,
+        audioUrl: 'https://www.albumaty.com/old/${real.id}.mp3',
+      );
+      final before4 = errors.length;
+      unawaited(handler.playSongs([stale]));
+      await wait(300);
+      final ms4 = await started(real.id, timeoutMs: 40000);
+      await note('old kept link: ${ms4 == null ? 'FAIL' : 'played in $ms4 ms'} errors=${errors.skip(before4).join(' | ')}');
       await handler.stop();
       await note('errors: ${errors.join(' | ')}');
       await note('debug:\n${handler.debugLog.join('\n')}');

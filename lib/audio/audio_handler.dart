@@ -656,21 +656,57 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
         resolved = song;
         mediaItem.add(toMediaItem(song));
         await _player.setAudioSource(AudioSource.uri(Uri.parse(song.audioUrl!), tag: song.id));
-      } else if (local != null) {
-        // Downloaded (or loaded ahead): plays from the phone, no internet needed.
-        resolved = song;
-        await _player.setAudioSource(AudioSource.file(local, tag: song.id));
       } else {
-        resolved = await api.resolveSong(song);
-        if (token != _loadToken) return;
-        _songs[i] = resolved;
-        final ui = _unshuffled?.indexOf(resolved) ?? -1;
-        if (ui >= 0) _unshuffled![ui] = resolved;
-        mediaItem.add(toMediaItem(resolved));
-        _publishQueue();
-        await _player.setAudioSource(
-          AudioSource.uri(Uri.parse(resolved.audioUrl!), headers: CatalogApi.audioHeaders, tag: resolved.id),
-        );
+        var played = false;
+        resolved = song;
+        if (local != null) {
+          // Downloaded (or loaded ahead): plays from the phone, no internet needed.
+          try {
+            await _player.setAudioSource(AudioSource.file(local, tag: song.id));
+            played = true;
+          } on PlayerInterruptedException {
+            rethrow;
+          } catch (e) {
+            if (token != _loadToken) return;
+            _debug('file failed ${song.id}: $e');
+            // A broken copy loaded ahead: drop it and play from the internet.
+            if (downloads?.pathOf(song.id) == null) {
+              try {
+                await File(local).delete();
+              } catch (_) {}
+            }
+          }
+        }
+        if (!played) {
+          Future<void> load(Song r) async {
+            _songs[i] = r;
+            final ui = _unshuffled?.indexOf(r) ?? -1;
+            if (ui >= 0) _unshuffled![ui] = r;
+            mediaItem.add(toMediaItem(r));
+            _publishQueue();
+            await _player.setAudioSource(
+              AudioSource.uri(Uri.parse(r.audioUrl!), headers: CatalogApi.audioHeaders, tag: r.id),
+            );
+          }
+
+          final hadLink = song.audioUrl != null;
+          try {
+            resolved = await api.resolveSong(song);
+            if (token != _loadToken) return;
+            await load(resolved);
+          } on PlayerInterruptedException {
+            rethrow;
+          } catch (e) {
+            if (token != _loadToken) return;
+            _debug('load failed ${song.id}${hadLink ? ' (kept link)' : ''}: $e');
+            // The link kept with the song (in recent, liked or a playlist) may
+            // be old: read the song page again and try once more.
+            resolved = await api.resolveSong(song, fresh: true);
+            if (token != _loadToken) return;
+            _debug('fresh link ${song.id}: ${resolved.audioUrl != song.audioUrl ? 'changed' : 'same'}');
+            await load(resolved);
+          }
+        }
       }
       if (token != _loadToken) return;
       final resume = _resumeAt;

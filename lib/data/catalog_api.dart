@@ -571,11 +571,16 @@ class CatalogApi {
   }
 
   /// Fills in the MP3 link (and better details) from the song's own page.
-  Future<Song> resolveSong(Song song) async {
-    if (song.audioUrl != null && song.audioUrl!.isNotEmpty) return song;
-    final cached = _songIndex[song.id];
-    if (cached?.audioUrl != null) return song.merge(cached!);
-    final body = await _getPage('/song/${song.id}.html', maxAge: const Duration(days: 60));
+  /// The song's audio link. With [fresh], the link kept with the song (in
+  /// recent, liked or a playlist) is ignored and the song page is read again,
+  /// for when an old link stopped working.
+  Future<Song> resolveSong(Song song, {bool fresh = false}) async {
+    if (!fresh) {
+      if (song.audioUrl != null && song.audioUrl!.isNotEmpty) return song;
+      final cached = _songIndex[song.id];
+      if (cached?.audioUrl != null) return song.merge(cached!);
+    }
+    final body = await _getPage('/song/${song.id}.html', maxAge: const Duration(days: 60), refresh: fresh);
     final doc = html_parser.parse(body);
     var audio = _meta(doc, 'og:audio') ?? _meta(doc, 'og:audio:url') ?? _meta(doc, 'og:audio:secure_url');
     audio ??= doc.querySelector('audio source')?.attributes['src'] ?? doc.querySelector('audio')?.attributes['src'];
