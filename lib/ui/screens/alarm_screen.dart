@@ -97,15 +97,29 @@ class _AlarmScreenState extends State<AlarmScreen> {
         const SizedBox(height: 8),
         Text('الأيام', style: TextStyle(color: t.muted)),
         const SizedBox(height: 6),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Row(children: [
           for (var i = 0; i < 7; i++)
-            Tooltip(
-              message: _dayNames[i],
-              child: ChoiceChip(
-                label: Text(_days[i]),
-                selected: (days >> i) & 1 == 1,
-                showCheckmark: false,
-                onSelected: (_) => _set({'days': days ^ (1 << i), 'on': true}),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: AspectRatio(
+                  aspectRatio: 1,
+                  child: Material(
+                    color: (days >> i) & 1 == 1 ? t.accent : t.surface,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () => _set({'days': days ^ (1 << i), 'on': true}),
+                      child: Center(
+                        child: Text(_days[i],
+                            semanticsLabel: _dayNames[i],
+                            style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: (days >> i) & 1 == 1 ? Colors.black : t.text)),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
         ]),

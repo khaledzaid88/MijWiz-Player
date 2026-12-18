@@ -85,8 +85,10 @@ class Discovery {
     final waiting = List.of(picks);
     String key(Song s) => s.singerId ?? s.singer;
     while (waiting.isNotEmpty && out.length < count) {
-      final i = waiting.indexWhere(
+      var i = waiting.indexWhere(
           (s) => (per[key(s)] ?? 0) < perSinger && (out.isEmpty || key(out.last) != key(s)));
+      // Only one singer left (a list of one singer's songs): allow it twice in a row.
+      if (i < 0) i = waiting.indexWhere((s) => (per[key(s)] ?? 0) < perSinger);
       if (i < 0) break;
       final s = waiting.removeAt(i);
       per[key(s)] = (per[key(s)] ?? 0) + 1;

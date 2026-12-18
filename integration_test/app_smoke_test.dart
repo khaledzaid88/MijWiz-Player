@@ -1,10 +1,12 @@
 // Opens the real app on an Android emulator, walks through the new screens of
 // 2.6 and keeps screenshots and a log (see .github/workflows/app-test.yml).
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:mijwiz/audio/audio_handler.dart';
 import 'package:mijwiz/catalog/catalog_store.dart';
 import 'package:mijwiz/catalog/discovery.dart';
 import 'package:mijwiz/data/library_store.dart';
@@ -105,6 +107,13 @@ void main() {
       log.writeln('smart picks: ${picks.map((s) => s.title).join(' | ')}');
       await note('discovery done');
       await settle(2000);
+      // The test build is numbered 1.0, so the app offers the latest release.
+      for (final later in ['لاحقاً', 'لاحقا']) {
+        if (find.text(later).evaluate().isNotEmpty) {
+          await tester.tap(find.text(later).first);
+          await settle(1000);
+        }
+      }
       await shot('home');
       await note('home shot');
       await tester.dragFrom(const Offset(200, 600), const Offset(0, -500));
@@ -137,9 +146,16 @@ void main() {
       await open(const AlarmScreen(), 'alarm');
       await open(const CarSettingsScreen(), 'car-settings');
       await open(const TasteScreen(), 'taste');
+      if (mixes.isNotEmpty) {
+        final handler = ctx.read<MijwizAudioHandler>();
+        unawaited(handler.playSongs(mixes.first.songs));
+        await settle(5000);
+        await note('playing: ${handler.currentSong?.title} ${handler.playbackState.value.processingState}');
+        await shot('home-playing');
+      }
       await open(const CarModeScreen(), 'car-mode');
-      await tester.binding.setSurfaceSize(const Size(1000, 700));
-      await settle(1500);
+      await tester.binding.setSurfaceSize(const Size(1000, 640));
+      await settle(2500);
       await shot('wide');
       await tester.binding.setSurfaceSize(null);
     } catch (e, st) {

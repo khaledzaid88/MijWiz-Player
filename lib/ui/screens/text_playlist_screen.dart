@@ -97,9 +97,12 @@ class _TextPlaylistScreenState extends State<TextPlaylistScreen> {
           PlayShuffleRow(
             onPlay: () => handler.playSongs(list.songs),
             onShuffle: () => handler.playSongs(list.songs, shuffle: true),
-            trailing: TextButton.icon(
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
               icon: const Icon(Icons.playlist_add),
-              label: const Text('احفظها'),
+              label: Text('احفظها بمكتبتك (${list.songs.length} أغنية)'),
               onPressed: () {
                 final lib = context.read<LibraryStore>();
                 final p = lib.createPlaylist(list.title);

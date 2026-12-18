@@ -109,14 +109,18 @@ class _DiscoverFeedScreenState extends State<DiscoverFeedScreen> {
             ),
             SafeArea(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 40, 24, 24),
+                padding: const EdgeInsets.fromLTRB(24, 40, 24, 12),
                 child: Column(children: [
                   const Spacer(),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(18),
-                    child: Artwork(url: catalog.imageForSong(s), size: 260, radius: 18, label: s.title),
+                    child: Artwork(
+                        url: catalog.imageForSong(s),
+                        size: (MediaQuery.sizeOf(context).height * 0.32).clamp(150.0, 280.0),
+                        radius: 18,
+                        label: s.title),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 16),
                   Text(s.title,
                       textAlign: TextAlign.center,
                       maxLines: 2,
@@ -155,7 +159,7 @@ class _DiscoverFeedScreenState extends State<DiscoverFeedScreen> {
                       },
                     ),
                   ]),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 10),
                   Icon(Icons.keyboard_arrow_up, color: t.muted),
                   Text('اسحب للأعلى', style: TextStyle(color: t.muted, fontSize: 12)),
                 ]),
