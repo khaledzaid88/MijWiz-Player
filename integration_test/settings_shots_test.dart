@@ -36,19 +36,19 @@ void main() {
           await settle(1000);
         }
       }
-      // Phone size like a real one (≈ 412 × 915), not the tiny emulator.
-      await tester.binding.setSurfaceSize(const Size(412, 915));
       Navigator.of(tester.element(find.byType(Scaffold).first), rootNavigator: true)
           .push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
       await settle(2500);
-      final scroll = find.byType(Scrollable).last;
-      for (var i = 1; i <= 12; i++) {
+      final scroll = find
+          .byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down)
+          .last;
+      for (var i = 1; i <= 20; i++) {
         final bytes = await binding.takeScreenshot('s$i');
         await File('${out.path}/settings-${i.toString().padLeft(2, '0')}.png').writeAsBytes(bytes);
         final pos = tester.state<ScrollableState>(scroll).position;
         log.writeln('shot $i at ${pos.pixels.round()} of ${pos.maxScrollExtent.round()}');
         if (pos.pixels >= pos.maxScrollExtent) break;
-        pos.jumpTo((pos.pixels + 700).clamp(0, pos.maxScrollExtent));
+        pos.jumpTo((pos.pixels + 480).clamp(0, pos.maxScrollExtent));
         await settle(900);
       }
     } catch (e, st) {
