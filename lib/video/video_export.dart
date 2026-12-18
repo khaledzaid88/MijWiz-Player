@@ -87,7 +87,7 @@ class VideoExporter {
     if (await f.exists() && await f.length() > 64 * 1024) return f.path;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
     try {
-      final r = await api.resolveSong(song);
+      final r = await api.resolveWorking(song);
       final url = r.audioUrl;
       if (url == null) return null;
       final req = await client.getUrl(Uri.parse(url));

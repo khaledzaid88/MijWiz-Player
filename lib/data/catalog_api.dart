@@ -571,6 +571,36 @@ class CatalogApi {
   }
 
   /// Fills in the MP3 link (and better details) from the song's own page.
+  /// Like [resolveSong], but makes sure the link still answers. Old links
+  /// (kept with recent, liked and playlist songs, or from a song page read
+  /// weeks ago) can stop working when the site moves its files; then the
+  /// song page is read again for the new link.
+  Future<Song> resolveWorking(Song song) async {
+    final r = await resolveSong(song);
+    final url = r.audioUrl;
+    if (url == null) return resolveSong(song, fresh: true);
+    final status = await _linkStatus(url);
+    if (status == null || status == 200 || status == 206) return r; // fine, or no way to tell (offline)
+    return resolveSong(song, fresh: true);
+  }
+
+  /// The HTTP status for the first bytes of [url], or null if unreachable.
+  Future<int?> _linkStatus(String url) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final req = await client.getUrl(Uri.parse(url)).timeout(const Duration(seconds: 10));
+      audioHeaders.forEach(req.headers.set);
+      req.headers.set(HttpHeaders.rangeHeader, 'bytes=0-1');
+      final res = await req.close().timeout(const Duration(seconds: 10));
+      await res.drain<void>().catchError((_) {});
+      return res.statusCode;
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
   /// The song's audio link. With [fresh], the link kept with the song (in
   /// recent, liked or a playlist) is ignored and the song page is read again,
   /// for when an old link stopped working.

@@ -9,7 +9,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:mijwiz/audio/audio_handler.dart';
 import 'package:mijwiz/catalog/catalog_store.dart';
+import 'package:mijwiz/data/catalog_api.dart';
+import 'package:mijwiz/data/download_store.dart';
 import 'package:mijwiz/data/models.dart';
+import 'package:mijwiz/discover/clip_player.dart';
 import 'package:mijwiz/main.dart' as app;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
@@ -148,6 +151,21 @@ void main() {
       final ms4 = await started(real.id, timeoutMs: 40000);
       await note('old kept link: ${ms4 == null ? 'FAIL' : 'played in $ms4 ms'} errors=${errors.skip(before4).join(' | ')}');
       await handler.stop();
+
+      // 5) «احزر الأغنية» / «اكتشف بالسحب» clips with an old kept link.
+      final clip = ClipPlayer(ctx.read<CatalogApi>(), ctx.read<DownloadStore>());
+      final sw5 = Stopwatch()..start();
+      final ok5 = await clip.play(stale, length: const Duration(seconds: 8));
+      await wait(1500);
+      await note('clip with old link: ${ok5 ? 'played' : 'FAIL'} in ${sw5.elapsedMilliseconds} ms, playing=${clip.player.playing}');
+      await clip.dispose();
+      final s6 = Song(id: songs[6].id, title: songs[6].title, singer: songs[6].singer, audioUrl: 'https://www.albumaty.com/old/x.mp3');
+      final clip2 = ClipPlayer(ctx.read<CatalogApi>(), ctx.read<DownloadStore>());
+      final ok6 = await clip2.play(s6, length: const Duration(seconds: 8));
+      await note('second clip with old link: ${ok6 ? 'played' : 'FAIL'}');
+      await clip2.dispose();
+      final w = await ctx.read<CatalogApi>().resolveWorking(Song(id: songs[7].id, title: songs[7].title, singer: songs[7].singer, audioUrl: 'https://www.albumaty.com/old/y.mp3'));
+      await note('resolveWorking: ${w.audioUrl?.contains('/old/') == true ? 'still old' : 'new link'}');
       await note('errors: ${errors.join(' | ')}');
       await note('debug:\n${handler.debugLog.join('\n')}');
     } catch (e, st) {

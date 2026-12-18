@@ -806,7 +806,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     File? part;
     try {
       final dir = await _aheadDirectory();
-      final r = await api.resolveSong(song);
+      final r = await api.resolveWorking(song);
       if (i < _songs.length && _songs[i].id == r.id) _songs[i] = r;
       final url = r.audioUrl;
       if (url == null) return;
@@ -1214,7 +1214,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       if (local != null) {
         src = AudioSource.file(local, tag: song.id);
       } else {
-        final r = song.audioUrl != null ? song : await api.resolveSong(song);
+        final r = await api.resolveWorking(song);
         if (token != _readyToken || i >= _songs.length || _songs[i].id != song.id) return;
         _songs[i] = r;
         src = AudioSource.uri(Uri.parse(r.audioUrl!), headers: CatalogApi.audioHeaders, tag: r.id);

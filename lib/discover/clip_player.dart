@@ -29,10 +29,21 @@ class ClipPlayer {
       if (local != null) {
         total = await player.setFilePath(local);
       } else {
-        final r = song.audioUrl != null ? song : await api.resolveSong(song);
-        if (token != _token) return false;
-        total = await player.setAudioSource(
+        Future<Duration?> load(Song r) => player.setAudioSource(
             AudioSource.uri(Uri.parse(r.audioUrl!), headers: CatalogApi.audioHeaders, tag: r.id));
+        try {
+          final r = await api.resolveSong(song);
+          if (token != _token) return false;
+          total = await load(r);
+        } on PlayerInterruptedException {
+          return false;
+        } catch (_) {
+          // An old link: read the song page again and try once more.
+          if (token != _token) return false;
+          final r = await api.resolveSong(song, fresh: true);
+          if (token != _token) return false;
+          total = await load(r);
+        }
       }
       if (token != _token) return false;
       final d = total ?? Duration(seconds: song.durationSec ?? 200);

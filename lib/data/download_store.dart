@@ -156,7 +156,7 @@ class DownloadStore extends ChangeNotifier {
   Future<void> _download(Song song) async {
     final dir = _dir;
     if (dir == null) throw StateError('no storage');
-    final resolved = await api.resolveSong(song);
+    final resolved = await api.resolveWorking(song);
     final url = resolved.audioUrl;
     if (url == null) throw StateError('no link');
     final client = http.Client();
