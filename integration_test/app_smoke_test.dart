@@ -116,7 +116,11 @@ void main() {
       }
       await shot('home');
       await note('home shot');
-      await tester.dragFrom(const Offset(200, 600), const Offset(0, -500));
+      await tester.dragFrom(const Offset(160, 500), const Offset(0, -420));
+      await shot('home-2');
+      await tester.dragFrom(const Offset(160, 500), const Offset(0, -420));
+      await shot('home-3');
+      await tester.dragFrom(const Offset(160, 500), const Offset(0, -1600));
       await shot('home-scrolled');
 
       Future<void> open(Widget page, String name, {Future<void> Function()? then}) async {
