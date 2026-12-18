@@ -156,6 +156,9 @@ void main() {
         await settle(5000);
         await note('playing: ${handler.currentSong?.title} ${handler.playbackState.value.processingState}');
         await shot('home-playing');
+        // With a song on, the quiz and the swipe feed hide the mini player.
+        await open(const QuizScreen(), 'quiz-while-playing');
+        await shot('back-from-quiz');
       }
       await open(const CarModeScreen(), 'car-mode');
       await tester.binding.setSurfaceSize(const Size(1000, 640));
