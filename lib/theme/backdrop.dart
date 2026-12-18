@@ -42,7 +42,8 @@ class ThemeBackdrop extends StatelessWidget {
             child: RepaintBoundary(child: CustomPaint(painter: MotifPainter(t))),
           ),
           if (t.id == 'holiday' && !still) const IgnorePointer(child: RepaintBoundary(child: Snowfall())),
-          child,
+          // Tap ripples of list rows paint here, above the colour.
+          Material(type: MaterialType.transparency, child: child),
         ],
       ),
     );
