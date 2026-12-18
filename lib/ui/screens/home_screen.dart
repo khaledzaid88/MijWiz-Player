@@ -127,14 +127,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-              const RadioRow(),
               const PinnedGrid(padding: EdgeInsets.fromLTRB(16, 10, 16, 0)),
-              const ForYouSection(),
             ];
-
+            Widget? recentRow;
             if (library.recent.isNotEmpty) {
               final recent = library.recent.take(12).toList();
-              children.addAll([
+              recentRow = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 SectionHeader('استمعت مؤخراً',
                     actionLabel: 'الكل',
                     onAction: () => Navigator.of(context)
@@ -154,13 +152,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ]);
             }
+            // «لك» first: daylist, recent, mixes, weekly, new from followed.
+            children.add(ForYouSection(recent: recentRow));
+            children.add(const RadioRow());
 
             final catalog = context.watch<CatalogStore>();
             if (catalog.ready) {
               final trending = catalog.songsFor('c:trending').take(8).toList();
               children.addAll([
-                const SectionHeader('اكتشف حسب المزاج'),
-                const CategoryRow(dimension: Dimension.mood),
                 if (trending.isNotEmpty) ...[
                   SectionHeader('الرائج الآن',
                       actionLabel: 'عرض الكل',
@@ -264,10 +263,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
             if (catalog.ready) {
               children.addAll([
-                const SectionHeader('حسب اللهجة'),
-                const CategoryRow(dimension: Dimension.region),
-                const SectionHeader('حسب الزمن'),
-                const CategoryRow(dimension: Dimension.era),
+                const SectionHeader('تصفّح'),
+                const BrowseTabs(),
                 const SizedBox(height: 24),
               ]);
             } else {

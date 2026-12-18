@@ -191,3 +191,48 @@ class CategoryRow extends StatelessWidget {
     );
   }
 }
+
+/// One «تصفّح» section: mood, dialect, era and style behind small tabs.
+class BrowseTabs extends StatefulWidget {
+  const BrowseTabs({super.key});
+
+  @override
+  State<BrowseTabs> createState() => _BrowseTabsState();
+}
+
+class _BrowseTabsState extends State<BrowseTabs> {
+  static const _tabs = <(Dimension, String)>[
+    (Dimension.mood, 'المزاج'),
+    (Dimension.region, 'اللهجة'),
+    (Dimension.era, 'الزمن'),
+    (Dimension.style, 'النوع'),
+  ];
+  Dimension _dim = Dimension.mood;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(
+        height: 40,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          children: [
+            for (final (d, label) in _tabs)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: ChoiceChip(
+                  label: Text(label),
+                  selected: _dim == d,
+                  showCheckmark: false,
+                  onSelected: (_) => setState(() => _dim = d),
+                ),
+              ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 8),
+      CategoryRow(key: ValueKey(_dim), dimension: _dim),
+    ]);
+  }
+}

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 
+import '../../audio/audio_handler.dart';
 import '../../data/download_store.dart';
 import '../../data/library_store.dart';
 import 'equalizer_screen.dart';
@@ -274,10 +276,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Text('الإصدار ${context.watch<Updater>().currentLabel}',
                 style: TextStyle(color: t.muted, fontSize: 12)),
           ),
+          Center(
+            child: TextButton.icon(
+              icon: const Icon(Icons.bug_report_outlined, size: 18),
+              label: const Text('سجل مشاكل التشغيل'),
+              onPressed: () => _showPlaybackLog(context),
+            ),
+          ),
         ],
       ),
     );
   }
+}
+
+/// What went wrong while playing (since the app opened), to copy and send.
+void _showPlaybackLog(BuildContext context) {
+  final log = context.read<MijwizAudioHandler>().debugLog;
+  final text = log.isEmpty ? 'ما في مشاكل مسجّلة من وقت ما فتحت التطبيق.' : log.join('\n');
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('سجل مشاكل التشغيل'),
+      content: SingleChildScrollView(
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: SelectableText(text, style: const TextStyle(fontSize: 12)),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+        FilledButton.icon(
+          icon: const Icon(Icons.copy, size: 18),
+          label: const Text('نسخ'),
+          onPressed: () {
+            Clipboard.setData(ClipboardData(text: text));
+            Navigator.pop(ctx);
+            showMessage(context, 'انتسخ السجل');
+          },
+        ),
+      ],
+    ),
+  );
 }
 
 /// Save, send or restore a backup file of the listener's own data.

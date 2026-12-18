@@ -13,6 +13,7 @@ import '../../theme/themes.dart';
 import '../widgets/artwork.dart';
 import '../widgets/browse_tiles.dart';
 import '../widgets/common.dart';
+import '../widgets/made_lists.dart';
 import '../widgets/song_tile.dart';
 import 'home_screen.dart';
 import 'singer_screen.dart';
@@ -126,6 +127,7 @@ class _SearchScreenState extends State<SearchScreen> {
             child: _query.isEmpty
                 ? ListView(
                     children: [
+                      const DiscoverTools(),
                       if (context.watch<CatalogStore>().ready)
                         const BrowseSections()
                       else ...[
