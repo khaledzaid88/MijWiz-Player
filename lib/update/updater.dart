@@ -72,11 +72,14 @@ class Updater extends ChangeNotifier {
   /// The version this install was before, when MijWiz has just been updated.
   String? updatedFrom;
 
-  /// "2.0", or the build number for old "1.0.<build>" versions.
-  String get currentLabel => currentVersion.split('.').length >= 3 ? '$currentBuild' : currentVersion;
+  /// Old versions were named "1.0.<build>"; newer ones "2.0", "2.6.1"…
+  static bool _oldScheme(String v) => v.startsWith('1.0.');
 
-  /// The x.x version (null for old "1.0.<build>" versions).
-  String? get currentShortVersion => currentVersion.split('.').length >= 3 ? null : currentVersion;
+  /// "2.6.1", or the build number for old "1.0.<build>" versions.
+  String get currentLabel => _oldScheme(currentVersion) ? '$currentBuild' : currentVersion;
+
+  /// The version people see (null for old "1.0.<build>" versions).
+  String? get currentShortVersion => _oldScheme(currentVersion) ? null : currentVersion;
 
   late SharedPreferences _prefs;
   String? _token;
@@ -101,7 +104,7 @@ class Updater extends ChangeNotifier {
       // in per-chip APKs (arm64 → +2000).
       final code = int.tryParse(info.buildNumber) ?? 0;
       final parts = info.version.split('.');
-      currentBuild = (parts.length >= 3 ? int.tryParse(parts.last) : null) ?? (code % 1000);
+      currentBuild = (_oldScheme(info.version) && parts.length >= 3 ? int.tryParse(parts.last) : null) ?? (code % 1000);
     } catch (_) {}
     final last = _prefs.getString(_kLastRun);
     if (currentVersion.isNotEmpty && last != currentVersion) {
