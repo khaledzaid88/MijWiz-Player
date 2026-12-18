@@ -2,7 +2,7 @@
 # Runs the app smoke test on the emulator and copies its results off before
 # the test app is uninstalled.
 DIR=/sdcard/Android/data/com.khaledzaid.mijwiz/files/apptest
-flutter test integration_test/app_smoke_test.dart -d emulator-5554 > test.log 2>&1 &
+flutter test integration_test/${APP_TEST:-app_smoke_test}.dart -d emulator-5554 > test.log 2>&1 &
 TP=$!
 i=0
 while [ $i -lt 480 ]; do
