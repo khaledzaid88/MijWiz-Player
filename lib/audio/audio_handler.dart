@@ -126,6 +126,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
           if (cur()) _broadcast();
         },
         onError: (Object e, StackTrace st) {
+          _debug('player ${identical(p, _pA) ? 'A' : 'B'}${cur() ? '' : ' (standby)'}: $e');
           if (!cur()) return;
           _errors.add('حدث خطأ أثناء التشغيل');
           _broadcast();
@@ -696,6 +697,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
         unawaited(_prefetch(i + 1));
       }
     } catch (e) {
+      _debug('load failed ${song.id}: $e');
       if (token != _loadToken) return;
       _loading = false;
       if (song.isRadio) {
@@ -1108,7 +1110,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       i == _readyIndex &&
       i < _songs.length &&
       _songs[i].id == _readyId &&
-      _standby.processingState == ProcessingState.ready;
+      (_standby.processingState == ProcessingState.ready || _standby.processingState == ProcessingState.buffering);
 
   void _dropStandby() {
     _readyToken++;
@@ -1138,7 +1140,17 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     final remaining = d - pos;
     final next = _index + 1;
     if (next >= _songs.length || _songs[next].isRadio) return;
-    if (!_readying && (_readyIndex != next || _songs[next].id != _readyId) && _fadingAway == null && remaining < const Duration(seconds: 40)) {
+    // Ready the next song near the end: once this one is fully loaded (so the
+    // two don't share the connection), or in the last 20 s anyway. A song that
+    // failed to get ready isn't tried again for a while: it loads the usual
+    // way when its turn comes.
+    final fullyLoaded = _player.bufferedPosition >= d - const Duration(seconds: 2);
+    if (!_readying &&
+        (_readyIndex != next || _songs[next].id != _readyId) &&
+        _fadingAway == null &&
+        remaining < const Duration(seconds: 40) &&
+        (fullyLoaded || remaining < const Duration(seconds: 20)) &&
+        !_readyFailedRecently(_songs[next].id)) {
       unawaited(_getReady(next));
     }
     final fade = library.fadeSeconds;
@@ -1155,6 +1167,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
   }
 
   Future<void> _getReady(int i) async {
+    debugReadyCalls++;
     final song = _songs[i];
     final token = ++_readyToken;
     _readying = true;
@@ -1179,11 +1192,29 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       }
       _readyIndex = i;
       _readyId = song.id;
-    } catch (_) {
+    } catch (e) {
       // Not ready: the song will load the usual way when its turn comes.
+      _readyFailId = song.id;
+      _readyFailAt = DateTime.now();
+      _debug('ready failed ${song.id}: $e');
     } finally {
       if (token == _readyToken) _readying = false;
     }
+  }
+
+  String? _readyFailId;
+  DateTime? _readyFailAt;
+
+  bool _readyFailedRecently(String id) =>
+      _readyFailId == id && _readyFailAt != null && DateTime.now().difference(_readyFailAt!) < const Duration(minutes: 2);
+
+  /// The last few problems, for checking (kept in memory only).
+  final List<String> debugLog = [];
+  int debugReadyCalls = 0;
+
+  void _debug(String line) {
+    debugLog.add('${DateTime.now().toIso8601String().substring(11, 19)} $line');
+    if (debugLog.length > 60) debugLog.removeAt(0);
   }
 
   bool _handingOff = false;
