@@ -15,6 +15,7 @@ import '../../theme/themes.dart';
 import '../song_actions.dart';
 import '../widgets/artwork.dart';
 import '../widgets/common.dart';
+import '../widgets/mini_player.dart';
 
 /// «اكتشف بالسحب»: 20-second parts of songs you haven't heard, close to your
 /// taste; swipe up for the next. Like it, add it, or play it whole.
@@ -25,7 +26,7 @@ class DiscoverFeedScreen extends StatefulWidget {
   State<DiscoverFeedScreen> createState() => _DiscoverFeedScreenState();
 }
 
-class _DiscoverFeedScreenState extends State<DiscoverFeedScreen> {
+class _DiscoverFeedScreenState extends State<DiscoverFeedScreen> with HidesMiniPlayer {
   late final ClipPlayer _clip;
   List<Song> _songs = const [];
   int _page = 0;

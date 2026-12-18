@@ -14,6 +14,7 @@ import '../../discover/clip_player.dart';
 import '../../theme/themes.dart';
 import '../widgets/artwork.dart';
 import '../widgets/common.dart';
+import '../widgets/mini_player.dart';
 
 /// «احزر الأغنية»: a few seconds of a song, four names, pick the right one.
 /// Ten rounds from a theme: your favourites, the classics, a mood or an era.
@@ -30,7 +31,7 @@ class _Round {
   final List<Song> options;
 }
 
-class _QuizScreenState extends State<QuizScreen> {
+class _QuizScreenState extends State<QuizScreen> with HidesMiniPlayer {
   static const _rounds = 10;
   late final ClipPlayer _clip;
   final _rnd = Random();

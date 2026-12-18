@@ -12,16 +12,39 @@ import 'artwork.dart';
 /// The small player above the tab bar: a capsule with a round cover that
 /// turns while music plays, previous / play / next / like, and a thin line
 /// for the song's progress. Tap or swipe up for the full player.
+/// Screens with their own sound («اكتشف بالسحب», «احزر الأغنية») hide the
+/// mini player while they're open: each adds one while open.
+final ValueNotifier<int> miniPlayerHiders = ValueNotifier(0);
+
+/// Hides the mini player while the widget using it is on screen.
+mixin HidesMiniPlayer<T extends StatefulWidget> on State<T> {
+  // Changed after the frame: the mini player can't rebuild while this screen
+  // is being built or taken down.
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => miniPlayerHiders.value++);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => miniPlayerHiders.value--);
+    super.dispose();
+  }
+}
+
 class MiniPlayer extends StatelessWidget {
   const MiniPlayer({super.key});
 
   @override
   Widget build(BuildContext context) {
     final handler = context.read<MijwizAudioHandler>();
-    return StreamBuilder<MediaItem?>(
+    return ValueListenableBuilder<int>(
+      valueListenable: miniPlayerHiders,
+      builder: (context, hiders, _) => StreamBuilder<MediaItem?>(
       stream: handler.mediaItem,
       builder: (context, snap) {
-        final item = snap.data;
+        final item = hiders > 0 ? null : snap.data;
         // Slides up when the first song starts.
         return AnimatedSwitcher(
           duration: const Duration(milliseconds: 380),
@@ -40,6 +63,7 @@ class MiniPlayer extends StatelessWidget {
               : _MiniBody(key: const ValueKey('mini'), item: item, handler: handler),
         );
       },
+      ),
     );
   }
 }
