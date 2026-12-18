@@ -7,6 +7,8 @@ TP=$!
 i=0
 while [ $i -lt 480 ]; do
   if adb shell ls $DIR/done.txt > /dev/null 2>&1; then break; fi
+  # The test run ended without results (e.g. the build failed): stop waiting.
+  if ! kill -0 $TP 2>/dev/null; then break; fi
   sleep 5
   i=$((i + 1))
 done
