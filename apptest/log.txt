@@ -1,0 +1,22 @@
+[9s] catalog ready: true songs: 55558
+daily mixes: 6 ميكس طرب أصيل(13), ميكس بوب عربي(14), ميكس للطريق(14), ميكس رومانسي(13), ميكس تترات مسلسلات(40), ميكس سهرة طرب(40)
+weekly: 24
+daylist: قائمة ظهريتك (17)
+fromText "طرب حزين تسعينات": tags=[m:sad, e:90s, s:tarab] singers=0 songs=13 title=طرب حزين تسعينات
+fromText "دبكة للأعراس": tags=[s:dabke, m:wedding] singers=0 songs=26 title=دبكة للأعراس
+fromText "عمرو دياب": tags=[] singers=1 songs=40 title=عمرو دياب
+fromText "خليجي رومانسي": tags=[m:romantic, r:gulf] singers=0 songs=26 title=خليجي رومانسي
+fromText "كلام فاضي": tags=[] singers=0 songs=null title=null
+smart picks: خليك شوية | ساعات | بحبك مش هقول تاني | انا ياللي بحبك | كرهتك أنا | أديك عرفت
+[10s] discovery done
+[16s] home shot
+[19s] open text-playlist
+[26s] open quiz
+[40s] open feed
+[46s] open alarm
+[52s] open car-settings
+[57s] open taste
+[68s] playing: ايه بينك وبينها AudioProcessingState.ready
+[69s] open quiz-while-playing
+[75s] open car-mode
+errors: 0
