@@ -49,7 +49,21 @@ void main() {
       }
       final errors = <String>[];
       handler.errors.listen(errors.add);
-      final songs = catalog.songsFor('c:top').take(14).toList();
+      // The songs that failed on Khaled's phone first, then popular ones.
+      const reported = [
+        ('بعيش علي الذكري', 'تامر'),
+        ('اة من عيناة', 'اصالة'),
+        ('كل وعد', 'وائل جسار'),
+        ('نفس النهايه', 'تامر'),
+        ('حته من قلبي', 'الجسمي'),
+      ];
+      final picked = <Song>[];
+      for (final (t, singer) in reported) {
+        final m = catalog.songs.where((s) => s.title.trim() == t && s.singer.contains(singer)).toList();
+        if (m.isNotEmpty) picked.add(m.first);
+      }
+      await note('reported songs found: ${picked.map((s) => '${s.title}#${s.id}').join(', ')}');
+      final songs = [...picked, ...catalog.songsFor('c:top').take(14)].take(14).toList();
       await note('songs: ${songs.length}');
 
       Future<int?> started(String id, {int timeoutMs = 30000}) async {
