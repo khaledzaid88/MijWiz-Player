@@ -74,12 +74,14 @@ class _CarModeScreenState extends State<CarModeScreen> {
                 final shuffle = s.shuffleMode != AudioServiceShuffleMode.none;
                 return LayoutBuilder(builder: (context, c) {
                   final wide = c.maxWidth > c.maxHeight;
+                  // Smaller phones: everything a little smaller, still big.
+                  final k = ((wide ? c.maxWidth / 2 : c.maxWidth) / 380).clamp(0.72, 1.15);
                   final art = song == null
                       ? Icon(Icons.music_note, size: 120, color: t.muted)
                       : Artwork(
                           url: song.isRadio ? item?.artUri?.toString() : catalog.imageForSong(song),
                           external: song.isRadio,
-                          size: wide ? c.maxHeight * .55 : c.maxWidth * .62,
+                          size: wide ? c.maxHeight * .55 : (c.maxWidth * .62).clamp(0.0, c.maxHeight * .3),
                           radius: 20,
                           label: song.title,
                         );
@@ -90,13 +92,13 @@ class _CarModeScreenState extends State<CarModeScreen> {
                           textAlign: TextAlign.center,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800, height: 1.25)),
+                          style: TextStyle(color: Colors.white, fontSize: 30 * k, fontWeight: FontWeight.w800, height: 1.25)),
                       const SizedBox(height: 6),
                       Text(item?.artist ?? '',
                           textAlign: TextAlign.center,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: t.accent, fontSize: 22, fontWeight: FontWeight.w600)),
+                          style: TextStyle(color: t.accent, fontSize: 22 * k, fontWeight: FontWeight.w600)),
                       const SizedBox(height: 14),
                       _Progress(handler: handler),
                     ],
@@ -104,11 +106,11 @@ class _CarModeScreenState extends State<CarModeScreen> {
                   final controls = Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      _Big(icon: Icons.skip_previous_rounded, label: 'السابقة', onTap: handler.skipToPrevious),
+                      _Big(icon: Icons.skip_previous_rounded, label: 'السابقة', size: 88 * k, onTap: handler.skipToPrevious),
                       _Big(
                         icon: playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
                         label: playing ? 'إيقاف' : 'تشغيل',
-                        size: 112,
+                        size: 112 * k,
                         filled: true,
                         onTap: () {
                           if (song == null) {
@@ -118,7 +120,7 @@ class _CarModeScreenState extends State<CarModeScreen> {
                           }
                         },
                       ),
-                      _Big(icon: Icons.skip_next_rounded, label: 'التالية', onTap: handler.skipToNext),
+                      _Big(icon: Icons.skip_next_rounded, label: 'التالية', size: 88 * k, onTap: handler.skipToNext),
                     ],
                   );
                   final extras = Row(

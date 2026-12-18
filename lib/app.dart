@@ -268,7 +268,7 @@ class _AppShellState extends State<AppShell> {
       child: LayoutBuilder(builder: (context, c) {
         // Tablets, unfolded phones and landscape: the player sits beside the
         // pages instead of covering them.
-        final wide = c.maxWidth >= 840;
+        final wide = c.maxWidth >= 840 && c.maxHeight >= 700;
         final pages = IndexedStack(
           index: _tab,
           children: [
