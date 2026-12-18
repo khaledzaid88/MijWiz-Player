@@ -1,0 +1,19 @@
+[8.3s] songs: 14
+[9.3s] ok بابا - رمش خطاف: 635 ms
+[12.8s] ok حد حنين: 250 ms
+[16.3s] ok خطفوني: 233 ms
+[19.7s] ok انت الحظ: 191 ms
+[23.1s] ok رايقة: 175 ms
+[26.5s] ok 3 دقات - مع يسرا: 240 ms
+[30.3s] ok مكانك: 593 ms
+[33.6s] ok هيجيلي موجوع: 138 ms
+[37.1s] ok تباعا تباعا: 259 ms
+[40.4s] ok الحب جاني: 154 ms
+[43.3s] tap: 10 ok, 0 failed, median 240 ms, worst 635 ms
+[73.1s] after "أنا مكرهتوش" → "دارى يا قلبي" started in 266 ms (ready calls 0)
+[101.9s] after "دارى يا قلبي" → "مخصماك" started in 0 ms (ready calls 0)
+[130.6s] after "مخصماك" → "اتنسيت - من فيلم عروستي" started in 0 ms (ready calls 0)
+[152.2s] bad next song: ready attempts in 15 s = 0
+[152.3s] errors: 
+[152.3s] debug:
+-
