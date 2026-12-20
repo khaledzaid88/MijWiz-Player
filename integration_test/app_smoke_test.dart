@@ -18,6 +18,7 @@ import 'package:mijwiz/ui/screens/discover_feed_screen.dart';
 import 'package:mijwiz/ui/screens/quiz_screen.dart';
 import 'package:mijwiz/ui/screens/taste_screen.dart';
 import 'package:mijwiz/ui/screens/text_playlist_screen.dart';
+import 'package:mijwiz/ui/screens/years_screen.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -144,6 +145,46 @@ void main() {
           await tester.tap(first);
           await settle(6000);
           await shot('quiz-round');
+        }
+      });
+      await open(const YearsScreen(), 'years', then: () async {
+        await settle(5000);
+        await shot('years-loaded');
+        final y = find.text('2015');
+        if (y.evaluate().isNotEmpty) {
+          await tester.ensureVisible(y.first);
+          await tester.tap(y.first);
+          await settle(6000);
+          await shot('years-2015');
+        }
+      });
+      await open(const QuizScreen(), 'quiz-singer', then: () async {
+        await tester.tap(find.text('مطرب معيّن'));
+        await settle(1500);
+        await tester.enterText(find.byType(TextField).last, 'عمرو دياب');
+        await settle(1500);
+        await shot('quiz-singer-search');
+        final hit = find.descendant(of: find.byType(ListTile), matching: find.text('عمرو دياب'));
+        if (hit.evaluate().isNotEmpty) {
+          await tester.tap(hit.first);
+          await settle(8000);
+          await shot('quiz-singer-round');
+          await note('quiz singer: ${find.textContaining('عمرو دياب').evaluate().length} labels');
+        } else {
+          await note('quiz singer: no result');
+        }
+      });
+      await open(const QuizScreen(), 'quiz-year', then: () async {
+        await tester.tap(find.text('سنة معيّنة'));
+        await settle(4000);
+        final y = find.text('2010');
+        if (y.evaluate().isNotEmpty) {
+          await tester.ensureVisible(y.first);
+          await tester.tap(y.first);
+          await settle(20000);
+          await shot('quiz-year-round');
+        } else {
+          await note('quiz year: no 2010 chip');
         }
       });
       await open(const DiscoverFeedScreen(), 'feed');

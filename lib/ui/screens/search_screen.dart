@@ -14,6 +14,7 @@ import '../widgets/artwork.dart';
 import '../widgets/browse_tiles.dart';
 import '../widgets/common.dart';
 import '../widgets/made_lists.dart';
+import 'years_screen.dart';
 import '../widgets/song_tile.dart';
 import 'home_screen.dart';
 import 'singer_screen.dart';
@@ -128,6 +129,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 ? ListView(
                     children: [
                       const DiscoverTools(),
+                      const YearsRow(),
                       if (context.watch<CatalogStore>().ready)
                         const BrowseSections()
                       else ...[

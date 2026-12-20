@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../audio/audio_handler.dart';
 import '../../catalog/catalog_store.dart';
 import '../../catalog/taxonomy.dart';
+import '../../data/arabic_search.dart';
 import '../../data/catalog_api.dart';
 import '../../data/download_store.dart';
 import '../../data/library_store.dart';
@@ -68,12 +69,23 @@ class _QuizScreenState extends State<QuizScreen> with HidesMiniPlayer {
     super.dispose();
   }
 
-  List<Song> _pool(String theme) {
+  /// The songs to ask about: a theme, one singer ("singer:<id>") or the
+  /// albums of one year ("year:<y>").
+  Future<List<Song>> _pool(String theme) async {
     final catalog = context.read<CatalogStore>();
     final library = context.read<LibraryStore>();
     List<Song> list;
     if (theme == 'liked') {
       list = List.of(library.liked);
+    } else if (theme.startsWith('singer:')) {
+      final id = theme.substring(7);
+      list = [
+        for (final sid in catalog.songIdsOfSinger(id))
+          if (catalog.songById(sid) case final s?) s
+      ]..sort((a, b) => (b.listens ?? 0).compareTo(a.listens ?? 0));
+      list = list.take(300).toList();
+    } else if (theme.startsWith('year:')) {
+      list = await _yearSongs(int.parse(theme.substring(5)));
     } else if (theme.startsWith('c:')) {
       list = catalog.songsFor(theme).take(300).toList();
     } else {
@@ -84,8 +96,39 @@ class _QuizScreenState extends State<QuizScreen> with HidesMiniPlayer {
     return [for (final s in list) if (seen.add(s.title.trim())) s];
   }
 
-  void _start(String theme) {
-    final pool = _pool(theme)..shuffle(_rnd);
+  /// Songs from a dozen albums released in [year] (album pages, a few at a time).
+  Future<List<Song>> _yearSongs(int year) async {
+    final api = context.read<CatalogApi>();
+    final albums = (await api.albumsOfYear(year))..shuffle(_rnd);
+    final out = <Song>[];
+    final pick = albums.take(12).toList();
+    for (var i = 0; i < pick.length; i += 4) {
+      final batch = await Future.wait([
+        for (final a in pick.skip(i).take(4))
+          api.album(a.id).then((d) => d.songs).catchError((_) => const <Song>[]),
+      ]);
+      for (final songs in batch) {
+        out.addAll(songs);
+      }
+      if (out.length >= 60) break;
+    }
+    return out;
+  }
+
+  bool _preparing = false;
+  String _themeLabel = '';
+
+  Future<void> _start(String theme, [String? label]) async {
+    if (_preparing) return;
+    setState(() => _preparing = true);
+    List<Song> pool;
+    try {
+      pool = (await _pool(theme))..shuffle(_rnd);
+    } catch (_) {
+      pool = const [];
+    }
+    if (!mounted) return;
+    setState(() => _preparing = false);
     if (pool.length < 8) {
       showMessage(context, 'ما في أغاني كفاية بهالموضوع');
       return;
@@ -99,12 +142,52 @@ class _QuizScreenState extends State<QuizScreen> with HidesMiniPlayer {
     }
     setState(() {
       _theme = theme;
+      if (label != null) _themeLabel = label;
       _game = game;
       _at = 0;
       _score = 0;
       _picked = null;
     });
     _playRound();
+  }
+
+  /// Choose a singer (with enough songs for a game).
+  Future<void> _chooseSinger() async {
+    final catalog = context.read<CatalogStore>();
+    final picked = await showModalBottomSheet<(String, String)>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => _SingerPicker(catalog: catalog),
+    );
+    if (picked != null) await _start('singer:${picked.$1}', picked.$2);
+  }
+
+  /// Choose a year (songs from that year's albums).
+  Future<void> _chooseYear() async {
+    final years = await context.read<CatalogApi>().albumYears();
+    if (!mounted) return;
+    final y = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('أغاني من ألبومات سنة…', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final y in years) ActionChip(label: Text('$y'), onPressed: () => Navigator.pop(ctx, y)),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (y != null) await _start('year:$y', 'سنة $y');
   }
 
   Future<void> _playRound() async {
@@ -153,6 +236,35 @@ class _QuizScreenState extends State<QuizScreen> with HidesMiniPlayer {
           Text('بنشغّل كم ثانية من أغنية، وإنت بتختار اسمها من 4. عشر جولات.',
               style: TextStyle(color: t.muted)),
           const SizedBox(height: 16),
+          if (_preparing)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Row(children: [
+                SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                SizedBox(width: 10),
+                Text('عم نجهّز الأغاني…'),
+              ]),
+            ),
+          Row(children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                icon: const Icon(Icons.mic_external_on),
+                label: const Text('مطرب معيّن'),
+                onPressed: _preparing ? null : _chooseSinger,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                icon: const Icon(Icons.calendar_month),
+                label: const Text('سنة معيّنة'),
+                onPressed: _preparing ? null : _chooseYear,
+              ),
+            ),
+          ]),
+          const SizedBox(height: 12),
           GridView.count(
             crossAxisCount: 2,
             shrinkWrap: true,
@@ -168,7 +280,7 @@ class _QuizScreenState extends State<QuizScreen> with HidesMiniPlayer {
                     borderRadius: BorderRadius.circular(14),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(14),
-                      onTap: () => _start(th.$1),
+                      onTap: _preparing ? null : () => _start(th.$1, th.$2),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Row(children: [
@@ -197,6 +309,7 @@ class _QuizScreenState extends State<QuizScreen> with HidesMiniPlayer {
               Icon(Icons.emoji_events_outlined, size: 72, color: t.accent),
               const SizedBox(height: 12),
               Text('$_score من ${_game.length}', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800)),
+              if (_themeLabel.isNotEmpty) Text(_themeLabel, style: TextStyle(color: t.muted)),
               const SizedBox(height: 6),
               Text(
                   _score >= 8
@@ -216,7 +329,7 @@ class _QuizScreenState extends State<QuizScreen> with HidesMiniPlayer {
     final r = _game[_at];
     final catalog = context.read<CatalogStore>();
     return PageScaffold(
-      title: 'جولة ${_at + 1} من ${_game.length} · $_score نقطة',
+      title: '${_themeLabel.isEmpty ? '' : '$_themeLabel · '}${_at + 1}/${_game.length} · $_score نقطة',
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Center(
           child: _picked == null
@@ -269,6 +382,70 @@ class _QuizScreenState extends State<QuizScreen> with HidesMiniPlayer {
             child: Text(_at + 1 >= _game.length ? 'النتيجة' : 'التالي'),
           ),
       ]),
+    );
+  }
+}
+
+/// Search a singer for the quiz; only singers with enough songs are offered.
+class _SingerPicker extends StatefulWidget {
+  const _SingerPicker({required this.catalog});
+
+  final CatalogStore catalog;
+
+  @override
+  State<_SingerPicker> createState() => _SingerPickerState();
+}
+
+class _SingerPickerState extends State<_SingerPicker> {
+  String _q = '';
+  late final List<(String, String, int)> _all = [
+    for (final s in widget.catalog.singers.values)
+      if (widget.catalog.songIdsOfSinger(s.id).length >= 12) (s.id, s.name, widget.catalog.songIdsOfSinger(s.id).length)
+  ]..sort((a, b) => b.$3.compareTo(a.$3));
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.mij;
+    final list = _q.trim().isEmpty
+        ? _all.take(40).toList()
+        : (_all.where((e) => matchScore(_q, e.$2) > 0).toList()
+          ..sort((a, b) => matchScore(_q, b.$2).compareTo(matchScore(_q, a.$2))));
+    return SafeArea(
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * .75,
+        child: Column(children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 8 + MediaQuery.viewInsetsOf(context).bottom * 0),
+            child: TextField(
+              autofocus: true,
+              onChanged: (v) => setState(() => _q = v),
+              decoration: InputDecoration(
+                hintText: 'اسم المطرب',
+                prefixIcon: const Icon(Icons.search),
+                filled: true,
+                fillColor: t.surface,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              ),
+            ),
+          ),
+          Expanded(
+            child: list.isEmpty
+                ? Center(child: Text('ما لقينا مطرب بهالاسم إله أغاني كفاية', style: TextStyle(color: t.muted)))
+                : ListView.builder(
+                    itemCount: list.length,
+                    itemBuilder: (_, i) {
+                      final e = list[i];
+                      return ListTile(
+                        leading: Artwork(url: widget.catalog.singers[e.$1]?.image, size: 44, radius: 22, label: e.$2),
+                        title: Text(e.$2),
+                        subtitle: Text('${e.$3} أغنية', style: TextStyle(color: t.muted, fontSize: 12)),
+                        onTap: () => Navigator.pop(context, (e.$1, e.$2)),
+                      );
+                    },
+                  ),
+          ),
+        ]),
+      ),
     );
   }
 }

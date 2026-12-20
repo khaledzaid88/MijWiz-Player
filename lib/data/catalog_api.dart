@@ -490,6 +490,31 @@ class CatalogApi {
     return _extractAlbums(html_parser.parse(body));
   }
 
+  /// Albums released in [year], in the site's order (newest first).
+  Future<List<Album>> albumsOfYear(int year, {bool refresh = false}) async {
+    final current = year >= DateTime.now().year;
+    final body = await _getPage('/lastalbums.html?id=$year',
+        maxAge: current ? const Duration(hours: 6) : const Duration(days: 30), refresh: refresh);
+    return [
+      for (final a in _extractAlbums(html_parser.parse(body)))
+        Album(id: a.id, title: a.title, year: '$year', image: a.image, singerName: a.singerName)
+    ];
+  }
+
+  /// The years the site has album lists for, newest first.
+  Future<List<int>> albumYears() async {
+    final now = DateTime.now().year;
+    try {
+      final body = await _getPage('/lastalbums.html?id=$now', maxAge: const Duration(days: 7));
+      final years = <int>{
+        for (final m in RegExp(r'lastalbums\.html\?id=((?:19|20)\d{2})').allMatches(body)) int.parse(m.group(1)!)
+      }.toList()
+        ..sort((a, b) => b.compareTo(a));
+      if (years.length >= 5) return years;
+    } catch (_) {}
+    return [for (var y = now; y >= 1977; y--) y];
+  }
+
   Future<List<Singer>> categorySingers(String categoryId, {bool refresh = false}) async {
     final body = await _getPage('/cat/$categoryId.html', maxAge: const Duration(days: 3), refresh: refresh);
     final doc = html_parser.parse(body);
@@ -570,7 +595,6 @@ class CatalogApi {
     );
   }
 
-  /// Fills in the MP3 link (and better details) from the song's own page.
   /// Like [resolveSong], but makes sure the link still answers. Old links
   /// (kept with recent, liked and playlist songs, or from a song page read
   /// weeks ago) can stop working when the site moves its files; then the
@@ -601,6 +625,7 @@ class CatalogApi {
     }
   }
 
+  /// Fills in the MP3 link (and better details) from the song's own page.
   /// The song's audio link. With [fresh], the link kept with the song (in
   /// recent, liked or a playlist) is ignored and the song page is read again,
   /// for when an old link stopped working.
