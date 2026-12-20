@@ -75,15 +75,8 @@ jobs:
       - name: Bundle radio stations
         run: cp docs/radio/stations.json assets/radio_stations.json
 
-      # From 1 December to 15 January (Palestine time) a build gets the holiday icon;
-      # the first build after that brings the usual icon back.
-      - name: Holiday icon in season
-        run: |
-          MD=$(TZ=Asia/Hebron date +%m%d)
-          if [ "$MD" -ge 1201 ] || [ "$MD" -le 0115 ]; then
-            cp -r android/seasonal/holiday/res/. android/app/src/main/res/
-            echo "Holiday icon on"
-          fi
+      # The app icon is always the lime one (black MW on #C6F432). The holiday
+      # icon (android/seasonal/holiday) is kept but no longer used (Khaled, 2026-12-20).
 
       # Accounts: the Firebase project's settings come from the MIJWIZ_GOOGLE_SERVICES
       # secret (its google-services.json); without it the app has no accounts.
