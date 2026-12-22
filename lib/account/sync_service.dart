@@ -58,6 +58,8 @@ class SyncService extends ChangeNotifier with WidgetsBindingObserver {
     'lib_pins',
     'lib_folders',
     'lib_follows',
+    'my_songs',
+    'song_edits',
   };
 
   static const _kMeta = 'sync_meta_v1';

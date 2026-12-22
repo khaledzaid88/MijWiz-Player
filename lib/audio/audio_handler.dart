@@ -387,15 +387,17 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
         extras: const {'live': true},
       );
     }
+    s = library.display(s);
     final image = CatalogApi.displayImage(s.image) ?? catalog?.imageForSong(s);
+    final localArt = image != null && image.startsWith('/');
     return MediaItem(
         id: id ?? s.id,
         title: s.title,
         artist: s.singer.isEmpty ? null : s.singer,
         album: (s.album == null || s.album!.isEmpty) ? 'MijWiz' : s.album,
         // No real picture → MijWiz artwork on the lock screen and in the car.
-        artUri: image == null ? CatalogApi.fallbackArtUri : Uri.tryParse(image),
-        artHeaders: image == null ? null : CatalogApi.imageHeaders,
+        artUri: image == null ? CatalogApi.fallbackArtUri : (localArt ? Uri.file(image) : Uri.tryParse(image)),
+        artHeaders: image == null || localArt ? null : CatalogApi.imageHeaders,
         duration: (s.durationSec == null || s.durationSec == 0) ? null : Duration(seconds: s.durationSec!),
         playable: true,
       );
@@ -685,7 +687,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
             mediaItem.add(toMediaItem(r));
             _publishQueue();
             await _player.setAudioSource(
-              AudioSource.uri(Uri.parse(r.audioUrl!), headers: CatalogApi.audioHeaders, tag: r.id),
+              AudioSource.uri(Uri.parse(r.audioUrl!), headers: _headersFor(r), tag: r.id),
             );
           }
 
@@ -699,6 +701,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
           } catch (e) {
             if (token != _loadToken) return;
             _debug('load failed ${song.id}${hadLink ? ' (kept link)' : ''}: $e');
+            if (LibraryStore.isMine(song.id)) rethrow; // «أغانيي»: no page to read again
             // The link kept with the song (in recent, liked or a playlist) may
             // be old: read the song page again and try once more.
             resolved = await api.resolveSong(song, fresh: true);
@@ -800,6 +803,8 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
     if (i < 0 || i >= _songs.length) return;
     final song = _songs[i];
     if (song.isRadio || (downloads?.isDownloaded(song.id) ?? false) || _aheadLoading == song.id) return;
+    // «أغانيي»: files are already on the phone, and links are kept online on purpose.
+    if (LibraryStore.isMine(song.id)) return;
     if (await _prefetchedPath(song.id) != null) return;
     _aheadLoading = song.id;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
@@ -1217,7 +1222,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
         final r = await api.resolveWorking(song);
         if (token != _readyToken || i >= _songs.length || _songs[i].id != song.id) return;
         _songs[i] = r;
-        src = AudioSource.uri(Uri.parse(r.audioUrl!), headers: CatalogApi.audioHeaders, tag: r.id);
+        src = AudioSource.uri(Uri.parse(r.audioUrl!), headers: _headersFor(r), tag: r.id);
       }
       if (token != _readyToken || !identical(sb, _standby)) return;
       await sb.setVolume(1);
@@ -1237,6 +1242,9 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
       if (token == _readyToken) _readying = false;
     }
   }
+
+  /// The site's headers for its own links; none for «أغانيي» links and files.
+  Map<String, String>? _headersFor(Song s) => LibraryStore.isMine(s.id) ? null : CatalogApi.audioHeaders;
 
   String? _readyFailId;
   DateTime? _readyFailAt;

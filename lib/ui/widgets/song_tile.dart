@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../catalog/catalog_store.dart';
 import '../../audio/audio_handler.dart';
+import '../../data/library_store.dart';
 import '../../data/download_store.dart';
 import '../../data/models.dart';
 import '../../theme/themes.dart';
@@ -34,6 +35,8 @@ class SongTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.mij;
     final handler = context.read<MijwizAudioHandler>();
+    // As Khaled named it (his own title, singer and picture).
+    final song = context.watch<LibraryStore>().display(this.song);
     final details = <String>[
       if (showSinger && song.singer.isNotEmpty) song.singer,
       if (song.durationSec != null) formatDuration(song.durationSec),

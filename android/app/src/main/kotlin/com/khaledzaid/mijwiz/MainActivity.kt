@@ -11,6 +11,7 @@ class MainActivity : AudioServiceActivity() {
     private var shareChannel: MethodChannel? = null
     private var appChannel: MethodChannel? = null
     private var pendingAction: String? = null
+    private var pickResult: MethodChannel.Result? = null
     private var fileResult: MethodChannel.Result? = null
     private var fileText: String? = null
     private var video: VideoExporter? = null
@@ -102,6 +103,19 @@ class MainActivity : AudioServiceActivity() {
                         @Suppress("DEPRECATION")
                         startActivityForResult(i, REQ_OPEN)
                     }
+                    // «أغانيي»: songs from the phone, a picture from the gallery.
+                    "pickAudio" -> {
+                        pickResult?.success(null)
+                        pickResult = result
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(MijPick.audioIntent(), MijPick.REQ_AUDIO)
+                    }
+                    "pickImage" -> {
+                        pickResult?.success(null)
+                        pickResult = result
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(MijPick.imageIntent(), MijPick.REQ_IMAGE)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -115,6 +129,24 @@ class MainActivity : AudioServiceActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == MijPick.REQ_AUDIO || requestCode == MijPick.REQ_IMAGE) {
+            val r = pickResult ?: return
+            pickResult = null
+            if (resultCode != RESULT_OK) {
+                r.success(null)
+                return
+            }
+            // Reading tags and pictures can take a moment: off the main thread.
+            Thread {
+                val value: Any? = try {
+                    if (requestCode == MijPick.REQ_AUDIO) MijPick.readAudio(this, data) else MijPick.readImage(this, data)
+                } catch (_: Exception) {
+                    null
+                }
+                runOnUiThread { r.success(value) }
+            }.start()
+            return
+        }
         if (requestCode != REQ_SAVE && requestCode != REQ_OPEN) return
         val r = fileResult ?: return
         fileResult = null

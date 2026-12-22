@@ -82,6 +82,8 @@ class VideoExporter {
   /// The song's MP3 on the phone: a downloaded copy, or fetched now.
   static Future<String?> songFile(Song song, CatalogApi api, String? downloaded) async {
     if (downloaded != null && await File(downloaded).exists()) return downloaded;
+    // «أغانيي» from the phone: read in place.
+    if (song.audioUrl?.startsWith('content://') == true) return song.audioUrl;
     final dir = await getTemporaryDirectory();
     final f = File('${dir.path}/export-${song.id}.mp3');
     if (await f.exists() && await f.length() > 64 * 1024) return f.path;
@@ -91,7 +93,7 @@ class VideoExporter {
       final url = r.audioUrl;
       if (url == null) return null;
       final req = await client.getUrl(Uri.parse(url));
-      CatalogApi.audioHeaders.forEach(req.headers.set);
+      if (!song.id.startsWith('u:')) CatalogApi.audioHeaders.forEach(req.headers.set);
       final res = await req.close();
       if (res.statusCode != 200) {
         await res.drain<void>();

@@ -159,10 +159,12 @@ class DownloadStore extends ChangeNotifier {
     final resolved = await api.resolveWorking(song);
     final url = resolved.audioUrl;
     if (url == null) throw StateError('no link');
+    if (!url.startsWith('http')) throw StateError('already on the phone');
     final client = http.Client();
     final tmp = File('${dir.path}/${song.id}.part');
     try {
-      final req = http.Request('GET', Uri.parse(url))..headers.addAll(CatalogApi.audioHeaders);
+      final req = http.Request('GET', Uri.parse(url));
+      if (!song.id.startsWith('u:')) req.headers.addAll(CatalogApi.audioHeaders);
       final resp = await client.send(req).timeout(const Duration(seconds: 30));
       if (resp.statusCode != 200) throw StateError('HTTP ${resp.statusCode}');
       final total = resp.contentLength ?? 0;

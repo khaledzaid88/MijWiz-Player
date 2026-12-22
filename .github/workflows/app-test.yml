@@ -59,7 +59,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: APP_TEST=settings_shots_test sh tool/ci_app_test.sh
+          script: APP_TEST=playback_test sh tool/ci_app_test.sh
 
       - name: Show the log
         run: cat out/apptest/log.txt || true

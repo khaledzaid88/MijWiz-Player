@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -37,10 +39,25 @@ class Artwork extends StatelessWidget {
       padding: EdgeInsets.all(size * 0.14),
       child: CustomPaint(painter: MijIconPainter(t.accent, strokeWidth: size < 60 ? 12 : 10)),
     );
-    final clean = external ? ((url == null || url!.isEmpty) ? null : url) : CatalogApi.displayImage(url);
+    // A picture on the phone (picked from the gallery or from a song file).
+    final local = url != null && url!.startsWith('/');
+    final clean = local
+        ? url
+        : external
+            ? ((url == null || url!.isEmpty) ? null : url)
+            : CatalogApi.displayImage(url);
     final Widget image = clean == null
         ? fallback
-        : CachedNetworkImage(
+        : local
+            ? Image.file(
+                File(clean),
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                cacheWidth: (size * 3).round(),
+                errorBuilder: (_, __, ___) => fallback,
+              )
+            : CachedNetworkImage(
             imageUrl: clean,
             httpHeaders: external ? null : CatalogApi.imageHeaders,
             width: size,

@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import '../widgets/pinned_grid.dart';
 import 'import_screen.dart';
 import 'settings_screen.dart';
+import 'my_songs_screen.dart';
 import 'song_list_screen.dart';
 
 enum _PlaylistSort { recent, alphabetical, size }
@@ -135,6 +136,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
             onLongPress: () => pin('liked', 'liked', 'الأغاني المفضلة'),
             onTap: () =>
                 Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SongListScreen.liked())),
+          ),
+          tile(
+            leading: box(Icons.library_music_outlined),
+            title: 'أغانيي',
+            subtitle: library.mySongs.isEmpty ? 'أغاني من تلفونك أو من رابط' : '${library.mySongs.length} أغنية',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MySongsScreen())),
           ),
           tile(
             leading: box(MijIcons.history),

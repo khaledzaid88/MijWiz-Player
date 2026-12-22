@@ -125,7 +125,7 @@ class VideoExporter(private val context: Context, messenger: BinaryMessenger) {
     private fun prepareAudio(path: String, startMs: Long, durMs: Long, fps: Int, encode: Boolean, fadeInMs: Long = 0, fadeOutMs: Long = 0): DoubleArray {
         audio = null
         val ex = MediaExtractor()
-        ex.setDataSource(path)
+        if (path.startsWith("content://")) ex.setDataSource(context, android.net.Uri.parse(path), null) else ex.setDataSource(path)
         var track = -1
         for (i in 0 until ex.trackCount) {
             if (ex.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true) {

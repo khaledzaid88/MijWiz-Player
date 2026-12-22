@@ -9,6 +9,7 @@ import '../theme/themes.dart';
 import '../data/download_store.dart';
 import 'screens/poster_screen.dart';
 import 'screens/video_export_screen.dart';
+import 'edit_song.dart';
 import 'nav.dart';
 import 'screens/singer_screen.dart';
 import 'tag_editor.dart';
@@ -28,6 +29,10 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
       final handler = sheetContext.read<MijwizAudioHandler>();
       final t = sheetContext.mij;
       final liked = library.isLiked(song.id);
+      // As Khaled named it (his own title, singer, picture).
+      final shown = library.display(song);
+      final mine = LibraryStore.isMine(song.id);
+      final onPhone = song.audioUrl?.startsWith('content:') == true;
       void close() => Navigator.of(sheetContext).pop();
       return SafeArea(
         child: SingleChildScrollView(
@@ -35,9 +40,9 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: Artwork(url: sheetContext.read<CatalogStore>().imageForSong(song), size: 52, label: song.title),
-              title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text(song.singer, style: TextStyle(color: t.muted)),
+              leading: Artwork(url: sheetContext.read<CatalogStore>().imageForSong(shown), size: 52, label: shown.title),
+              title: Text(shown.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text(shown.singer, style: TextStyle(color: t.muted)),
             ),
             const Divider(height: 1),
             ListTile(
@@ -49,7 +54,7 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
                 close();
               },
             ),
-            Builder(builder: (_) {
+            if (!onPhone) Builder(builder: (_) {
               final dl = sheetContext.watch<DownloadStore>();
               if (dl.isDownloaded(song.id)) {
                 return ListTile(
@@ -75,7 +80,7 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
                       },
               );
             }),
-            ListTile(
+            if (!mine) ListTile(
               leading: Icon(MijIcons.share),
               title: const Text('مشاركة'),
               onTap: () {
@@ -88,7 +93,7 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
               title: const Text('صورة للمشاركة (ستوري)'),
               onTap: () {
                 close();
-                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PosterScreen(song: song)));
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PosterScreen(song: shown)));
               },
             ),
             ListTile(
@@ -97,6 +102,15 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
               onTap: () {
                 close();
                 Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VideoExportScreen(song: song)));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('تعديل الاسم والمطرب والصورة'),
+              subtitle: library.isEdited(song.id) ? Text('معدّلة', style: TextStyle(color: t.accent, fontSize: 12)) : null,
+              onTap: () {
+                close();
+                showEditSong(context, song);
               },
             ),
             ListTile(
@@ -125,7 +139,7 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
                 showAddToPlaylist(context, song);
               },
             ),
-            ListTile(
+            if (!mine) ListTile(
               leading: Icon(MijIcons.sell),
               title: const Text('تعديل التصنيف (المزاج، النوع…)'),
               onTap: () {

@@ -61,6 +61,26 @@ class AppChannel {
   /// Lets the person pick a file and returns its text (null if they cancelled).
   static Future<String?> openFile() => _channel.invokeMethod<String>('openFile');
 
+  /// Songs picked from the phone: uri, title, artist, album, durationMs, art (a
+  /// picture path) for each; empty if cancelled.
+  static Future<List<Map<String, dynamic>>> pickAudio() async {
+    try {
+      final r = await _channel.invokeMethod<List<Object?>>('pickAudio');
+      return [for (final e in r ?? const []) Map<String, dynamic>.from(e as Map)];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// A picture from the gallery, copied small into the app (its path), or null.
+  static Future<String?> pickImage() async {
+    try {
+      return await _channel.invokeMethod<String>('pickImage');
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// A notice in the notification shade; tapping it opens [todo] in the app.
   static Future<void> notify({required int id, required String title, required String text, String? todo}) async {
     try {

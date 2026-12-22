@@ -11,6 +11,7 @@ import 'package:mijwiz/audio/audio_handler.dart';
 import 'package:mijwiz/catalog/catalog_store.dart';
 import 'package:mijwiz/data/catalog_api.dart';
 import 'package:mijwiz/data/download_store.dart';
+import 'package:mijwiz/data/library_store.dart';
 import 'package:mijwiz/data/models.dart';
 import 'package:mijwiz/discover/clip_player.dart';
 import 'package:mijwiz/main.dart' as app;
@@ -166,6 +167,30 @@ void main() {
       await clip2.dispose();
       final w = await ctx.read<CatalogApi>().resolveWorking(Song(id: songs[7].id, title: songs[7].title, singer: songs[7].singer, audioUrl: 'https://www.albumaty.com/old/y.mp3'));
       await note('resolveWorking: ${w.audioUrl?.contains('/old/') == true ? 'still old' : 'new link'}');
+      // 6) «أغانيي»: a song from a link (no site headers), and edited names.
+      final lib = ctx.read<LibraryStore>();
+      final mine = Song(
+        id: 'u:test1',
+        title: 'رابط تجربة',
+        singer: 'اختبار',
+        audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
+      );
+      lib.addMySongs([mine]);
+      final before6 = errors.length;
+      unawaited(handler.playSongs([lib.mySongs.first]));
+      await wait(300);
+      final ms6 = await started('u:test1', timeoutMs: 40000);
+      await note('my link song: ${ms6 == null ? 'FAIL' : 'played in $ms6 ms'} errors=${errors.skip(before6).join(' | ')}');
+      lib.editSong('u:test1', title: 'اسم جديد', singer: 'مطرب جديد');
+      unawaited(handler.playSongs([lib.mySongs.first]));
+      await wait(3000);
+      await note('edited shows as: ${handler.mediaItem.value?.title} / ${handler.mediaItem.value?.artist}');
+      final cat = songs[2];
+      lib.editSong(cat.id, title: 'عنوان معدّل');
+      await note('catalogue song edited: ${lib.display(cat).title} (was ${cat.title})');
+      lib.resetEdits(cat.id);
+      lib.removeMySong('u:test1');
+      await handler.stop();
       await note('errors: ${errors.join(' | ')}');
       await note('debug:\n${handler.debugLog.join('\n')}');
     } catch (e, st) {

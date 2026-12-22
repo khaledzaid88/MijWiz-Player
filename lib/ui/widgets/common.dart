@@ -4,17 +4,19 @@ import '../../theme/themes.dart';
 
 /// A pushed page. The mini player and the tab bar stay below it (the app shell).
 class PageScaffold extends StatelessWidget {
-  const PageScaffold({super.key, required this.body, this.title, this.actions});
+  const PageScaffold({super.key, required this.body, this.title, this.actions, this.floatingActionButton});
 
   final Widget body;
   final String? title;
   final List<Widget>? actions;
+  final Widget? floatingActionButton;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: title == null ? null : Text(title!), actions: actions),
       body: body,
+      floatingActionButton: floatingActionButton,
     );
   }
 }

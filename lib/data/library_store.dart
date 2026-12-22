@@ -1,3 +1,5 @@
+import 'dart:math';
+import 'dart:io';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -97,7 +99,9 @@ class LibraryStore extends ChangeNotifier {
   static const kFolders = 'lib_folders';
   static const kFollows = 'lib_follows';
   static const _kPrivateUntil = 'private_until';
-  static const personalKeys = {kHiddenSongs, kHiddenSingers, kExcludedPlaylists, kPins, kFolders, kFollows};
+  static const kMySongs = 'my_songs';
+  static const kSongEdits = 'song_edits';
+  static const personalKeys = {kHiddenSongs, kHiddenSingers, kExcludedPlaylists, kPins, kFolders, kFollows, kMySongs, kSongEdits};
 
   /// song id -> {t: title, s: singer, u: hidden until (ms), 0 = for good}
   final Map<String, Map<String, dynamic>> hiddenSongs = {};
@@ -156,6 +160,96 @@ class LibraryStore extends ChangeNotifier {
     follows
       ..clear()
       ..addAll(mapOf(kFollows));
+    _mySongs
+      ..clear()
+      ..addAll(listOf(kMySongs));
+    songEdits
+      ..clear()
+      ..addAll(mapOf(kSongEdits));
+  }
+
+  // ---------------------------------------------------------------- «أغانيي»
+
+  /// Songs Khaled added himself (from the phone or a link). Kept with his
+  /// account only, for playing in the app. Ids start with "u:". A song from
+  /// the phone carries this phone's id and shows only on this phone.
+  final List<Map<String, dynamic>> _mySongs = [];
+
+  /// Changed title / singer / picture per song id: {"t", "s", "img"}.
+  final Map<String, Map<String, dynamic>> songEdits = {};
+
+  static bool isMine(String id) => id.startsWith('u:');
+
+  /// This install's id (not synced), to tell this phone's files apart.
+  String get deviceId {
+    var id = _prefs.getString('device_id');
+    if (id == null) {
+      id = '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${Random().nextInt(1 << 30).toRadixString(36)}';
+      _prefs.setString('device_id', id);
+    }
+    return id;
+  }
+
+  /// «أغانيي» that can play here, newest first.
+  List<Song> get mySongs => [
+        for (final m in _mySongs.reversed)
+          if (m['dev'] == null || m['dev'] == deviceId) display(Song.fromJson(Map<String, dynamic>.from(m['song'] as Map)))
+      ];
+
+  /// Adds songs; [local] songs (content:// from this phone) show on this phone only.
+  void addMySongs(List<Song> songs, {bool local = false}) {
+    for (final s in songs) {
+      _mySongs.add({'song': s.toJson(), if (local) 'dev': deviceId, 'at': DateTime.now().millisecondsSinceEpoch});
+    }
+    _savePersonal(kMySongs, {'v': _mySongs});
+  }
+
+  void removeMySong(String id) {
+    _mySongs.removeWhere((m) => (m['song'] as Map?)?['id'] == id);
+    songEdits.remove(id);
+    _savePersonal(kMySongs, {'v': _mySongs});
+    _savePersonal(kSongEdits, {'v': songEdits});
+  }
+
+  /// The song as Khaled named it (title, singer, picture changed by him).
+  Song display(Song s) {
+    final e = songEdits[s.id];
+    if (e == null) return s;
+    final img = e['img'] as String?;
+    final imgOk = img != null && img.isNotEmpty && (!img.startsWith('/') || File(img).existsSync());
+    return Song(
+      id: s.id,
+      title: (e['t'] as String?)?.trim().isNotEmpty == true ? e['t'] as String : s.title,
+      singer: (e['s'] as String?)?.trim().isNotEmpty == true ? e['s'] as String : s.singer,
+      singerId: s.singerId,
+      album: s.album,
+      image: imgOk ? img : s.image,
+      durationSec: s.durationSec,
+      listens: s.listens,
+      audioUrl: s.audioUrl,
+    );
+  }
+
+  bool isEdited(String id) => songEdits.containsKey(id);
+
+  void editSong(String id, {String? title, String? singer, String? image, bool clearImage = false}) {
+    final e = Map<String, dynamic>.from(songEdits[id] ?? const {});
+    if (title != null) e['t'] = title.trim();
+    if (singer != null) e['s'] = singer.trim();
+    if (image != null) e['img'] = image;
+    if (clearImage) e.remove('img');
+    e.removeWhere((k, v) => v == null || (v is String && v.isEmpty));
+    if (e.isEmpty) {
+      songEdits.remove(id);
+    } else {
+      songEdits[id] = e;
+    }
+    _savePersonal(kSongEdits, {'v': songEdits});
+  }
+
+  void resetEdits(String id) {
+    songEdits.remove(id);
+    _savePersonal(kSongEdits, {'v': songEdits});
   }
 
   void _savePersonal(String key, Object value) {

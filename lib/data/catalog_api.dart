@@ -600,6 +600,7 @@ class CatalogApi {
   /// weeks ago) can stop working when the site moves its files; then the
   /// song page is read again for the new link.
   Future<Song> resolveWorking(Song song) async {
+    if (song.id.startsWith('u:')) return song; // «أغانيي»: its own link or file
     final r = await resolveSong(song);
     final url = r.audioUrl;
     if (url == null) return resolveSong(song, fresh: true);
@@ -630,6 +631,7 @@ class CatalogApi {
   /// recent, liked or a playlist) is ignored and the song page is read again,
   /// for when an old link stopped working.
   Future<Song> resolveSong(Song song, {bool fresh = false}) async {
+    if (song.id.startsWith('u:')) return song; // «أغانيي»: its own link or file
     if (!fresh) {
       if (song.audioUrl != null && song.audioUrl!.isNotEmpty) return song;
       final cached = _songIndex[song.id];

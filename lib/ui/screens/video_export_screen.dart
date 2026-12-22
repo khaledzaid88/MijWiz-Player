@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -14,11 +15,13 @@ import '../../audio/audio_handler.dart';
 import '../../catalog/catalog_store.dart';
 import '../../data/catalog_api.dart';
 import '../../data/download_store.dart';
+import '../../data/library_store.dart';
 import '../../data/models.dart';
 import '../../theme/themes.dart';
 import '../../update/app_channel.dart';
 import '../../video/video_export.dart';
 import '../../video/video_scene.dart';
+import '../edit_song.dart';
 import '../widgets/common.dart';
 
 /// Makes a video of part of a song for social media: look, length, the
@@ -80,10 +83,26 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
     _loadCover();
   }
 
+  /// The song as Khaled named it (his own title, singer and picture).
+  Song get _song => context.read<LibraryStore>().display(widget.song);
+
+  Future<void> _edit() async {
+    if (await showEditSong(context, widget.song) && mounted) {
+      setState(() {
+        _cover = null;
+        _artColor = null;
+      });
+      _loadCover();
+    }
+  }
+
   void _loadCover() {
-    final url = CatalogApi.displayImage(context.read<CatalogStore>().imageForSong(widget.song));
+    final url = CatalogApi.displayImage(context.read<CatalogStore>().imageForSong(_song));
     if (url == null) return;
-    final stream = CachedNetworkImageProvider(url, headers: CatalogApi.imageHeaders).resolve(ImageConfiguration.empty);
+    final ImageProvider provider = url.startsWith('/')
+        ? FileImage(File(url))
+        : CachedNetworkImageProvider(url, headers: CatalogApi.imageHeaders);
+    final stream = provider.resolve(ImageConfiguration.empty);
     late ImageStreamListener l;
     l = ImageStreamListener((info, _) {
       if (!mounted) return;
@@ -108,8 +127,8 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
   VideoScene get _scene => VideoScene(
         look: _look,
         theme: _theme,
-        title: widget.song.title,
-        singer: widget.song.singer,
+        title: _song.title,
+        singer: _song.singer,
         startSec: _start,
         durationSec: _dur,
         cover: _cover,
@@ -399,10 +418,17 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('تصدير فيديو', style: TextStyle(fontSize: 17)),
-            Text('${widget.song.title} · ${widget.song.singer}',
+            Text('${_song.title} · ${_song.singer}',
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: t.muted)),
           ],
         ),
+        actions: [
+          TextButton.icon(
+            icon: const Icon(Icons.edit_outlined, size: 18),
+            label: const Text('الاسم والصورة'),
+            onPressed: _edit,
+          ),
+        ],
       ),
       body: SafeArea(
         child: Column(
