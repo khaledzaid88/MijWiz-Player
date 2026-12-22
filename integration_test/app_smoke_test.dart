@@ -19,6 +19,9 @@ import 'package:mijwiz/ui/screens/quiz_screen.dart';
 import 'package:mijwiz/ui/screens/taste_screen.dart';
 import 'package:mijwiz/ui/screens/text_playlist_screen.dart';
 import 'package:mijwiz/ui/screens/years_screen.dart';
+import 'package:mijwiz/ui/screens/my_songs_screen.dart';
+import 'package:mijwiz/ui/screens/video_export_screen.dart';
+import 'package:mijwiz/data/models.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -187,6 +190,34 @@ void main() {
           await note('quiz year: no 2010 chip');
         }
       });
+      // «أغانيي» with a link song, the edit sheet, and the video screen with an edited name.
+      final lib0 = ctx.read<LibraryStore>();
+      lib0.addMySongs([
+        const Song(id: 'u:shot1', title: 'أغنية من رابط', singer: 'تجربة',
+            audioUrl: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3'),
+      ]);
+      await open(const MySongsScreen(), 'my-songs', then: () async {
+        await tester.longPress(find.text('أغنية من رابط').first);
+        await settle(1200);
+        await shot('my-songs-menu');
+        await tester.tap(find.text('تعديل الاسم والمطرب والصورة'));
+        await settle(1500);
+        await shot('edit-sheet');
+        await tester.enterText(find.byType(TextField).first, 'اسمي الجديد');
+        await tester.tap(find.text('حفظ'));
+        await settle(1200);
+        await shot('my-songs-edited');
+      });
+      await open(VideoExportScreen(song: lib0.mySongs.first), 'video-edited');
+      await open(const MySongsScreen(), 'my-songs-add', then: () async {
+        await tester.tap(find.text('إضافة'));
+        await settle(1200);
+        await shot('add-choices');
+        await tester.tap(find.text('من رابط'));
+        await settle(1500);
+        await shot('link-sheet');
+      });
+      lib0.removeMySong('u:shot1');
       await open(const DiscoverFeedScreen(), 'feed');
       await open(const AlarmScreen(), 'alarm');
       await open(const CarSettingsScreen(), 'car-settings');
