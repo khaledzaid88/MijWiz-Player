@@ -79,6 +79,15 @@ class TasteScreen extends StatelessWidget {
               title: Text(p.name),
               trailing: TextButton(onPressed: () => lib.setExcluded(p.id, false), child: const Text('شيلها')),
             ),
+          if (lib.hiddenAlbums.isNotEmpty) ...[
+            const SectionHeader('ألبومات مخفية'),
+            for (final e in lib.hiddenAlbums.entries.toList())
+              ListTile(
+                leading: const Icon(Icons.visibility_off_outlined),
+                title: Text(e.value),
+                trailing: TextButton(onPressed: () => lib.unhideAlbum(e.key), child: const Text('إظهار')),
+              ),
+          ],
         ],
       ),
     );

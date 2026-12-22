@@ -21,23 +21,388 @@ import '../widgets/account_section.dart';
 import '../widgets/common.dart';
 import '../widgets/mij_logo.dart';
 
-class SettingsScreen extends StatefulWidget {
+class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  Widget build(BuildContext context) {
+    final t = context.mij;
+    final lib = context.watch<LibraryStore>();
+    final dl = context.watch<DownloadStore>();
+    final theme = context.watch<ThemeController>().theme;
+    void open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    final fade = lib.fadeSeconds;
+    return PageScaffold(
+      title: 'الإعدادات',
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          if (FirebaseConfig.ready) const AccountSection(),
+          const SizedBox(height: 8),
+          _Group(
+            icon: Icons.palette_outlined,
+            color: const Color(0xFFE66BB5),
+            title: 'المظهر',
+            subtitle: theme.nameAr,
+            onTap: () => open(const _AppearancePage()),
+          ),
+          _Group(
+            icon: Icons.graphic_eq_rounded,
+            color: const Color(0xFF34C3A0),
+            title: 'التشغيل والصوت',
+            subtitle: [
+              fade == 0 ? 'بدون فراغ' : '${lib.crossfade ? 'تداخل' : 'تلاشي'} $fade ث',
+              'المعادل',
+              if (lib.autoplay) 'أغاني مشابهة بعد القائمة',
+            ].join(' · '),
+            onTap: () => open(const _PlaybackPage()),
+          ),
+          _Group(
+            icon: Icons.favorite_outline,
+            color: const Color(0xFFE5484D),
+            title: 'الذوق والخصوصية',
+            subtitle: lib.privateSession ? 'الجلسة الخاصة شغّالة' : 'جلسة خاصة · المخفي من الاقتراحات',
+            onTap: () => open(const TasteScreen()),
+          ),
+          _Group(
+            icon: Icons.download_outlined,
+            color: const Color(0xFF3E8BFF),
+            title: 'التنزيلات والمساحة',
+            subtitle: '${dl.wifiOnly ? 'Wi-Fi فقط · ' : ''}${dl.count} أغنية · ${formatBytes(dl.totalBytes)}',
+            onTap: () => open(const _DownloadsPage()),
+          ),
+          _Group(
+            icon: Icons.directions_car_rounded,
+            color: const Color(0xFFF5A524),
+            title: 'السيارة',
+            subtitle: 'وضع السيارة · Android Auto',
+            onTap: () => open(const _CarPage()),
+          ),
+          const _AlarmGroup(),
+          _Group(
+            icon: Icons.battery_charging_full_rounded,
+            color: const Color(0xFF8BC34A),
+            title: 'العمل بالخلفية',
+            subtitle: 'حتى ما توقف الموسيقى لما تقفل الشاشة',
+            onTap: () => open(const _BackgroundPage()),
+          ),
+          _Group(
+            icon: Icons.backup_outlined,
+            color: const Color(0xFF7C6CF2),
+            title: 'النسخة الاحتياطية',
+            subtitle: 'حفظ وإرسال واستعادة',
+            onTap: () => open(const _SubPage(title: 'النسخة الاحتياطية', children: [_BackupSection()])),
+          ),
+          _Group(
+            icon: Icons.system_update_outlined,
+            color: const Color(0xFF26A69A),
+            title: 'التحديثات',
+            subtitle: 'الإصدار ${context.watch<Updater>().currentLabel}',
+            onTap: () => open(_SubPage(
+                title: 'التحديثات', children: [UpdateSettingsSection(updater: context.read<Updater>())])),
+          ),
+          _Group(
+            icon: Icons.info_outline,
+            color: t.muted,
+            title: 'حول التطبيق',
+            subtitle: 'سجل مشاكل التشغيل',
+            onTap: () => open(const _AboutPage()),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+/// One row of the settings page: an icon, a name, what's set now, and ›.
+class _Group extends StatelessWidget {
+  const _Group({required this.icon, required this.color, required this.title, required this.subtitle, required this.onTap});
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.mij;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      leading: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(color: color.withValues(alpha: .16), borderRadius: BorderRadius.circular(11)),
+        child: Icon(icon, color: color, size: 22),
+      ),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: t.muted, fontSize: 12.5)),
+      trailing: Icon(Icons.chevron_left_rounded, color: t.muted),
+      onTap: onTap,
+    );
+  }
+}
+
+/// A settings sub-page.
+class _SubPage extends StatelessWidget {
+  const _SubPage({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => PageScaffold(
+        title: title,
+        body: ListView(padding: const EdgeInsets.only(top: 8, bottom: 24), children: children),
+      );
+}
+
+/// The alarm row shows when it rings.
+class _AlarmGroup extends StatefulWidget {
+  const _AlarmGroup();
+
+  @override
+  State<_AlarmGroup> createState() => _AlarmGroupState();
+}
+
+class _AlarmGroupState extends State<_AlarmGroup> {
+  String _text = 'صحّي على موسيقاك';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final a = await AppChannel.getAlarm();
+    if (!mounted || a.isEmpty) return;
+    String two(Object? n) => '${(n as num?)?.toInt() ?? 0}'.padLeft(2, '0');
+    final days = (a['days'] as num?)?.toInt() ?? 0;
+    setState(() => _text = a['on'] == true
+        ? '${two(a['hour'])}:${two(a['minute'])} · ${days == 0 ? 'مرة وحدة' : days == 127 ? 'كل يوم' : 'أيام مختارة'}'
+        : 'مطفي');
+  }
+
+  @override
+  Widget build(BuildContext context) => _Group(
+        icon: Icons.alarm_rounded,
+        color: const Color(0xFFFF7043),
+        title: 'منبه بأغنية',
+        subtitle: _text,
+        onTap: () async {
+          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AlarmScreen()));
+          _load();
+        },
+      );
+}
+
+class _AppearancePage extends StatelessWidget {
+  const _AppearancePage();
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.watch<ThemeController>();
+    return PageScaffold(
+      title: 'المظهر',
+      body: GridView.builder(
+        padding: const EdgeInsets.all(16),
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 180,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          childAspectRatio: 0.85,
+        ),
+        itemCount: availableThemes.length,
+        itemBuilder: (context, i) {
+          final th = availableThemes[i];
+          final selected = th.id == controller.theme.id;
+          return GestureDetector(
+            onTap: () => controller.select(th),
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: th.bg,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: selected ? th.accent : th.surface, width: selected ? 3 : 1),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Container(
+                      decoration: BoxDecoration(color: th.surface, borderRadius: BorderRadius.circular(8)),
+                      alignment: Alignment.center,
+                      child: Icon(MijIcons.musicNote, color: th.accent, size: 32),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(height: 4, width: 70, color: th.accent),
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(th.nameAr, style: TextStyle(color: th.text, fontWeight: FontWeight.w700, fontSize: 13)),
+                        Text(th.nameEn, style: TextStyle(color: th.muted, fontSize: 11)),
+                      ]),
+                    ),
+                    if (selected) Icon(Icons.check_circle, color: th.accent, size: 20),
+                  ]),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _PlaybackPage extends StatelessWidget {
+  const _PlaybackPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.mij;
+    final lib = context.watch<LibraryStore>();
+    final s = lib.fadeSeconds;
+    return _SubPage(title: 'التشغيل والصوت', children: [
+      ListTile(
+        leading: Icon(MijIcons.graphicEq),
+        title: const Text('الانتقال بين الأغاني'),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+                s == 0
+                    ? 'متوقف · الأغاني تتتابع بدون فراغ بينها'
+                    : lib.crossfade
+                        ? 'التالية تبدأ تحت آخر $s ثوانٍ من الأغنية، زي الدي جي'
+                        : 'تخفت الأغنية في آخر $s ثوانٍ وتبدأ التالية تدريجياً',
+                style: TextStyle(color: t.muted, fontSize: 12.5)),
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Slider(
+                min: 0,
+                max: 12,
+                divisions: 12,
+                value: s.clamp(0, 12).toDouble(),
+                label: s == 0 ? 'متوقف' : '$s ث',
+                onChanged: (v) => lib.fadeSeconds = v.round(),
+              ),
+            ),
+            if (s > 0)
+              SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: true, label: Text('تداخل')),
+                  ButtonSegment(value: false, label: Text('تلاشي')),
+                ],
+                selected: {lib.crossfade},
+                onSelectionChanged: (v) => lib.crossfade = v.first,
+              ),
+          ],
+        ),
+      ),
+      ListTile(
+        leading: Icon(MijIcons.equalizer),
+        title: const Text('المعادل الصوتي'),
+        subtitle: Text('طرب، صوت واضح، بيس، سهرة، سيارة…', style: TextStyle(color: t.muted, fontSize: 12.5)),
+        trailing: Icon(Icons.chevron_left_rounded, color: t.muted),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EqualizerScreen())),
+      ),
+      SwitchListTile(
+        secondary: Icon(MijIcons.autoAwesome),
+        title: const Text('أغانٍ مشابهة بعد انتهاء القائمة'),
+        subtitle: Text('لما تخلص القائمة بيكمّل بأغاني بتشبهها، بدون ما تختلط فيها',
+            style: TextStyle(color: t.muted, fontSize: 12.5)),
+        value: lib.autoplay,
+        activeColor: t.accent,
+        onChanged: (v) => lib.autoplay = v,
+      ),
+    ]);
+  }
+}
+
+class _DownloadsPage extends StatelessWidget {
+  const _DownloadsPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.mij;
+    final dl = context.watch<DownloadStore>();
+    return _SubPage(title: 'التنزيلات والمساحة', children: [
+      SwitchListTile(
+        secondary: Icon(MijIcons.wifi),
+        title: const Text('التنزيل عبر Wi-Fi فقط'),
+        subtitle: Text('لحماية باقة الإنترنت في الهاتف', style: TextStyle(color: t.muted, fontSize: 12.5)),
+        value: dl.wifiOnly,
+        activeColor: t.accent,
+        onChanged: (v) => dl.wifiOnly = v,
+      ),
+      ListTile(
+        leading: Icon(MijIcons.sdStorage),
+        title: const Text('المساحة المستخدمة'),
+        subtitle: Text('${dl.count} أغنية • ${formatBytes(dl.totalBytes)}', style: TextStyle(color: t.muted, fontSize: 12.5)),
+        trailing: Icon(Icons.chevron_left_rounded, color: t.muted),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SongListScreen.downloads())),
+      ),
+    ]);
+  }
+}
+
+class _CarPage extends StatelessWidget {
+  const _CarPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.mij;
+    return _SubPage(title: 'السيارة', children: [
+      ListTile(
+        leading: const Icon(Icons.directions_car_rounded),
+        title: const Text('وضع السيارة'),
+        subtitle: Text('للسيارات بدون أندرويد أوتو: أزرار كبيرة وشاشة شاعلة',
+            style: TextStyle(color: t.muted, fontSize: 12.5)),
+        trailing: Icon(Icons.chevron_left_rounded, color: t.muted),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CarSettingsScreen())),
+      ),
+      ExpansionTile(
+        leading: Icon(MijIcons.directionsCar),
+        title: const Text('تفعيل MijWiz في Android Auto'),
+        subtitle: Text('مرة واحدة فقط', style: TextStyle(color: t.muted, fontSize: 12)),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        children: [
+          Text(
+            '1. افتح إعدادات Android Auto على الهاتف (الإعدادات ← التطبيقات ← Android Auto).\n'
+            '2. اضغط على "الإصدار" عشر مرات حتى تظهر رسالة تفعيل وضع المطوّر.\n'
+            '3. من القائمة (⋮) اختر "إعدادات المطوّر".\n'
+            '4. فعّل "مصادر غير معروفة" (Unknown sources).\n'
+            '5. أعد توصيل الهاتف بالسيارة، وسيظهر MijWiz مع تطبيقات الموسيقى.',
+            style: TextStyle(color: t.muted, height: 1.7),
+          ),
+        ],
+      ),
+    ]);
+  }
+}
+
+class _BackgroundPage extends StatefulWidget {
+  const _BackgroundPage();
+
+  @override
+  State<_BackgroundPage> createState() => _BackgroundPageState();
+}
+
+class _BackgroundPageState extends State<_BackgroundPage> {
   bool? _batteryOk;
 
   @override
   void initState() {
     super.initState();
-    _checkBattery();
+    _check();
   }
 
-  Future<void> _checkBattery() async {
+  Future<void> _check() async {
     try {
       final ok = await Permission.ignoreBatteryOptimizations.isGranted;
       if (mounted) setState(() => _batteryOk = ok);
@@ -46,246 +411,62 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final controller = context.watch<ThemeController>();
     final t = context.mij;
-    return PageScaffold(
-      title: 'الإعدادات',
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+    return _SubPage(title: 'العمل بالخلفية', children: [
+      ListTile(
+        leading: Icon(
+          _batteryOk == true ? MijIcons.batteryFull : MijIcons.batteryAlert,
+          color: _batteryOk == true ? t.accent : t.muted,
+        ),
+        title: const Text('السماح بالعمل دون قيود البطارية'),
+        subtitle: Text(
+          _batteryOk == true
+              ? 'مفعّل: لن يوقف الهاتف الموسيقى عند قفل الشاشة.'
+              : 'مهم لهواتف سامسونج حتى لا تتوقف الموسيقى عند قفل الشاشة.',
+          style: TextStyle(color: t.muted, fontSize: 12.5),
+        ),
+        onTap: () async {
+          await Permission.ignoreBatteryOptimizations.request();
+          await _check();
+        },
+      ),
+      ExpansionTile(
+        leading: Icon(MijIcons.phoneAndroid),
+        title: const Text('نصيحة لهواتف سامسونج'),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         children: [
-          if (FirebaseConfig.ready) ...[
-            const SectionHeader('الحساب'),
-            const AccountSection(),
-          ],
-          const SectionHeader('المظهر'),
-          SizedBox(
-            height: 150,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: availableThemes.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (context, i) {
-                final th = availableThemes[i];
-                final selected = th.id == controller.theme.id;
-                return GestureDetector(
-                  onTap: () => controller.select(th),
-                  child: Container(
-                    width: 120,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: th.bg,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: selected ? th.accent : th.surface, width: selected ? 3 : 1),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          height: 46,
-                          decoration: BoxDecoration(color: th.surface, borderRadius: BorderRadius.circular(8)),
-                          alignment: Alignment.center,
-                          child: Icon(MijIcons.musicNote, color: th.accent),
-                        ),
-                        const SizedBox(height: 8),
-                        Container(height: 4, width: 70, color: th.accent),
-                        const Spacer(),
-                        Text(th.nameAr,
-                            style: TextStyle(color: th.text, fontWeight: FontWeight.w700, fontSize: 13)),
-                        Text(th.nameEn, style: TextStyle(color: th.muted, fontSize: 11)),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          const SectionHeader('التشغيل'),
-          ListTile(
-            leading: const Icon(Icons.tune),
-            title: const Text('الذوق والخصوصية'),
-            subtitle: Text(
-                context.watch<LibraryStore>().privateSession
-                    ? 'الجلسة الخاصة شغّالة'
-                    : 'جلسة خاصة، المخفيّون من الاقتراحات، القوائم المستثناة',
-                style: TextStyle(color: t.muted, fontSize: 12.5)),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TasteScreen())),
-          ),
-          ListTile(
-            leading: const Icon(Icons.alarm),
-            title: const Text('منبه بأغنية'),
-            subtitle: Text('صحّي على موسيقاك، بصوت بيعلى بالتدريج', style: TextStyle(color: t.muted, fontSize: 12.5)),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AlarmScreen())),
-          ),
-          ListTile(
-            leading: const Icon(Icons.directions_car_rounded),
-            title: const Text('وضع السيارة'),
-            subtitle: Text('للسيارات بدون أندرويد أوتو: أزرار كبيرة وشاشة شاعلة',
-                style: TextStyle(color: t.muted, fontSize: 12.5)),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CarSettingsScreen())),
-          ),
-          SwitchListTile(
-            secondary: Icon(MijIcons.autoAwesome),
-            title: const Text('أغانٍ مشابهة بعد انتهاء القائمة'),
-            subtitle: Text('عندما تنتهي القائمة يكمل التشغيل بأغانٍ تشبهها، دون أن تختلط بها',
-                style: TextStyle(color: t.muted, fontSize: 12.5)),
-            value: context.watch<LibraryStore>().autoplay,
-            activeColor: t.accent,
-            onChanged: (v) => context.read<LibraryStore>().autoplay = v,
-          ),
-          Builder(builder: (context) {
-            final lib = context.watch<LibraryStore>();
-            final s = lib.fadeSeconds;
-            return ListTile(
-              leading: Icon(MijIcons.graphicEq),
-              title: const Text('انتقال ناعم بين الأغاني'),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                      s == 0
-                          ? 'متوقف · الأغاني تتتابع بدون فراغ بينها'
-                          : lib.crossfade
-                              ? 'التالية تبدأ تحت آخر $s ثوانٍ من الأغنية، زي الدي جي'
-                              : 'تخفت الأغنية في آخر $s ثوانٍ وتبدأ التالية تدريجياً',
-                      style: TextStyle(color: t.muted, fontSize: 12.5)),
-                  Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Slider(
-                      min: 0,
-                      max: 12,
-                      divisions: 12,
-                      value: s.clamp(0, 12).toDouble(),
-                      label: s == 0 ? 'متوقف' : '$s ث',
-                      onChanged: (v) => lib.fadeSeconds = v.round(),
-                    ),
-                  ),
-                  if (s > 0)
-                    SegmentedButton<bool>(
-                      showSelectedIcon: false,
-                      segments: const [
-                        ButtonSegment(value: true, label: Text('تداخل')),
-                        ButtonSegment(value: false, label: Text('تلاشي')),
-                      ],
-                      selected: {lib.crossfade},
-                      onSelectionChanged: (v) => lib.crossfade = v.first,
-                    ),
-                ],
-              ),
-            );
-          }),
-          ListTile(
-            leading: Icon(MijIcons.equalizer),
-            title: const Text('المعادل الصوتي'),
-            subtitle: Text('طرب، صوت واضح، بيس، سهرة، سيارة…', style: TextStyle(color: t.muted, fontSize: 12.5)),
-            onTap: () =>
-                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const EqualizerScreen())),
-          ),
-          const SectionHeader('التنزيلات'),
-          Builder(builder: (context) {
-            final dl = context.watch<DownloadStore>();
-            return Column(
-              children: [
-                SwitchListTile(
-                  secondary: Icon(MijIcons.wifi),
-                  title: const Text('التنزيل عبر Wi-Fi فقط'),
-                  subtitle: Text('لحماية باقة الإنترنت في الهاتف', style: TextStyle(color: t.muted, fontSize: 12.5)),
-                  value: dl.wifiOnly,
-                  activeColor: t.accent,
-                  onChanged: (v) => dl.wifiOnly = v,
-                ),
-                ListTile(
-                  leading: Icon(MijIcons.sdStorage),
-                  title: const Text('المساحة المستخدمة'),
-                  subtitle: Text('${dl.count} أغنية • ${formatBytes(dl.totalBytes)}',
-                      style: TextStyle(color: t.muted, fontSize: 12.5)),
-                  onTap: () => Navigator.of(context)
-                      .push(MaterialPageRoute<void>(builder: (_) => const SongListScreen.downloads())),
-                ),
-              ],
-            );
-          }),
-          const SectionHeader('التشغيل في الخلفية'),
-          ListTile(
-            leading: Icon(
-              _batteryOk == true ? MijIcons.batteryFull : MijIcons.batteryAlert,
-              color: _batteryOk == true ? t.accent : t.muted,
-            ),
-            title: const Text('السماح بالعمل دون قيود البطارية'),
-            subtitle: Text(
-              _batteryOk == true
-                  ? 'مفعّل: لن يوقف الهاتف الموسيقى عند قفل الشاشة.'
-                  : 'مهم لهواتف سامسونج حتى لا تتوقف الموسيقى عند قفل الشاشة.',
-              style: TextStyle(color: t.muted, fontSize: 12.5),
-            ),
-            onTap: () async {
-              await Permission.ignoreBatteryOptimizations.request();
-              await _checkBattery();
-            },
-          ),
-          ExpansionTile(
-            leading: Icon(MijIcons.phoneAndroid),
-            title: const Text('نصيحة لهواتف سامسونج'),
-            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            children: [
-              Text(
-                'الإعدادات ← البطارية ← حدود الاستخدام في الخلفية ← التطبيقات التي لا تدخل في وضع السكون أبداً ← أضف MijWiz.',
-                style: TextStyle(color: t.muted, height: 1.6),
-              ),
-            ],
-          ),
-          const SectionHeader('Android Auto'),
-          ExpansionTile(
-            leading: Icon(MijIcons.directionsCar),
-            title: const Text('تفعيل MijWiz في السيارة'),
-            subtitle: Text('مرة واحدة فقط', style: TextStyle(color: t.muted, fontSize: 12)),
-            childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            children: [
-              Text(
-                '1. افتح إعدادات Android Auto على الهاتف (الإعدادات ← التطبيقات ← Android Auto).\n'
-                '2. اضغط على "الإصدار" عشر مرات حتى تظهر رسالة تفعيل وضع المطوّر.\n'
-                '3. من القائمة (⋮) اختر "إعدادات المطوّر".\n'
-                '4. فعّل "مصادر غير معروفة" (Unknown sources).\n'
-                '5. أعد توصيل الهاتف بالسيارة، وسيظهر MijWiz مع تطبيقات الموسيقى.',
-                style: TextStyle(color: t.muted, height: 1.7),
-              ),
-            ],
-          ),
-          if (context.watch<LibraryStore>().hiddenAlbums.isNotEmpty) ...[
-            const SectionHeader('الألبومات المخفية'),
-            for (final e in context.watch<LibraryStore>().hiddenAlbums.entries.toList())
-              ListTile(
-                leading: Icon(MijIcons.visibilityOff),
-                title: Text(e.value),
-                trailing: TextButton(
-                  onPressed: () => context.read<LibraryStore>().unhideAlbum(e.key),
-                  child: Text('إظهار', style: TextStyle(color: t.accent)),
-                ),
-              ),
-          ],
-          const SectionHeader('النسخة الاحتياطية'),
-          const _BackupSection(),
-          const SectionHeader('التحديثات'),
-          UpdateSettingsSection(updater: context.read<Updater>()),
-          const SectionHeader('حول التطبيق'),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 12),
-            child: Center(child: MijLockup(iconSize: 64)),
-          ),
-          Center(
-            child: Text('الإصدار ${context.watch<Updater>().currentLabel}',
-                style: TextStyle(color: t.muted, fontSize: 12)),
-          ),
-          Center(
-            child: TextButton.icon(
-              icon: const Icon(Icons.bug_report_outlined, size: 18),
-              label: const Text('سجل مشاكل التشغيل'),
-              onPressed: () => _showPlaybackLog(context),
-            ),
+          Text(
+            'الإعدادات ← البطارية ← حدود الاستخدام في الخلفية ← التطبيقات التي لا تدخل في وضع السكون أبداً ← أضف MijWiz.',
+            style: TextStyle(color: t.muted, height: 1.6),
           ),
         ],
       ),
-    );
+    ]);
+  }
+}
+
+class _AboutPage extends StatelessWidget {
+  const _AboutPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.mij;
+    return _SubPage(title: 'حول التطبيق', children: [
+      const Padding(
+        padding: EdgeInsets.symmetric(vertical: 24),
+        child: Center(child: MijLockup(iconSize: 72)),
+      ),
+      Center(
+        child: Text('الإصدار ${context.watch<Updater>().currentLabel}', style: TextStyle(color: t.muted, fontSize: 13)),
+      ),
+      const SizedBox(height: 16),
+      ListTile(
+        leading: const Icon(Icons.bug_report_outlined),
+        title: const Text('سجل مشاكل التشغيل'),
+        subtitle: Text('إذا أغنية ما اشتغلت: انسخه وابعته', style: TextStyle(color: t.muted, fontSize: 12.5)),
+        onTap: () => _showPlaybackLog(context),
+      ),
+    ]);
   }
 }
 

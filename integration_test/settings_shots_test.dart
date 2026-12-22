@@ -51,6 +51,25 @@ void main() {
         pos.jumpTo((pos.pixels + 480).clamp(0, pos.maxScrollExtent));
         await settle(900);
       }
+      // Each group's page.
+      var k = 20;
+      for (final name in ['المظهر', 'التشغيل والصوت', 'الذوق والخصوصية', 'التنزيلات والمساحة', 'السيارة',
+          'العمل بالخلفية', 'النسخة الاحتياطية', 'التحديثات', 'حول التطبيق']) {
+        final f = find.text(name);
+        if (f.evaluate().isEmpty) {
+          log.writeln('missing $name');
+          continue;
+        }
+        await tester.ensureVisible(f.first);
+        await settle(500);
+        await tester.tap(f.first);
+        await settle(1800);
+        k++;
+        final bytes = await binding.takeScreenshot('g$k');
+        await File('${out.path}/settings-$k-$name.png').writeAsBytes(bytes);
+        Navigator.of(tester.element(find.byType(Scaffold).last)).pop();
+        await settle(1000);
+      }
     } catch (e, st) {
       log.writeln('TEST ERROR: $e\n$st');
     }
