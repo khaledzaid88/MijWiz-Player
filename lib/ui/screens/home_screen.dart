@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -158,7 +160,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
             final catalog = context.watch<CatalogStore>();
             if (catalog.ready) {
-              final trending = catalog.songsFor('c:trending').take(8).toList();
+              // Eight of today's top 20, a different eight each day, in order.
+              final top = catalog.songsFor('c:trending').take(20).toList();
+              final now = DateTime.now();
+              final pick = (List<int>.generate(top.length, (i) => i)
+                    ..shuffle(Random(now.year * 1000 + now.month * 40 + now.day)))
+                  .take(8)
+                  .toList()
+                ..sort();
+              final trending = [for (final i in pick) top[i]];
               children.addAll([
                 if (trending.isNotEmpty) ...[
                   SectionHeader('الرائج الآن',

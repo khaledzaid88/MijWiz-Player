@@ -80,7 +80,7 @@ class PlayerScreen extends StatelessWidget {
                         IconButton(
                           tooltip: 'خيارات',
                           icon: Icon(MijIcons.moreVert),
-                          onPressed: song == null || song.isRadio ? null : () => showSongActions(context, song),
+                          onPressed: song == null || song.isRadio ? null : () => showSongActions(context, song, fromPlayer: !embedded),
                         ),
                       ],
                     ),

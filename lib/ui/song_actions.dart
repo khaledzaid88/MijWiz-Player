@@ -9,12 +9,15 @@ import '../theme/themes.dart';
 import '../data/download_store.dart';
 import 'screens/poster_screen.dart';
 import 'screens/video_export_screen.dart';
+import 'nav.dart';
 import 'screens/singer_screen.dart';
 import 'tag_editor.dart';
 import 'widgets/artwork.dart';
 import 'widgets/common.dart';
 
-Future<void> showSongActions(BuildContext context, Song song, {String? playlistId}) async {
+/// [fromPlayer]: opened from the full-screen player, which closes first when
+/// a page opens (so the page sits in the tab, with the mini player under it).
+Future<void> showSongActions(BuildContext context, Song song, {String? playlistId, bool fromPlayer = false}) async {
   if (song.isRadio) return;
   await showModalBottomSheet<void>(
     context: context,
@@ -154,9 +157,12 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
                 title: Text('الذهاب إلى ${song.singer.isEmpty ? 'الفنان' : song.singer}'),
                 onTap: () {
                   close();
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => SingerScreen(singerId: song.singerId!, initialName: song.singer),
-                  ));
+                  if (fromPlayer) Navigator.of(context).pop();
+                  MijNav.open(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => SingerScreen(singerId: song.singerId!, initialName: song.singer),
+                      ));
                 },
               ),
             const SizedBox(height: 8),

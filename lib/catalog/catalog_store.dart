@@ -228,10 +228,28 @@ class CatalogStore extends ChangeNotifier {
         result = _byListens(Iterable<int>.generate(songs.length)).take(500).toList();
         break;
       case 'c:trending':
-        result = _byListens([
-          for (var i = 0; i < songs.length; i++)
-            if ((int.tryParse(songs[i].id) ?? 0) >= _trendingThreshold) i,
-        ]).take(300).toList();
+        // The newest songs (the last ~1,500 the site added; ids grow with
+        // time) ranked by listens for their age, so this month's hits lead
+        // and fade as new ones come. At most two per singer near the top.
+        var maxId = 0;
+        for (final s in songs) {
+          final id = int.tryParse(s.id) ?? 0;
+          if (id > maxId) maxId = id;
+        }
+        final scored = <(Song, double)>[
+          for (final s in songs)
+            if ((int.tryParse(s.id) ?? 0) >= maxId - 1500 && (s.listens ?? 0) > 0)
+              (s, (s.listens ?? 0) / (maxId - (int.tryParse(s.id) ?? 0) + 100)),
+        ]..sort((a, b) => b.$2.compareTo(a.$2));
+        final perSinger = <String, int>{};
+        final first = <Song>[];
+        final rest = <Song>[];
+        for (final (song, _) in scored) {
+          final k = song.singerId ?? song.singer;
+          final n = perSinger[k] = (perSinger[k] ?? 0) + 1;
+          (n <= 2 ? first : rest).add(song);
+        }
+        result = [...first, ...rest].take(300).toList();
         break;
       case 'c:classics':
         result = _byListens({...?_tagIndex['e:golden'], ...?_tagIndex['e:80s']}).take(500).toList();
