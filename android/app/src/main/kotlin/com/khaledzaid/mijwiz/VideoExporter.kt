@@ -100,6 +100,23 @@ class VideoExporter(private val context: Context, messenger: BinaryMessenger) {
                     val name = call.argument<String>("name") ?: "MijWiz"
                     run { finish(name) }
                 }
+                // The studio: the whole song's loudness for picking the part.
+                "waveform" -> {
+                    val path = call.argument<String>("path")!!
+                    val buckets = call.argument<Int>("buckets") ?: 200
+                    run { waveform(path, buckets) }
+                }
+                // A frame of a background video, as JPEG, and its length.
+                "videoFrame" -> {
+                    val path = call.argument<String>("path")!!
+                    val ms = call.argument<Number>("ms")!!.toLong()
+                    val maxW = call.argument<Int>("maxW") ?: 720
+                    run { videoFrame(path, ms, maxW) }
+                }
+                "videoInfo" -> {
+                    val path = call.argument<String>("path")!!
+                    run { videoInfo(path) }
+                }
                 "cancel" -> run {
                     job?.release()
                     job = null
@@ -109,6 +126,133 @@ class VideoExporter(private val context: Context, messenger: BinaryMessenger) {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    // ------------------------------------------------------------ studio
+
+    /** Peak loudness (0–1) in [buckets] equal parts of the whole song. */
+    private fun waveform(path: String, buckets: Int): DoubleArray {
+        val ex = MediaExtractor()
+        if (path.startsWith("content://")) ex.setDataSource(context, android.net.Uri.parse(path), null) else ex.setDataSource(path)
+        try {
+            var track = -1
+            for (i in 0 until ex.trackCount) {
+                if (ex.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true) {
+                    track = i
+                    break
+                }
+            }
+            require(track >= 0) { "no audio track" }
+            ex.selectTrack(track)
+            val fmt = ex.getTrackFormat(track)
+            val durUs = if (fmt.containsKey(MediaFormat.KEY_DURATION)) fmt.getLong(MediaFormat.KEY_DURATION) else 0L
+            require(durUs > 0) { "no duration" }
+            val dec = MediaCodec.createDecoderByType(fmt.getString(MediaFormat.KEY_MIME)!!)
+            dec.configure(fmt, null, null, 0)
+            dec.start()
+            val peaks = DoubleArray(buckets)
+            var floatPcm = false
+            var channels = fmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            var rate = fmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            val info = MediaCodec.BufferInfo()
+            var inputDone = false
+            try {
+                while (true) {
+                    if (!inputDone) {
+                        val inIdx = dec.dequeueInputBuffer(10_000)
+                        if (inIdx >= 0) {
+                            val buf = dec.getInputBuffer(inIdx)!!
+                            val size = ex.readSampleData(buf, 0)
+                            if (size < 0) {
+                                dec.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                                inputDone = true
+                            } else {
+                                dec.queueInputBuffer(inIdx, 0, size, ex.sampleTime, 0)
+                                ex.advance()
+                            }
+                        }
+                    }
+                    val outIdx = dec.dequeueOutputBuffer(info, 10_000)
+                    if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        val f = dec.outputFormat
+                        rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                        channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                        floatPcm = f.containsKey(MediaFormat.KEY_PCM_ENCODING) && f.getInteger(MediaFormat.KEY_PCM_ENCODING) == 4
+                    } else if (outIdx >= 0) {
+                        val buf = dec.getOutputBuffer(outIdx)!!
+                        buf.order(ByteOrder.nativeOrder())
+                        val bytesPer = if (floatPcm) 4 else 2
+                        val frames = info.size / (bytesPer * channels)
+                        // Every 8th sample is plenty for a picture of the song.
+                        var f = 0
+                        while (f < frames) {
+                            val base = info.offset + f * bytesPer * channels
+                            val v = if (floatPcm) kotlin.math.abs(buf.getFloat(base).toDouble())
+                            else kotlin.math.abs(buf.getShort(base).toDouble()) / 32768.0
+                            val t = info.presentationTimeUs + f * 1_000_000L / rate
+                            val b = ((t.toDouble() / durUs) * buckets).toInt().coerceIn(0, buckets - 1)
+                            if (v > peaks[b]) peaks[b] = v
+                            f += 8
+                        }
+                        dec.releaseOutputBuffer(outIdx, false)
+                        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+                    }
+                }
+            } finally {
+                try {
+                    dec.stop()
+                } catch (_: Exception) {
+                }
+                dec.release()
+            }
+            val max = peaks.maxOrNull()?.takeIf { it > 0 } ?: 1.0
+            return DoubleArray(buckets) { (peaks[it] / max).coerceIn(0.0, 1.0) }
+        } finally {
+            ex.release()
+        }
+    }
+
+    private var frameSource: String? = null
+    private var retriever: android.media.MediaMetadataRetriever? = null
+
+    private fun retrieverFor(path: String): android.media.MediaMetadataRetriever {
+        retriever?.let { if (frameSource == path) return it }
+        try {
+            retriever?.release()
+        } catch (_: Exception) {
+        }
+        val r = android.media.MediaMetadataRetriever()
+        if (path.startsWith("content://")) r.setDataSource(context, android.net.Uri.parse(path)) else r.setDataSource(path)
+        retriever = r
+        frameSource = path
+        return r
+    }
+
+    /** The video frame nearest [ms], at most [maxW] wide, as JPEG. */
+    private fun videoFrame(path: String, ms: Long, maxW: Int): ByteArray? {
+        val r = retrieverFor(path)
+        val us = ms * 1000
+        val bmp = if (android.os.Build.VERSION.SDK_INT >= 27) {
+            val w = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: maxW
+            val h = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: maxW
+            val rot = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            val (vw, vh) = if (rot == 90 || rot == 270) h to w else w to h
+            val scale = minOf(1.0, maxW.toDouble() / vw)
+            r.getScaledFrameAtTime(us, android.media.MediaMetadataRetriever.OPTION_CLOSEST, (vw * scale).toInt().coerceAtLeast(2), (vh * scale).toInt().coerceAtLeast(2))
+        } else {
+            r.getFrameAtTime(us, android.media.MediaMetadataRetriever.OPTION_CLOSEST)
+        } ?: return null
+        val out = java.io.ByteArrayOutputStream()
+        bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)
+        bmp.recycle()
+        return out.toByteArray()
+    }
+
+    private fun videoInfo(path: String): Map<String, Any?> {
+        val r = retrieverFor(path)
+        return mapOf(
+            "durationMs" to (r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L),
+        )
     }
 
     private fun hasEncoder(mime: String): Boolean =

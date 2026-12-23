@@ -21,6 +21,7 @@ import '../../theme/themes.dart';
 import '../../update/app_channel.dart';
 import '../../video/video_export.dart';
 import '../../video/video_scene.dart';
+import '../../studio/caption.dart';
 import '../edit_song.dart';
 import '../widgets/common.dart';
 
@@ -35,7 +36,7 @@ class VideoExportScreen extends StatefulWidget {
   State<VideoExportScreen> createState() => _VideoExportScreenState();
 }
 
-class _VideoExportScreenState extends State<VideoExportScreen> with SingleTickerProviderStateMixin {
+class _VideoExportScreenState extends State<VideoExportScreen> with TickerProviderStateMixin {
   VideoLook _look = VideoLook.vinyl;
   late MijTheme _theme;
   VideoShape _shape = VideoShape.story;
@@ -55,6 +56,22 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
   bool _previewing = false;
   bool _fetching = false;
   String? _font;
+
+  // The studio's additions.
+  late final TabController _tabs = TabController(length: 5, vsync: this);
+  final List<VideoText> _texts = [];
+  bool _mark = true;
+  ui.Image? _bgImage; // a photo behind the look
+  String? _bgVideo; // or a video (content link)
+  ui.Image? _bgFrame; // the video's frame shown in the preview
+  int _bgLen = 0;
+  Timer? _bgTimer;
+  bool _bgBusy = false;
+  List<double>? _waveform;
+  bool _waveLoading = false;
+  int? _dragMode; // 0 move the part, 1 its start, 2 its end
+  double _grabX = 0;
+  int _grabS = 0, _grabD = 0;
 
   static final List<int> _wave = () {
     final r = math.Random(11);
@@ -81,6 +98,101 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
       if (mounted) setState(() => _hevc = v);
     });
     _loadCover();
+    // The real shape of the song for picking the part (loads the song once).
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadWaveform());
+  }
+
+  Future<void> _loadWaveform() async {
+    if (_waveLoading || _waveform != null) return;
+    setState(() => _waveLoading = true);
+    final path = await _songFile();
+    final w = path == null ? null : await VideoExporter.waveform(path, buckets: 120);
+    if (!mounted) return;
+    setState(() {
+      _waveLoading = false;
+      _waveform = w;
+    });
+  }
+
+  // ------------------------------------------------------------ background
+
+  Future<void> _pickBgPhoto() async {
+    final path = await AppChannel.pickImage();
+    if (path == null || !mounted) return;
+    final bytes = await File(path).readAsBytes();
+    final codec = await ui.instantiateImageCodec(bytes, targetWidth: 1080);
+    final img = (await codec.getNextFrame()).image;
+    codec.dispose();
+    if (!mounted) return;
+    _clearBg();
+    setState(() => _bgImage = img);
+  }
+
+  Future<void> _pickBgVideo() async {
+    final uri = await AppChannel.pickVideo();
+    if (uri == null || !mounted) return;
+    _clearBg();
+    setState(() {
+      _bgVideo = uri;
+      _bgBusy = true;
+    });
+    _bgLen = await VideoExporter.videoLength(uri);
+    // The preview shows a new frame of the video a few times a second.
+    _bgTimer = Timer.periodic(const Duration(milliseconds: 300), (_) => _nextBgFrame());
+    await _nextBgFrame();
+    if (mounted) setState(() => _bgBusy = false);
+  }
+
+  bool _frameLoading = false;
+
+  Future<void> _nextBgFrame() async {
+    final v = _bgVideo;
+    if (v == null || _frameLoading) return;
+    _frameLoading = true;
+    var ms = (_time.value * 1000).round();
+    if (_bgLen > 0) ms %= _bgLen;
+    final img = await VideoExporter.videoFrame(v, ms, maxW: 480);
+    _frameLoading = false;
+    if (!mounted || _bgVideo != v || img == null) {
+      img?.dispose();
+      return;
+    }
+    final old = _bgFrame;
+    setState(() => _bgFrame = img);
+    old?.dispose();
+  }
+
+  void _clearBg() {
+    _bgTimer?.cancel();
+    _bgTimer = null;
+    final a = _bgImage, b = _bgFrame;
+    setState(() {
+      _bgImage = null;
+      _bgFrame = null;
+      _bgVideo = null;
+    });
+    a?.dispose();
+    b?.dispose();
+  }
+
+  // ------------------------------------------------------------------ text
+
+  Future<void> _editText([int? index]) async {
+    final old = index == null ? null : _texts[index];
+    final r = await showModalBottomSheet<VideoText>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _TextSheet(initial: old, duration: _dur.toDouble()),
+    );
+    if (r == null || !mounted) return;
+    setState(() {
+      if (index == null) {
+        _texts.add(r);
+      } else {
+        _texts[index] = r;
+      }
+    });
   }
 
   /// The song as Khaled named it (his own title, singer and picture).
@@ -118,6 +230,10 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
 
   @override
   void dispose() {
+    _bgTimer?.cancel();
+    _bgImage?.dispose();
+    _bgFrame?.dispose();
+    _tabs.dispose();
     _ticker.dispose();
     _time.dispose();
     _preview?.dispose();
@@ -135,6 +251,9 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
         fontFamily: _font,
         useLogo: _logo,
         artColor: _artColor,
+        texts: List.of(_texts),
+        backdrop: _bgImage ?? _bgFrame,
+        showMark: _mark,
       );
 
   /// Fade lengths in seconds for the chosen fade (none, start, end, both).
@@ -240,7 +359,8 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
     Object? error;
     try {
       result = await exporter.run(
-        scene: _scene,
+        scene: _bgVideo != null ? _scene.withBackdrop(null) : _scene,
+        backgroundVideo: _bgVideo,
         shape: _shape,
         codec: _codec,
         withAudio: _audio,
@@ -267,11 +387,13 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
     }
     final mb = (result.bytes / (1024 * 1024)).toStringAsFixed(1);
     final done = result;
+    var caption = captionFor(_song, context.read<CatalogStore>(), mark: _mark);
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          padding: EdgeInsets.fromLTRB(20, 20, 20, 12 + MediaQuery.viewInsetsOf(ctx).bottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -281,13 +403,15 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
               Text(done.inGallery
                   ? 'حُفظ في المعرض، في مجلد Movies/MijWiz ($mb ميغابايت).'
                   : 'جاهز للمشاركة ($mb ميغابايت).'),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+              CaptionBox(initial: caption, onChanged: (v) => caption = v),
+              const SizedBox(height: 12),
               FilledButton.icon(
                 icon: Icon(MijIcons.share),
                 label: const Text('مشاركة أو نشر'),
                 onPressed: () {
                   Navigator.pop(ctx);
-                  Share.shareXFiles([XFile(done.path, mimeType: 'video/mp4')]);
+                  Share.shareXFiles([XFile(done.path, mimeType: 'video/mp4')], text: caption);
                 },
               ),
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('تم')),
@@ -403,21 +527,291 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
     );
   }
 
+  /// The song's shape (real once loaded), with the chosen part highlighted;
+  /// drag the part to move it, or its edges to make it longer or shorter.
+  Widget _partPicker() {
+    final t = context.mij;
+    final wave = _waveform ?? _wave.map((v) => v / 35).toList();
+    final a = _start / _songLen, b = (_start + _dur) / _songLen;
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: SizedBox(
+        height: 84,
+        child: LayoutBuilder(builder: (context, c) {
+          final w = c.maxWidth;
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragStart: (d) {
+              final x = d.localPosition.dx;
+              final l = w * a, r = w * b;
+              _dragMode = (x - l).abs() < 22 ? 1 : ((x - r).abs() < 22 ? 2 : (x > l && x < r ? 0 : null));
+              if (_dragMode == null) {
+                // Drag outside the part: jump the part there.
+                setState(() => _start = ((x / w) * _songLen - _dur / 2).round().clamp(0, _songLen - _dur));
+                _dragMode = 0;
+              }
+              _grabX = x;
+              _grabS = _start;
+              _grabD = _dur;
+            },
+            onHorizontalDragUpdate: (d) {
+              final ds = ((d.localPosition.dx - _grabX) / w * _songLen).round();
+              setState(() {
+                if (_dragMode == 0) {
+                  _start = (_grabS + ds).clamp(0, _songLen - _dur);
+                } else if (_dragMode == 1) {
+                  final ns = (_grabS + ds).clamp(0, _grabS + _grabD - 5);
+                  _dur = (_grabD + _grabS - ns).clamp(5, _maxDur);
+                  _start = _grabS + _grabD - _dur;
+                } else if (_dragMode == 2) {
+                  _dur = (_grabD + ds).clamp(5, math.min(_maxDur, _songLen - _start));
+                }
+              });
+            },
+            onHorizontalDragEnd: (_) {
+              if (_previewing) {
+                _preview?.stop();
+                setState(() => _previewing = false);
+              }
+            },
+            child: Stack(children: [
+              Positioned.fill(
+                child: Container(
+                  decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(10)),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                  child: Row(children: [
+                    for (var i = 0; i < wave.length; i++)
+                      Expanded(
+                        child: Center(
+                          child: FractionallySizedBox(
+                            heightFactor: (0.12 + 0.88 * wave[i]).clamp(0.12, 1.0),
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(horizontal: .6),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(1),
+                                color: ((i + .5) / wave.length >= a && (i + .5) / wave.length <= b)
+                                    ? t.accent
+                                    : t.muted.withValues(alpha: .35),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ]),
+                ),
+              ),
+              Positioned(
+                left: w * a,
+                width: math.max(10, w * (b - a)),
+                top: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      border: Border.all(color: t.accent, width: 2.5),
+                      borderRadius: BorderRadius.circular(8),
+                      color: t.accent.withValues(alpha: .10),
+                    ),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                      Container(width: 6, margin: const EdgeInsets.symmetric(vertical: 24), color: t.accent),
+                      Container(width: 6, margin: const EdgeInsets.symmetric(vertical: 24), color: t.accent),
+                    ]),
+                  ),
+                ),
+              ),
+              if (_waveLoading)
+                const Positioned(
+                  right: 8,
+                  top: 6,
+                  child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                ),
+            ]),
+          );
+        }),
+      ),
+    );
+  }
+
+  Widget _tabPart() {
+    final t = context.mij;
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), children: [
+      _label('المقطع', '${_clock(_start)} – ${_clock(_start + _dur)} · ${_dur < 60 ? '$_dur ث' : '${_clock(_dur)} د'}'),
+      _partPicker(),
+      Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text(
+            _waveform == null && !_waveLoading
+                ? 'اسحب المربع لتحرّكه، أو أطرافه لتطوّله أو تقصّره.'
+                : 'الموجة هي شكل الأغنية الحقيقي: الأعلى أقوى. اسحب المربع أو أطرافه.',
+            style: TextStyle(color: t.muted, fontSize: 12)),
+      ),
+      const SizedBox(height: 6),
+      _chips<int>(const [15, 30, 60, 90], _dur, (d) => d < 60 ? '$d ث' : '${d ~/ 60} د${d % 60 == 0 ? '' : ' ونص'}',
+          (d) {
+        _dur = math.min(d, _maxDur);
+        _start = _start.clamp(0, _songLen - _dur);
+      }),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          onPressed: _fetching ? null : _togglePreview,
+          icon: _fetching
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : Icon(_previewing ? MijIcons.pause : MijIcons.playArrow),
+          label: Text(_previewing ? 'إيقاف الاستماع' : 'استمع إلى المقطع'),
+        ),
+      ),
+    ]);
+  }
+
+  Widget _tabLook() {
+    final t = context.mij;
+    final themes = <MijTheme>[...mijThemes, holidayTheme];
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), children: [
+      _label('الشكل', _look.label),
+      _chips<VideoLook>(VideoLook.values, _look, (l) => l.label, (l) => _look = l),
+      _label('صورة الغلاف'),
+      _chips<bool>(const [false, true], _logo, (v) => v ? 'شعار MijWiz' : 'صورة الأغنية', (v) => _logo = v, columns: 2),
+      if (_look.usesArtColours && !_logo)
+        _label('الألوان', 'من صورة الأغنية')
+      else ...[
+        _label('الثيم', _theme.nameAr),
+        _chips<MijTheme>(themes, themes.firstWhere((x) => x.id == _theme.id, orElse: () => themes.first), (x) => x.nameAr,
+            (x) => _theme = x,
+            lead: (x) => Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: x.accent),
+                )),
+      ],
+      _label('المقاس', '${_shape.ratio} · ${_shape.use}'),
+      _chips<VideoShape>(VideoShape.values, _shape, (s) => s.ratio, (s) => _shape = s,
+          lead: (s) => Container(
+                width: s.aspect >= 1 ? 14 : 14 * s.aspect,
+                height: s.aspect >= 1 ? 14 / s.aspect : 14,
+                decoration: BoxDecoration(
+                  border: Border.all(color: s == _shape ? t.onAccent : t.text, width: 1.6),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              )),
+      SwitchListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        title: const Text('علامة MijWiz', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+        subtitle: Text('الشعار الصغير تحت الفيديو', style: TextStyle(fontSize: 11.5, color: t.muted)),
+        value: _mark,
+        onChanged: (v) => setState(() => _mark = v),
+      ),
+    ]);
+  }
+
+  Widget _tabText() {
+    final t = context.mij;
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), children: [
+      if (_texts.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Text('اكتب عنوان، سؤال للمتابعين، أو كلام بيطلع سطر ورا سطر بأوقات بتحددها.',
+              style: TextStyle(color: t.muted)),
+        ),
+      for (var i = 0; i < _texts.length; i++)
+        Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: ListTile(
+            title: Text(_texts[i].text, maxLines: 2, overflow: TextOverflow.ellipsis),
+            subtitle: Text(
+                '${const ['فوق', 'بالنص', 'تحت'][_texts[i].spot.index]} · '
+                '${_texts[i].from.round()}–${math.min(_texts[i].to, _dur.toDouble()).round()} ث',
+                style: TextStyle(color: t.muted, fontSize: 12)),
+            onTap: () => _editText(i),
+            trailing: IconButton(
+              tooltip: 'حذف',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => setState(() => _texts.removeAt(i)),
+            ),
+          ),
+        ),
+      FilledButton.tonalIcon(
+        icon: const Icon(Icons.text_fields),
+        label: const Text('إضافة نص'),
+        onPressed: () => _editText(),
+      ),
+    ]);
+  }
+
+  Widget _tabBackground() {
+    final t = context.mij;
+    final kind = _bgVideo != null ? 2 : (_bgImage != null ? 1 : 0);
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), children: [
+      _chips<int>(const [0, 1, 2], kind, (k) => const ['الثيم', 'صورة', 'فيديو'][k], (k) {
+        if (k == 0) _clearBg();
+        if (k == 1) _pickBgPhoto();
+        if (k == 2) _pickBgVideo();
+      }, columns: 3),
+      const SizedBox(height: 10),
+      if (_bgBusy) const LinearProgressIndicator(),
+      Text(
+        switch (kind) {
+          1 => 'صورتك ورا الشكل، مغمّقة شوي حتى يبيّن الكلام. اضغط «صورة» لتختار غيرها.',
+          2 => 'الفيديو بيلعب ورا الشكل بدون صوته، وبيعيد إذا كان أقصر من المقطع.',
+          _ => 'خلفية الثيم. بتقدر تحط صورة من معرضك أو فيديو من تلفونك.',
+        },
+        style: TextStyle(color: t.muted, fontSize: 12.5, height: 1.5),
+      ),
+      if (kind != 0 && (_look == VideoLook.auto || _look == VideoLook.carplay))
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text('شكلَي «أندرويد أوتو» و«كار بلاي» بياخدوا خلفيتهم من صورة الأغنية؛ جرّب شكل ثاني.',
+              style: TextStyle(color: t.accent, fontSize: 12.5)),
+        ),
+    ]);
+  }
+
+  Widget _tabFile() {
+    final t = context.mij;
+    String secs(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), children: [
+      SwitchListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        title: const Text('مع صوت الأغنية', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+        subtitle: Text('بدون صوت تضيف الأغنية من مكتبة المنصة عند النشر', style: TextStyle(fontSize: 11.5, color: t.muted)),
+        value: _audio,
+        onChanged: (v) => setState(() => _audio = v),
+      ),
+      if (_audio) ...[
+        _label(
+            'تلاشي الصوت',
+            switch (_fade) {
+              1 => 'دخول ${secs(_fadeIn)} ث',
+              2 => 'خروج ${secs(_fadeOut)} ث',
+              3 => 'دخول ${secs(_fadeIn)} ث · خروج ${secs(_fadeOut)} ث',
+              _ => 'بدون',
+            }),
+        _chips<int>(const [0, 1, 2, 3], _fade, (f) => const ['بدون', 'بالبداية', 'بالنهاية', 'الاثنين'][f], (f) => _fade = f),
+      ],
+      _label('صيغة الملف', _codec == VideoCodec.h264 ? 'الأنسب لكل المنصات' : 'ملف أصغر'),
+      _chips<VideoCodec>(
+        _hevc ? VideoCodec.values : const [VideoCodec.h264],
+        _codec,
+        (c) => c == VideoCodec.h264 ? 'H.264' : 'H.265',
+        (c) => _codec = c,
+      ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.mij;
     final scene = _scene;
-    final themes = <MijTheme>[...mijThemes, holidayTheme];
-    final a = _start / _songLen, b = (_start + _dur) / _songLen;
     final screenH = MediaQuery.sizeOf(context).height;
-    String secs(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(1);
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 52,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('تصدير فيديو', style: TextStyle(fontSize: 17)),
+            const Text('فيديو', style: TextStyle(fontSize: 17)),
             Text('${_song.title} · ${_song.singer}',
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: t.muted)),
           ],
@@ -433,160 +827,32 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
       body: SafeArea(
         child: Column(
           children: [
-            // The preview stays in view while the choices scroll under it.
+            // The preview stays in view while the choices change under it.
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
               child: SizedBox(height: (screenH * .3).clamp(170.0, 280.0), child: _previewBox(scene)),
             ),
+            TabBar(
+              controller: _tabs,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+              tabs: const [
+                Tab(text: 'المقطع'),
+                Tab(text: 'الشكل'),
+                Tab(text: 'النص'),
+                Tab(text: 'الخلفية'),
+                Tab(text: 'الصوت والملف'),
+              ],
+            ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                children: [
-                  _label('الشكل', _look.label),
-                  _chips<VideoLook>(VideoLook.values, _look, (l) => l.label, (l) => _look = l),
-                  _label('صورة الغلاف'),
-                  _chips<bool>(const [false, true], _logo, (v) => v ? 'شعار MijWiz' : 'صورة الأغنية', (v) => _logo = v),
-                  if (_look.usesArtColours && !_logo)
-                    _label('الألوان', 'من صورة الأغنية')
-                  else ...[
-                    _label('الثيم', _theme.nameAr),
-                    _chips<MijTheme>(themes, themes.firstWhere((x) => x.id == _theme.id, orElse: () => themes.first),
-                        (x) => x.nameAr, (x) => _theme = x,
-                        lead: (x) => Container(
-                              width: 10,
-                              height: 10,
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: x.accent),
-                            )),
-                  ],
-                  _label('المقاس', '${_shape.ratio} · ${_shape.use}'),
-                  _chips<VideoShape>(VideoShape.values, _shape, (s) => s.ratio, (s) => _shape = s,
-                      lead: (s) => Container(
-                            width: s.aspect >= 1 ? 14 : 14 * s.aspect,
-                            height: s.aspect >= 1 ? 14 / s.aspect : 14,
-                            decoration: BoxDecoration(
-                              border: Border.all(color: s == _shape ? t.onAccent : t.text, width: 1.6),
-                              borderRadius: BorderRadius.circular(2),
-                            ),
-                          )),
-                  _label('المدة', _dur < 60 ? '$_dur ث' : '${_clock(_dur)} د'),
-                  Slider(
-                    value: _dur.toDouble(),
-                    min: math.min(5, _maxDur).toDouble(),
-                    max: _maxDur.toDouble(),
-                    divisions: math.max(1, _maxDur - 5),
-                    label: _clock(_dur),
-                    onChanged: (v) => setState(() {
-                      _dur = v.round();
-                      _start = _start.clamp(0, _songLen - _dur);
-                    }),
-                  ),
-                  _label('المقطع', '${_clock(_start)} – ${_clock(_start + _dur)}'),
-                  Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Column(
-                      children: [
-                        SizedBox(
-                          height: 40,
-                          child: LayoutBuilder(
-                            builder: (context, c) => Stack(
-                              children: [
-                                Container(
-                                  decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(8)),
-                                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                                  child: Row(
-                                    children: [
-                                      for (var i = 0; i < _wave.length; i++)
-                                        Expanded(
-                                          child: Center(
-                                            child: Container(
-                                              height: _wave[i] * .85,
-                                              margin: const EdgeInsets.symmetric(horizontal: 1),
-                                              decoration: BoxDecoration(
-                                                borderRadius: BorderRadius.circular(1),
-                                                color: ((i + .5) / _wave.length >= a && (i + .5) / _wave.length <= b)
-                                                    ? t.accent
-                                                    : t.muted.withValues(alpha: .4),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                                Positioned(
-                                  left: c.maxWidth * a,
-                                  width: math.max(6, c.maxWidth * (b - a)),
-                                  top: 0,
-                                  bottom: 0,
-                                  child: IgnorePointer(
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        border: Border.all(color: t.accent, width: 2),
-                                        borderRadius: BorderRadius.circular(6),
-                                        color: t.accent.withValues(alpha: .12),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        Slider(
-                          value: _start.toDouble(),
-                          min: 0,
-                          max: math.max(1, _songLen - _dur).toDouble(),
-                          onChanged: _songLen - _dur <= 0 ? null : (v) => setState(() => _start = v.round()),
-                          onChangeEnd: (_) {
-                            if (_previewing) {
-                              _preview?.stop();
-                              setState(() => _previewing = false);
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton.icon(
-                      onPressed: _fetching ? null : _togglePreview,
-                      icon: _fetching
-                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                          : Icon(_previewing ? MijIcons.pause : MijIcons.playArrow),
-                      label: Text(_previewing ? 'إيقاف الاستماع' : 'استمع إلى المقطع'),
-                    ),
-                  ),
-                  SwitchListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('مع صوت الأغنية', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                    subtitle: Text('بدون صوت تضيف الأغنية من مكتبة المنصة عند النشر',
-                        style: TextStyle(fontSize: 11.5, color: t.muted)),
-                    value: _audio,
-                    onChanged: (v) => setState(() => _audio = v),
-                  ),
-                  if (_audio) ...[
-                    _label(
-                        'تلاشي الصوت',
-                        switch (_fade) {
-                          1 => 'دخول ${secs(_fadeIn)} ث',
-                          2 => 'خروج ${secs(_fadeOut)} ث',
-                          3 => 'دخول ${secs(_fadeIn)} ث · خروج ${secs(_fadeOut)} ث',
-                          _ => 'بدون',
-                        }),
-                    _chips<int>(const [0, 1, 2, 3], _fade,
-                        (f) => const ['بدون', 'بالبداية', 'بالنهاية', 'الاثنين'][f], (f) => _fade = f),
-                  ],
-                  _label('صيغة الملف', _codec == VideoCodec.h264 ? 'الأنسب لكل المنصات' : 'ملف أصغر'),
-                  _chips<VideoCodec>(
-                    _hevc ? VideoCodec.values : const [VideoCodec.h264],
-                    _codec,
-                    (c) => c == VideoCodec.h264 ? 'H.264' : 'H.265',
-                    (c) => _codec = c,
-                  ),
-                ],
-              ),
+              child: TabBarView(controller: _tabs, children: [
+                _tabPart(),
+                _tabLook(),
+                _tabText(),
+                _tabBackground(),
+                _tabFile(),
+              ]),
             ),
             // Export stays at the bottom.
             Padding(
@@ -609,6 +875,103 @@ class _VideoExportScreenState extends State<VideoExportScreen> with SingleTicker
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Write a line of text for the video: where, how big, and when.
+class _TextSheet extends StatefulWidget {
+  const _TextSheet({this.initial, required this.duration});
+
+  final VideoText? initial;
+  final double duration;
+
+  @override
+  State<_TextSheet> createState() => _TextSheetState();
+}
+
+class _TextSheetState extends State<_TextSheet> {
+  late final _c = TextEditingController(text: widget.initial?.text ?? '');
+  late TextSpot _spot = widget.initial?.spot ?? TextSpot.top;
+  late double _size = widget.initial?.size ?? 1;
+  late bool _boxed = widget.initial?.boxed ?? false;
+  late RangeValues _range = RangeValues(
+    (widget.initial?.from ?? 0).clamp(0, widget.duration),
+    (widget.initial?.to ?? widget.duration).clamp(0, widget.duration),
+  );
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.mij;
+    Widget seg<T>(List<(T, String)> items, T value, void Function(T) pick) => SegmentedButton<T>(
+          showSelectedIcon: false,
+          segments: [for (final (v, l) in items) ButtonSegment(value: v, label: Text(l))],
+          selected: {value},
+          onSelectionChanged: (v) => setState(() => pick(v.first)),
+        );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('نص على الفيديو', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _c,
+            autofocus: widget.initial == null,
+            minLines: 1,
+            maxLines: 3,
+            decoration: InputDecoration(
+              hintText: 'مثلاً: مين بيتذكر هالأغنية؟',
+              filled: true,
+              fillColor: t.bg,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+            ),
+          ),
+          const SizedBox(height: 12),
+          seg<TextSpot>(const [(TextSpot.top, 'فوق'), (TextSpot.middle, 'بالنص'), (TextSpot.bottom, 'تحت')], _spot,
+              (v) => _spot = v),
+          const SizedBox(height: 8),
+          seg<double>(const [(0.75, 'صغير'), (1.0, 'عادي'), (1.4, 'كبير')], _size, (v) => _size = v),
+          const SizedBox(height: 8),
+          seg<bool>(const [(false, 'أبيض'), (true, 'بمربع ملوّن')], _boxed, (v) => _boxed = v),
+          const SizedBox(height: 12),
+          Text('بيبيّن من ${_range.start.round()} ث لـ ${_range.end.round()} ث', style: TextStyle(color: t.muted)),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: RangeSlider(
+              values: _range,
+              min: 0,
+              max: widget.duration,
+              divisions: widget.duration.round().clamp(1, 600),
+              onChanged: (v) => setState(() => _range = v),
+            ),
+          ),
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: () {
+              if (_c.text.trim().isEmpty) return Navigator.pop(context);
+              Navigator.pop(
+                context,
+                VideoText(
+                  text: _c.text.trim(),
+                  spot: _spot,
+                  size: _size,
+                  boxed: _boxed,
+                  from: _range.start,
+                  to: _range.end >= widget.duration ? 9999 : _range.end,
+                ),
+              );
+            },
+            child: const Text('تم'),
+          ),
+        ]),
       ),
     );
   }

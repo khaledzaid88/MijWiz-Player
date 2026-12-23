@@ -7,7 +7,7 @@ import '../theme/backdrop.dart';
 import '../theme/themes.dart';
 import '../ui/widgets/mij_logo.dart';
 
-enum VideoLook { vinyl, wave, title, player, auto, carplay }
+enum VideoLook { vinyl, wave, title, player, auto, carplay, cassette, polaroid, nowPlaying, radio }
 
 extension VideoLookName on VideoLook {
   String get label => switch (this) {
@@ -17,6 +17,10 @@ extension VideoLookName on VideoLook {
         VideoLook.player => 'مشغّل',
         VideoLook.auto => 'أندرويد أوتو',
         VideoLook.carplay => 'كار بلاي',
+        VideoLook.cassette => 'كاسيت',
+        VideoLook.polaroid => 'بولارويد',
+        VideoLook.nowPlaying => 'عم بسمع هلأ',
+        VideoLook.radio => 'راديو قديم',
       };
 
   /// Looks drawn in the song picture's own colours (the theme is used only
@@ -29,6 +33,34 @@ extension VideoLookName on VideoLook {
 ///
 /// Layouts are made for a 1080 × 1350 area (k = 1) and centred, so they fit
 /// 9:16, 4:5, 1:1 and 16:9 alike; the theme's drawings fill the whole frame.
+/// Where a line of text sits on the video.
+enum TextSpot { top, middle, bottom }
+
+/// A line of text written over the video, shown from [from] to [to] seconds.
+class VideoText {
+  const VideoText({required this.text, this.from = 0, this.to = 9999, this.spot = TextSpot.top, this.size = 1, this.boxed = false});
+
+  final String text;
+  final double from;
+  final double to;
+  final TextSpot spot;
+
+  /// 0.75 small, 1 normal, 1.4 big.
+  final double size;
+
+  /// On a coloured box (else white with a shadow).
+  final bool boxed;
+
+  VideoText copyWith({String? text, double? from, double? to, TextSpot? spot, double? size, bool? boxed}) => VideoText(
+        text: text ?? this.text,
+        from: from ?? this.from,
+        to: to ?? this.to,
+        spot: spot ?? this.spot,
+        size: size ?? this.size,
+        boxed: boxed ?? this.boxed,
+      );
+}
+
 class VideoScene {
   VideoScene({
     required this.look,
@@ -41,7 +73,37 @@ class VideoScene {
     this.fontFamily,
     this.useLogo = false,
     this.artColor,
+    this.texts = const [],
+    this.backdrop,
+    this.showMark = true,
   });
+
+  /// Lines of text over the video.
+  final List<VideoText> texts;
+
+  /// A photo (or the current frame of a video) behind the look, instead of
+  /// the theme's background.
+  final ui.Image? backdrop;
+
+  /// The small «MijWiz» mark at the bottom.
+  final bool showMark;
+
+  /// The same scene with another background picture (each frame of a video).
+  VideoScene withBackdrop(ui.Image? img) => VideoScene(
+        look: look,
+        theme: theme,
+        title: title,
+        singer: singer,
+        startSec: startSec,
+        durationSec: durationSec,
+        cover: cover,
+        fontFamily: fontFamily,
+        useLogo: useLogo,
+        artColor: artColor,
+        texts: texts,
+        backdrop: img,
+        showMark: showMark,
+      ).._blurred = _blurred;
 
   final VideoLook look;
   final MijTheme theme;
@@ -137,13 +199,37 @@ class VideoScene {
       (0.55 + 0.3 * math.sin(t * 3.1) * math.sin(t * 1.7 + 1) + 0.1 * math.sin(t * 7.3)).clamp(0.0, 1.0);
 
   void paint(Canvas c, Size size, double t, double level) {
+    _paintLook(c, size, t, level);
+    _paintTexts(c, size, t);
+  }
+
+  /// The photo or video frame behind everything, darkened so text reads.
+  bool _paintBackdrop(Canvas c, Size size, {double dim = .45}) {
+    final img = backdrop;
+    if (img == null) return false;
+    paintImage(canvas: c, rect: Offset.zero & size, image: img, fit: BoxFit.cover, filterQuality: FilterQuality.medium);
+    c.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..shader = ui.Gradient.linear(Offset.zero, Offset(0, size.height), [
+            Colors.black.withValues(alpha: dim * .7),
+            Colors.black.withValues(alpha: dim),
+            Colors.black.withValues(alpha: dim * 1.4 > 1 ? 1 : dim * 1.4),
+          ], const [0, .5, 1]));
+    return true;
+  }
+
+  void _paintLook(Canvas c, Size size, double t, double level) {
     if (look == VideoLook.auto) return _auto(c, size, t, level);
     if (look == VideoLook.carplay) return _carplay(c, size, t, level);
+    if (look == VideoLook.nowPlaying) return _nowPlaying(c, size, t, level);
     final w = size.width, h = size.height;
     final th = theme;
-    c.drawRect(Offset.zero & size, Paint()..color = th.bg);
-    MotifPainter(th, cover: true).paint(c, size);
-    if (th.id == 'holiday') _snow(c, size, t);
+    if (!_paintBackdrop(c, size)) {
+      c.drawRect(Offset.zero & size, Paint()..color = th.bg);
+      MotifPainter(th, cover: true).paint(c, size);
+      if (th.id == 'holiday') _snow(c, size, t);
+    }
     // Each look is laid out for a block 1080 wide; k fits it (and the name
     // under it) into this frame.
     final block = switch (look) {
@@ -151,6 +237,9 @@ class VideoScene {
       VideoLook.wave => 1330.0,
       VideoLook.title => 1350.0,
       VideoLook.player => 1500.0,
+      VideoLook.cassette => 1250.0,
+      VideoLook.polaroid => 1450.0,
+      VideoLook.radio => 1250.0,
       _ => 1350.0,
     };
     final k = math.min(w / 1080, h / block);
@@ -163,10 +252,276 @@ class VideoScene {
         _title(c, size, k, t, level);
       case VideoLook.player:
         _player(c, size, k, t, level);
+      case VideoLook.cassette:
+        _cassette(c, size, k, t, level);
+      case VideoLook.polaroid:
+        _polaroid(c, size, k, t, level);
+      case VideoLook.radio:
+        _radio(c, size, k, t, level);
       default:
         break;
     }
-    _mark(c, size, k);
+    if (showMark) _mark(c, size, k);
+  }
+
+  // ------------------------------------------------------------ text lines
+
+  void _paintTexts(Canvas c, Size size, double t) {
+    if (texts.isEmpty) return;
+    final k = size.width / 1080;
+    for (final x in texts) {
+      if (x.text.trim().isEmpty || t < x.from || t > x.to) continue;
+      // A short fade in and out.
+      final a = math.min(1.0, math.min((t - x.from) / .35, (x.to - t) / .35)).clamp(0.0, 1.0);
+      if (a <= 0) continue;
+      final fs = 64 * k * x.size;
+      final maxW = size.width * .84;
+      final tp = _layout(x.text, fs, x.boxed ? theme.onAccent : Colors.white, FontWeight.w800, maxW, TextDirection.rtl,
+          TextAlign.center, 4, 1.25);
+      final y = switch (x.spot) {
+        TextSpot.top => size.height * .08,
+        TextSpot.middle => (size.height - tp.height) / 2,
+        TextSpot.bottom => size.height * .86 - tp.height,
+      };
+      final left = (size.width - tp.width) / 2;
+      c.saveLayer(Offset.zero & size, Paint()..color = Colors.white.withValues(alpha: a));
+      if (x.boxed) {
+        final pad = 26 * k * x.size;
+        c.drawRRect(
+            RRect.fromRectAndRadius(
+                Rect.fromLTWH(left - pad, y - pad * .6, tp.width + 2 * pad, tp.height + pad * 1.2), Radius.circular(18 * k)),
+            Paint()..color = theme.accent);
+      } else {
+        final sh = _layout(x.text, fs, Colors.black.withValues(alpha: .55), FontWeight.w800, maxW, TextDirection.rtl,
+            TextAlign.center, 4, 1.25);
+        sh.paint(c, Offset(left + 3 * k, y + 4 * k));
+      }
+      tp.paint(c, Offset(left, y));
+      c.restore();
+    }
+  }
+
+  // --------------------------------------------------------- the new looks
+
+  /// A cassette: two turning reels, the song on its label.
+  void _cassette(Canvas c, Size s, double k, double t, double level) {
+    final th = theme;
+    final bw = 940 * k, bh = 600 * k;
+    final top = (s.height - 1180 * k) / 2;
+    final body = Rect.fromLTWH((s.width - bw) / 2, top, bw, bh);
+    c.drawRRect(RRect.fromRectAndRadius(body.shift(Offset(0, 14 * k)), Radius.circular(40 * k)),
+        Paint()..color = Colors.black.withValues(alpha: .35));
+    c.drawRRect(RRect.fromRectAndRadius(body, Radius.circular(40 * k)), Paint()..color = th.surface);
+    c.drawRRect(
+        RRect.fromRectAndRadius(body.deflate(5 * k), Radius.circular(36 * k)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4 * k
+          ..color = th.muted.withValues(alpha: .4));
+    // The label.
+    final label = Rect.fromLTWH(body.left + 60 * k, body.top + 50 * k, bw - 120 * k, 300 * k);
+    c.drawRRect(RRect.fromRectAndRadius(label, Radius.circular(18 * k)), Paint()..color = th.accent);
+    _text(c, title, Offset(label.right - 34 * k, label.top + 24 * k), 62 * k, th.onAccent, FontWeight.w800,
+        label.width - 68 * k,
+        align: TextAlign.right);
+    _text(c, singer, Offset(label.right - 34 * k, label.top + 108 * k), 40 * k, th.onAccent.withValues(alpha: .8),
+        FontWeight.w600, label.width - 68 * k,
+        align: TextAlign.right);
+    // The window with the two reels.
+    final win = Rect.fromLTWH(label.left + 120 * k, label.top + 170 * k, label.width - 240 * k, 110 * k);
+    c.drawRRect(RRect.fromRectAndRadius(win, Radius.circular(55 * k)), Paint()..color = th.bg);
+    // The tape moves from one reel to the other as the clip plays.
+    final f = durationSec <= 0 ? 0.0 : (t / durationSec).clamp(0.0, 1.0);
+    for (final (i, cx) in [(0, win.left + 90 * k), (1, win.right - 90 * k)]) {
+      final center = Offset(cx, win.center.dy);
+      final tape = (i == 0 ? 1 - f : f) * 30 * k + 46 * k;
+      c.drawCircle(center, tape, Paint()..color = const Color(0xFF3A2A20));
+      c.drawCircle(center, 34 * k, Paint()..color = th.surface);
+      c.save();
+      c.translate(center.dx, center.dy);
+      c.rotate(-t * 2.4);
+      final spoke = Paint()
+        ..color = th.text
+        ..strokeWidth = 7 * k
+        ..strokeCap = StrokeCap.round;
+      for (var j = 0; j < 6; j++) {
+        final a = j * math.pi / 3;
+        c.drawLine(Offset(math.cos(a), math.sin(a)) * 12 * k, Offset(math.cos(a), math.sin(a)) * 28 * k, spoke);
+      }
+      c.restore();
+    }
+    // The bottom of the shell, with its screw holes.
+    final base = Path()
+      ..moveTo(body.left + 170 * k, body.bottom)
+      ..lineTo(body.left + 210 * k, body.bottom - 140 * k)
+      ..lineTo(body.right - 210 * k, body.bottom - 140 * k)
+      ..lineTo(body.right - 170 * k, body.bottom)
+      ..close();
+    c.drawPath(base, Paint()..color = th.muted.withValues(alpha: .18));
+    for (final p in [
+      body.topLeft + Offset(30 * k, 30 * k),
+      body.topRight + Offset(-30 * k, 30 * k),
+      body.bottomLeft + Offset(30 * k, -30 * k),
+      body.bottomRight + Offset(-30 * k, -30 * k),
+    ]) {
+      c.drawCircle(p, 10 * k, Paint()..color = th.muted.withValues(alpha: .5));
+    }
+    // Level bars under the tape.
+    const n = 30;
+    final bwid = 12 * k, gap = 14 * k;
+    final total = n * bwid + (n - 1) * gap;
+    final baseY = top + bh + 300 * k;
+    final p = Paint()..color = th.accent;
+    for (var i = 0; i < n; i++) {
+      final x = (s.width - total) / 2 + i * (bwid + gap);
+      final hh = 170 * k * _act(i, t, level);
+      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, baseY - hh, bwid, hh), Radius.circular(bwid / 2)), p);
+    }
+    _progress(c, Offset(s.width / 2, baseY + 50 * k), 820 * k, k, t);
+  }
+
+  /// A polaroid photo, gently swaying, the song written under the picture.
+  void _polaroid(Canvas c, Size s, double k, double t, double level) {
+    final pw = 820 * k, ph = 1000 * k;
+    final center = Offset(s.width / 2, s.height / 2 - 40 * k);
+    c.save();
+    c.translate(center.dx, center.dy);
+    c.rotate((-3 + 1.2 * math.sin(t * .9)) * math.pi / 180);
+    final card = Rect.fromCenter(center: Offset.zero, width: pw, height: ph);
+    c.drawRect(card.shift(Offset(10 * k, 22 * k)), Paint()..color = Colors.black.withValues(alpha: .35));
+    c.drawRect(card, Paint()..color = const Color(0xFFF7F5F0));
+    final photo = Rect.fromLTWH(card.left + 50 * k, card.top + 50 * k, pw - 100 * k, pw - 100 * k);
+    final grow = 1 + .015 * level;
+    _cover(c, Rect.fromCenter(center: photo.center, width: photo.width * grow, height: photo.height * grow));
+    // Slight paper shine.
+    c.drawRect(
+        photo,
+        Paint()
+          ..shader = ui.Gradient.linear(photo.topLeft, photo.bottomRight,
+              [Colors.white.withValues(alpha: .10), Colors.transparent, Colors.black.withValues(alpha: .08)], const [0, .5, 1]));
+    const ink = Color(0xFF2B2B2B);
+    _text(c, title, Offset(0, photo.bottom + 34 * k), 64 * k, ink, FontWeight.w800, pw - 120 * k);
+    _text(c, singer, Offset(0, photo.bottom + 120 * k), 42 * k, ink.withValues(alpha: .7), FontWeight.w600, pw - 120 * k);
+    c.restore();
+    // A short line of bars under the photo.
+    const n = 24;
+    final bw = 10 * k, gap = 12 * k;
+    final total = n * bw + (n - 1) * gap;
+    final baseY = center.dy + ph / 2 + 190 * k;
+    final p = Paint()..color = theme.accent;
+    for (var i = 0; i < n; i++) {
+      final x = (s.width - total) / 2 + i * (bw + gap);
+      final hh = 120 * k * _act(i, t, level);
+      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, baseY - hh, bw, hh), Radius.circular(bw / 2)), p);
+    }
+  }
+
+  /// «عم بسمع هلأ»: the song's picture blurred behind a story card.
+  void _nowPlaying(Canvas c, Size size, double t, double level) {
+    final th = theme;
+    if (!_paintBackdrop(c, size, dim: .35)) _softBackground(c, size, .45);
+    final k = math.min(size.width / 1080, size.height / 1500);
+    final cw = 860 * k, chh = 1200 * k;
+    final card = Rect.fromCenter(center: Offset(size.width / 2, size.height / 2 - 20 * k), width: cw, height: chh);
+    final rr = RRect.fromRectAndRadius(card, Radius.circular(48 * k));
+    c.drawRRect(rr.shift(Offset(0, 18 * k)), Paint()..color = Colors.black.withValues(alpha: .3));
+    c.drawRRect(rr, Paint()..color = Colors.white.withValues(alpha: .14));
+    c.drawRRect(
+        rr,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5 * k
+          ..color = Colors.white.withValues(alpha: .35));
+    // A little "live" pill at the top.
+    final pill = Rect.fromCenter(center: Offset(card.center.dx, card.top + 80 * k), width: 340 * k, height: 70 * k);
+    c.drawRRect(RRect.fromRectAndRadius(pill, Radius.circular(35 * k)), Paint()..color = th.accent);
+    _text(c, 'عم بسمع هلأ', Offset(pill.center.dx, pill.top + 12 * k), 34 * k, th.onAccent, FontWeight.w800, 320 * k);
+    final side = 620 * k * (1 + .02 * level);
+    final photo = Rect.fromCenter(center: Offset(card.center.dx, card.top + 180 * k + 310 * k), width: side, height: side);
+    _cover(c, photo, radius: 30 * k);
+    final ty = card.top + 860 * k;
+    _text(c, title, Offset(card.center.dx, ty), 66 * k, Colors.white, FontWeight.w800, cw - 100 * k);
+    _text(c, singer, Offset(card.center.dx, ty + 90 * k), 42 * k, Colors.white.withValues(alpha: .8), FontWeight.w600,
+        cw - 100 * k);
+    // Progress line.
+    final f = durationSec <= 0 ? 0.0 : (t / durationSec).clamp(0.0, 1.0);
+    final bar = Rect.fromLTWH(card.left + 80 * k, card.bottom - 110 * k, cw - 160 * k, 10 * k);
+    c.drawRRect(RRect.fromRectAndRadius(bar, Radius.circular(5 * k)), Paint()..color = Colors.white.withValues(alpha: .3));
+    c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * f, bar.height), Radius.circular(5 * k)),
+        Paint()..color = th.accent);
+    if (showMark) {
+      final tp = _layout('MijWiz', 32 * k, Colors.white.withValues(alpha: .85), FontWeight.w700, 400 * k, TextDirection.ltr,
+          TextAlign.left, 1, 1.2);
+      tp.paint(c, Offset((size.width - tp.width) / 2, card.bottom + 50 * k));
+    }
+  }
+
+  /// An old radio: speaker grille, a lit dial with a moving needle.
+  void _radio(Canvas c, Size s, double k, double t, double level) {
+    final th = theme;
+    final bw = 960 * k, bh = 620 * k;
+    final top = (s.height - 1150 * k) / 2;
+    final body = Rect.fromLTWH((s.width - bw) / 2, top, bw, bh);
+    const wood = Color(0xFF6B4226);
+    c.drawRRect(RRect.fromRectAndRadius(body.shift(Offset(0, 16 * k)), Radius.circular(60 * k)),
+        Paint()..color = Colors.black.withValues(alpha: .35));
+    c.drawRRect(
+        RRect.fromRectAndRadius(body, Radius.circular(60 * k)),
+        Paint()
+          ..shader = ui.Gradient.linear(body.topLeft, body.bottomRight, const [Color(0xFF8A5A36), wood, Color(0xFF4E2F1A)]));
+    final face = body.deflate(36 * k);
+    c.drawRRect(RRect.fromRectAndRadius(face, Radius.circular(36 * k)), Paint()..color = const Color(0xFFE9DCC3));
+    // Speaker grille on the left (dots), shaking a little with the sound.
+    final grille = Rect.fromLTWH(face.left + 40 * k, face.top + 40 * k, 330 * k, face.height - 80 * k);
+    final dot = Paint()..color = const Color(0xFF5A4636);
+    final bump = 1 + .25 * level;
+    for (var y = grille.top + 20 * k; y < grille.bottom - 10 * k; y += 34 * k) {
+      for (var x = grille.left + 20 * k; x < grille.right - 10 * k; x += 34 * k) {
+        c.drawCircle(Offset(x, y), 7 * k * bump, dot);
+      }
+    }
+    // The dial: a lit window with the song on it and a needle.
+    final dial = Rect.fromLTWH(grille.right + 40 * k, face.top + 40 * k, face.right - grille.right - 80 * k, 250 * k);
+    c.drawRRect(RRect.fromRectAndRadius(dial, Radius.circular(20 * k)), Paint()..color = const Color(0xFF2A2118));
+    c.drawRRect(RRect.fromRectAndRadius(dial.deflate(8 * k), Radius.circular(14 * k)),
+        Paint()..color = th.accent.withValues(alpha: .22));
+    final tick = Paint()
+      ..color = th.accent
+      ..strokeWidth = 3 * k;
+    for (var i = 0; i <= 20; i++) {
+      final x = dial.left + 30 * k + i * (dial.width - 60 * k) / 20;
+      c.drawLine(Offset(x, dial.bottom - 30 * k), Offset(x, dial.bottom - (i % 5 == 0 ? 70 : 50) * k), tick);
+    }
+    _text(c, title, Offset(dial.right - 30 * k, dial.top + 24 * k), 50 * k, const Color(0xFFFFF4D6), FontWeight.w800,
+        dial.width - 60 * k,
+        align: TextAlign.right);
+    _text(c, singer, Offset(dial.right - 30 * k, dial.top + 92 * k), 34 * k, const Color(0xFFFFE7A8), FontWeight.w600,
+        dial.width - 60 * k,
+        align: TextAlign.right);
+    final f = durationSec <= 0 ? 0.0 : (t / durationSec).clamp(0.0, 1.0);
+    final nx = dial.left + 30 * k + f * (dial.width - 60 * k);
+    c.drawLine(Offset(nx, dial.top + 150 * k), Offset(nx, dial.bottom - 14 * k),
+        Paint()
+          ..color = const Color(0xFFE5484D)
+          ..strokeWidth = 5 * k);
+    // Two knobs.
+    for (final (i, cx) in [(0, dial.left + 110 * k), (1, dial.right - 110 * k)]) {
+      final center = Offset(cx, face.bottom - 120 * k);
+      c.drawCircle(center, 70 * k, Paint()..color = const Color(0xFF3A2A20));
+      c.drawCircle(center, 58 * k, Paint()..color = const Color(0xFF5A4636));
+      final a = (i == 0 ? t * .8 : -t * .5);
+      c.drawLine(center, center + Offset(math.cos(a), math.sin(a)) * 50 * k,
+          Paint()
+            ..color = const Color(0xFFE9DCC3)
+            ..strokeWidth = 8 * k
+            ..strokeCap = StrokeCap.round);
+    }
+    // Feet.
+    for (final x in [body.left + 120 * k, body.right - 220 * k]) {
+      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, body.bottom, 100 * k, 34 * k), Radius.circular(10 * k)),
+          Paint()..color = const Color(0xFF3A2A20));
+    }
+    _progress(c, Offset(s.width / 2, top + bh + 160 * k), 820 * k, k, t);
   }
 
   // ------------------------------------------------------------------ looks

@@ -547,8 +547,49 @@ class LibraryStore extends ChangeNotifier {
 
   // ---------------------------------------------------------------- history
 
+  /// When each song was played (newest last, up to 1,000), for «أفضل 5 هالأسبوع».
+  static const _kPlayLog = 'play_log';
+
+  List<(String, int)> get playLog {
+    try {
+      final v = jsonDecode(_prefs.getString(_kPlayLog) ?? '[]') as List;
+      return [for (final e in v) ((e as List)[0] as String, (e[1] as num).toInt())];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  void _logPlay(String id) {
+    final log = playLog.map((e) => [e.$1, e.$2]).toList()..add([id, DateTime.now().millisecondsSinceEpoch]);
+    if (log.length > 1000) log.removeRange(0, log.length - 1000);
+    _prefs.setString(_kPlayLog, jsonEncode(log));
+  }
+
+  /// The most played songs since [since] (from the log; songs looked up in
+  /// recent, liked and «أغانيي»). Falls back on all-time counts when the log
+  /// is too short. Returns the songs and whether they're from [since].
+  (List<Song>, bool) topSince(DateTime since, {int count = 5}) {
+    final from = since.millisecondsSinceEpoch;
+    final n = <String, int>{};
+    for (final (id, at) in playLog) {
+      if (at >= from) n[id] = (n[id] ?? 0) + 1;
+    }
+    final known = <String, Song>{
+      for (final s in [...liked, ...recent]) s.id: s,
+    };
+    List<Song> pick(Map<String, int> counts) => (counts.entries.where((e) => known.containsKey(e.key)).toList()
+          ..sort((a, b) => b.value.compareTo(a.value)))
+        .take(count)
+        .map((e) => display(known[e.key]!))
+        .toList();
+    final week = pick(n);
+    if (week.length >= 3) return (week, true);
+    return (pick(playCounts), false);
+  }
+
   void addRecent(Song song) {
     _addSlotPlay(song.id);
+    _logPlay(song.id);
     recent.removeWhere((s) => s.id == song.id);
     recent.insert(0, song);
     if (recent.length > 80) recent.removeRange(80, recent.length);

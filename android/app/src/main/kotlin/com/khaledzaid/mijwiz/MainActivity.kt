@@ -116,6 +116,24 @@ class MainActivity : AudioServiceActivity() {
                         @Suppress("DEPRECATION")
                         startActivityForResult(MijPick.imageIntent(), MijPick.REQ_IMAGE)
                     }
+                    "saveImage" -> {
+                        val bytes = call.argument<ByteArray>("bytes")
+                        val name = call.argument<String>("name") ?: "MijWiz"
+                        if (bytes == null) {
+                            result.success(false)
+                        } else {
+                            Thread {
+                                val ok = MijPick.saveImage(this, bytes, name)
+                                runOnUiThread { result.success(ok) }
+                            }.start()
+                        }
+                    }
+                    "pickVideo" -> {
+                        pickResult?.success(null)
+                        pickResult = result
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(MijPick.videoIntent(), MijPick.REQ_VIDEO)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -129,7 +147,7 @@ class MainActivity : AudioServiceActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == MijPick.REQ_AUDIO || requestCode == MijPick.REQ_IMAGE) {
+        if (requestCode == MijPick.REQ_AUDIO || requestCode == MijPick.REQ_IMAGE || requestCode == MijPick.REQ_VIDEO) {
             val r = pickResult ?: return
             pickResult = null
             if (resultCode != RESULT_OK) {
@@ -139,7 +157,11 @@ class MainActivity : AudioServiceActivity() {
             // Reading tags and pictures can take a moment: off the main thread.
             Thread {
                 val value: Any? = try {
-                    if (requestCode == MijPick.REQ_AUDIO) MijPick.readAudio(this, data) else MijPick.readImage(this, data)
+                    when (requestCode) {
+                        MijPick.REQ_AUDIO -> MijPick.readAudio(this, data)
+                        MijPick.REQ_VIDEO -> MijPick.readVideo(this, data)
+                        else -> MijPick.readImage(this, data)
+                    }
                 } catch (_: Exception) {
                     null
                 }

@@ -115,6 +115,8 @@ class MijIcons {
   static IconData get homeOff => Icons.home_outlined;
   static IconData get libraryMusicOn => _on(Icons.library_music, Icons.library_music_rounded, Icons.library_music_sharp);
   static IconData get libraryMusicOff => Icons.library_music_outlined;
+  static IconData get studioOn => _on(Icons.movie_filter, Icons.movie_filter_rounded, Icons.movie_filter_sharp);
+  static IconData get studioOff => Icons.movie_filter_outlined;
   static IconData get pushPinOn => _on(Icons.push_pin, Icons.push_pin_rounded, Icons.push_pin_sharp);
   static IconData get pushPinOff => Icons.push_pin_outlined;
 }

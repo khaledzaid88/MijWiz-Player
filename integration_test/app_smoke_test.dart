@@ -19,6 +19,8 @@ import 'package:mijwiz/ui/screens/quiz_screen.dart';
 import 'package:mijwiz/ui/screens/taste_screen.dart';
 import 'package:mijwiz/ui/screens/text_playlist_screen.dart';
 import 'package:mijwiz/ui/screens/years_screen.dart';
+import 'package:mijwiz/studio/studio_screen.dart';
+import 'package:mijwiz/studio/post_screen.dart';
 import 'package:mijwiz/ui/screens/my_songs_screen.dart';
 import 'package:mijwiz/ui/screens/video_export_screen.dart';
 import 'package:mijwiz/data/models.dart';
@@ -190,6 +192,58 @@ void main() {
           await note('quiz year: no 2010 chip');
         }
       });
+      // The studio: its tab, the video editor's tabs, and the picture posts.
+      await open(const StudioScreen(), 'studio');
+      final some = catalog.songsFor('c:top').take(9).toList();
+      if (some.isNotEmpty) {
+        await open(VideoExportScreen(song: some.first), 'v-part', then: () async {
+          await settle(8000);
+          await shot('v-part-wave');
+          for (final tab in ['الشكل', 'النص', 'الخلفية', 'الصوت والملف']) {
+            await tester.tap(find.text(tab).first);
+            await settle(1200);
+            await shot('v-$tab');
+            if (tab == 'الشكل') {
+              for (final look in ['كاسيت', 'بولارويد', 'عم بسمع هلأ', 'راديو قديم']) {
+                final f = find.text(look);
+                if (f.evaluate().isNotEmpty) {
+                  await tester.tap(f.first);
+                  await settle(1500);
+                  await shot('look-$look');
+                }
+              }
+            }
+            if (tab == 'النص') {
+              await tester.tap(find.text('إضافة نص'));
+              await settle(1200);
+              await tester.enterText(find.byType(TextField).last, 'مين بيتذكر هالأغنية؟');
+              await tester.tap(find.text('بمربع ملوّن'));
+              await settle(500);
+              await tester.tap(find.text('تم'));
+              await settle(1500);
+              await shot('v-text-added');
+            }
+          }
+        });
+        await open(PostScreen.song(song: some[1]), 'post-song', then: () async {
+          await settle(4000);
+          await shot('post-song-loaded');
+        });
+        await open(PostScreen.top5(songs: some.take(5).toList(), heading: 'أكثر 5 سمعتهم هالأسبوع', sub: '17/12 – 23/12'),
+            'post-top5', then: () async {
+          await settle(5000);
+          await shot('post-top5-loaded');
+        });
+        await open(PostScreen.carousel(songs: some, heading: 'أحلى أغاني', sub: some.first.singer), 'post-carousel',
+            then: () async {
+          await settle(5000);
+          await shot('post-carousel-loaded');
+          await tester.fling(find.byType(PageView).first, const Offset(300, 0), 800);
+          await settle(1500);
+          await shot('post-carousel-2');
+        });
+      }
+
       // «أغانيي» with a link song, the edit sheet, and the video screen with an edited name.
       final lib0 = ctx.read<LibraryStore>();
       lib0.addMySongs([

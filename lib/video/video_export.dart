@@ -59,6 +59,40 @@ class VideoExporter {
   static const _ch = MethodChannel('mijwiz/video');
   static const fps = 30;
 
+  /// The whole song's loudness in [buckets] parts (0–1), for picking the part.
+  static Future<List<double>?> waveform(String path, {int buckets = 160}) async {
+    try {
+      final r = await _ch.invokeMethod<Object>('waveform', {'path': path, 'buckets': buckets});
+      if (r is Float64List) return r.toList();
+      if (r is List) return [for (final e in r) (e as num).toDouble()];
+    } catch (_) {}
+    return null;
+  }
+
+  /// A frame of a background video at [ms], decoded.
+  static Future<ui.Image?> videoFrame(String path, int ms, {int maxW = 720}) async {
+    try {
+      final bytes = await _ch.invokeMethod<Uint8List>('videoFrame', {'path': path, 'ms': ms, 'maxW': maxW});
+      if (bytes == null) return null;
+      final codec = await ui.instantiateImageCodec(bytes);
+      final f = await codec.getNextFrame();
+      codec.dispose();
+      return f.image;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// A background video's length in milliseconds (0 if unknown).
+  static Future<int> videoLength(String path) async {
+    try {
+      final m = await _ch.invokeMapMethod<String, dynamic>('videoInfo', {'path': path});
+      return (m?['durationMs'] as num?)?.toInt() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   static Future<bool> hevcAvailable() async {
     try {
       final r = await _ch.invokeMapMethod<String, dynamic>('caps');
@@ -120,6 +154,7 @@ class VideoExporter {
     required void Function(double progress, String stage) onProgress,
     double fadeInSec = 0,
     double fadeOutSec = 0,
+    String? backgroundVideo,
   }) async {
     final seconds = scene.durationSec;
     final frames = seconds * fps;
@@ -155,15 +190,35 @@ class VideoExporter {
     final w = (size?['width'] as int?) ?? shape.width;
     final h = (size?['height'] as int?) ?? shape.height;
     final frameSize = ui.Size(w.toDouble(), h.toDouble());
+    // A background video: a new frame every other video frame (15 a second),
+    // looping if it's shorter than the clip.
+    final bgLen = backgroundVideo == null ? 0 : await videoLength(backgroundVideo);
+    ui.Image? bg;
+    var bgAt = -1;
     try {
       for (var i = 0; i < frames; i++) {
         if (_cancel) throw VideoExportCancelled();
         final t = i / fps;
+        var frameScene = scene;
+        if (backgroundVideo != null) {
+          final step = i ~/ 2;
+          if (step != bgAt) {
+            bgAt = step;
+            var ms = (t * 1000).round();
+            if (bgLen > 0) ms %= bgLen;
+            final next = await videoFrame(backgroundVideo, ms, maxW: w);
+            if (next != null) {
+              bg?.dispose();
+              bg = next;
+            }
+          }
+          frameScene = scene.withBackdrop(bg);
+        }
         final level = levels != null && levels.isNotEmpty
             ? levels[i.clamp(0, levels.length - 1)]
             : VideoScene.syntheticLevel(t);
         final rec = ui.PictureRecorder();
-        scene.paint(ui.Canvas(rec), frameSize, t, level);
+        frameScene.paint(ui.Canvas(rec), frameSize, t, level);
         final pic = rec.endRecording();
         final img = await pic.toImage(w, h);
         pic.dispose();
@@ -180,6 +235,8 @@ class VideoExporter {
         await _ch.invokeMethod<void>('cancel');
       } catch (_) {}
       rethrow;
+    } finally {
+      bg?.dispose();
     }
   }
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
@@ -76,6 +77,24 @@ class AppChannel {
   static Future<String?> pickImage() async {
     try {
       return await _channel.invokeMethod<String>('pickImage');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Saves a PNG in the gallery (Pictures/MijWiz). False if it couldn't.
+  static Future<bool> saveImage(Uint8List bytes, String name) async {
+    try {
+      return await _channel.invokeMethod<bool>('saveImage', {'bytes': bytes, 'name': name}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// A video from the phone (stays where it is): its content link, or null.
+  static Future<String?> pickVideo() async {
+    try {
+      return await _channel.invokeMethod<String>('pickVideo');
     } catch (_) {
       return null;
     }

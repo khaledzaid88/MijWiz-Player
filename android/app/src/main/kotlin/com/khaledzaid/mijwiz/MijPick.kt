@@ -20,6 +20,22 @@ import java.util.UUID
 object MijPick {
     const val REQ_AUDIO = 4803
     const val REQ_IMAGE = 4804
+    const val REQ_VIDEO = 4805
+
+    fun videoIntent() = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+        addCategory(Intent.CATEGORY_OPENABLE)
+        type = "video/*"
+    }
+
+    /** A picked video stays where it is; returns its content link. */
+    fun readVideo(a: Activity, data: Intent?): String? {
+        val uri = data?.data ?: return null
+        try {
+            a.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: Exception) {
+        }
+        return uri.toString()
+    }
 
     fun audioIntent() = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
         addCategory(Intent.CATEGORY_OPENABLE)
@@ -100,6 +116,31 @@ object MijPick {
             saveSmall(a, bmp)
         } catch (_: Exception) {
             null
+        }
+    }
+
+    /** Saves a PNG in the gallery (Pictures/MijWiz); true if it worked. */
+    fun saveImage(c: Context, bytes: ByteArray, name: String): Boolean {
+        return try {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "$name.png")
+                    put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+                    put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/MijWiz")
+                    put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+                }
+                val r = c.contentResolver
+                val uri = r.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return false
+                r.openOutputStream(uri)?.use { it.write(bytes) }
+                values.clear()
+                values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+                r.update(uri, values, null, null)
+                true
+            } else {
+                false
+            }
+        } catch (_: Exception) {
+            false
         }
     }
 

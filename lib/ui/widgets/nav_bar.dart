@@ -16,6 +16,7 @@ class MijNavBar extends StatelessWidget {
         (MijIcons.homeOff, MijIcons.homeOn, 'الرئيسية'),
         (MijIcons.exploreOff, MijIcons.exploreOn, 'اكتشف'),
         (MijIcons.libraryMusicOff, MijIcons.libraryMusicOn, 'مكتبتك'),
+        (MijIcons.studioOff, MijIcons.studioOn, 'استوديو'),
       ];
 
   static const double height = 56;

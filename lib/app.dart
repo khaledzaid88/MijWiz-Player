@@ -16,6 +16,7 @@ import 'data/download_store.dart';
 import 'data/library_store.dart';
 import 'data/models.dart';
 import 'import/share_intake.dart';
+import 'studio/studio_screen.dart';
 import 'ui/screens/car_mode_screen.dart';
 import 'ui/screens/import_screen.dart';
 import 'ui/screens/song_list_screen.dart';
@@ -67,7 +68,7 @@ class _AppShellState extends State<AppShell> {
 
   // Each tab keeps its own pages (like Spotify), so the tab bar and the mini
   // player stay on every screen; only the full player covers them.
-  final List<GlobalKey<NavigatorState>> _navKeys = List.generate(3, (_) => GlobalKey<NavigatorState>());
+  final List<GlobalKey<NavigatorState>> _navKeys = List.generate(4, (_) => GlobalKey<NavigatorState>());
 
   Future<void> _pushInTab(Route<void> route) async {
     await _navKeys[_tab].currentState?.push(route);
@@ -275,6 +276,7 @@ class _AppShellState extends State<AppShell> {
             _tabNavigator(0, const HomeScreen()),
             _tabNavigator(1, const SearchScreen()),
             _tabNavigator(2, const LibraryScreen()),
+            _tabNavigator(3, const StudioScreen()),
           ],
         );
         return Scaffold(
