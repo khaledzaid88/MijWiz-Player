@@ -9,14 +9,20 @@ TP=$!
 i=0
 START=$(date +%s)
 while [ $(( $(date +%s) - START )) -lt 1500 ]; do
-  if adb shell ls $DIR/done.txt > /dev/null 2>&1; then break; fi
+  if timeout 30 adb shell ls $DIR/done.txt > /dev/null 2>&1; then break; fi
   # The test run ended without results (e.g. the build failed): stop waiting.
   if ! kill -0 $TP 2>/dev/null; then break; fi
   sleep 5
   i=$((i + 1))
   if [ $((i % 6)) -eq 0 ]; then
-    adb shell cat $DIR/log.txt > out/host/device-log.txt.new 2>/dev/null && [ -s out/host/device-log.txt.new ] && mv out/host/device-log.txt.new out/host/device-log.txt
-    adb logcat -d -v time -s flutter AndroidRuntime DEBUG libc lowmemorykiller ActivityManager:I > out/host/logcat-dump.txt.new 2>/dev/null && mv out/host/logcat-dump.txt.new out/host/logcat-dump.txt
+    timeout 30 adb shell cat $DIR/log.txt > out/host/device-log.txt.new 2>/dev/null && [ -s out/host/device-log.txt.new ] && mv out/host/device-log.txt.new out/host/device-log.txt
+    timeout 30 adb logcat -d -v time -s flutter AndroidRuntime DEBUG libc lowmemorykiller ActivityManager:I > out/host/logcat-dump.txt.new 2>/dev/null && mv out/host/logcat-dump.txt.new out/host/logcat-dump.txt
+  fi
+  if [ $i -eq 48 ] || [ $i -eq 60 ]; then
+    P=$(adb shell pidof com.khaledzaid.mijwiz | tr -d '\r')
+    timeout 60 adb exec-out screencap -p > out/host/screen-$i.png
+    timeout 90 adb shell debuggerd -j $P > out/host/java-stacks-$i.txt 2>&1
+    timeout 90 adb shell debuggerd -b $P > out/host/native-stacks-$i.txt 2>&1
   fi
   if [ $((i % 12)) -eq 0 ]; then echo "[$((i * 5))s] $(adb devices | tr '\n' ' ') $(free -m | awk '/Mem/{print "free " $7 " MB"}')" >> out/host/watch.txt; fi
 done
