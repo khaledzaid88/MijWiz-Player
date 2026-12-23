@@ -13,7 +13,7 @@ String clockOf(num s) {
 /// Where the loudest [dur] seconds of the song start, from its waveform —
 /// usually the chorus. Skips the first few seconds of intro.
 int loudestStart(List<double>? wave, int songLen, int dur) {
-  final fallback = ((songLen - dur) / 3).round().clamp(0, math.max(0, songLen - dur));
+  final fallback = ((songLen - dur) / 3).round().clamp(0, math.max(0, songLen - dur)).toInt();
   if (wave == null || wave.length < 8 || songLen <= dur) return fallback;
   final n = wave.length;
   final win = (dur / songLen * n).round().clamp(1, n);
