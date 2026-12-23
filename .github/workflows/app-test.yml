@@ -39,6 +39,9 @@ jobs:
           flutter create --project-name mijwiz --org com.khaledzaid --platforms android .
           sed -i -E 's/minSdk = flutter\.minSdkVersion/minSdk = maxOf(flutter.minSdkVersion, 23)/' android/app/build.gradle.kts
           printf '\ndependencies {\n    implementation("androidx.media:media:1.7.0")\n}\n' >> android/app/build.gradle.kts
+          # Emulator only: its software GPU crashed under Impeller on the video editor.
+          sed -i '0,/<activity/s##<meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false" />\n        <activity#' android/app/src/main/AndroidManifest.xml
+          grep -n "EnableImpeller" android/app/src/main/AndroidManifest.xml
           cp docs/radio/stations.json assets/radio_stations.json
           gh release download catalog --pattern catalog.json.gz --dir assets --clobber --repo ${{ github.repository }} || true
           flutter pub get
