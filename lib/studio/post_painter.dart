@@ -78,6 +78,7 @@ class PostPainter {
   final String? fontFamily;
 
   void paint(Canvas c, Size size, PostSlide slide) {
+    if (size.width < 8 || size.height < 8) return;
     final k = size.width / 1080;
     _background(c, size);
     switch (slide.kind) {

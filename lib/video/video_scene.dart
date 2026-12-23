@@ -199,6 +199,8 @@ class VideoScene {
       (0.55 + 0.3 * math.sin(t * 3.1) * math.sin(t * 1.7 + 1) + 0.1 * math.sin(t * 7.3)).clamp(0.0, 1.0);
 
   void paint(Canvas c, Size size, double t, double level) {
+    // A zero-size canvas (first layout, hidden tab) would make k = 0 and loops that step by k never end.
+    if (size.width < 8 || size.height < 8) return;
     _paintLook(c, size, t, level);
     _paintTexts(c, size, t);
   }
@@ -476,8 +478,9 @@ class VideoScene {
     final grille = Rect.fromLTWH(face.left + 40 * k, face.top + 40 * k, 330 * k, face.height - 80 * k);
     final dot = Paint()..color = const Color(0xFF5A4636);
     final bump = 1 + .25 * level;
-    for (var y = grille.top + 20 * k; y < grille.bottom - 10 * k; y += 34 * k) {
-      for (var x = grille.left + 20 * k; x < grille.right - 10 * k; x += 34 * k) {
+    final step = math.max(34 * k, 2.0);
+    for (var y = grille.top + 20 * k; y < grille.bottom - 10 * k; y += step) {
+      for (var x = grille.left + 20 * k; x < grille.right - 10 * k; x += step) {
         c.drawCircle(Offset(x, y), 7 * k * bump, dot);
       }
     }
