@@ -48,7 +48,9 @@ jobs:
       # Build once before the emulator starts (downloads the NDK and warms
       # Gradle), so the emulator isn't starved while the app compiles.
       - name: Build first
-        run: flutter build apk --debug -t integration_test/app_smoke_test.dart || true
+        run: |
+          flutter build apk --debug || true
+          rm -rf build
 
       - name: Enable KVM
         run: |
