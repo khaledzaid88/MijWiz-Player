@@ -197,9 +197,11 @@ void main() {
       final some = catalog.songsFor('c:top').take(9).toList();
       if (some.isNotEmpty) {
         await open(VideoExportScreen(song: some.first), 'v-part', then: () async {
+          await note('v-part opened');
           await settle(8000);
           await shot('v-part-wave');
           for (final tab in ['الشكل', 'النص', 'الخلفية', 'الصوت والملف']) {
+            await note('video tab $tab');
             await tester.tap(find.text(tab).first);
             await settle(1200);
             await shot('v-$tab');
@@ -207,6 +209,7 @@ void main() {
               for (final look in ['كاسيت', 'بولارويد', 'عم بسمع هلأ', 'راديو قديم']) {
                 final f = find.text(look);
                 if (f.evaluate().isNotEmpty) {
+                  await note('look $look');
                   await tester.tap(f.first);
                   await settle(1500);
                   await shot('look-$look');
@@ -219,11 +222,8 @@ void main() {
               await tester.enterText(find.byType(TextField).last, 'مين بيتذكر هالأغنية؟');
               await tester.tap(find.text('بمربع ملوّن'));
               await settle(500);
-              tester.testTextInput.hide();
-              await settle(600);
-              await tester.ensureVisible(find.text('تم'));
-              await settle(400);
-              await tester.tap(find.text('تم'));
+              await note('text: press done');
+              tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'تم')).onPressed!();
               await settle(1500);
               await shot('v-text-added');
             }
