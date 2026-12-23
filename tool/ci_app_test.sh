@@ -13,6 +13,10 @@ while [ $i -lt 480 ]; do
   if ! kill -0 $TP 2>/dev/null; then break; fi
   sleep 5
   i=$((i + 1))
+  if [ $((i % 6)) -eq 0 ]; then
+    adb shell cat $DIR/log.txt > out/host/device-log.txt.new 2>/dev/null && [ -s out/host/device-log.txt.new ] && mv out/host/device-log.txt.new out/host/device-log.txt
+    adb logcat -d -v time -s flutter AndroidRuntime DEBUG libc lowmemorykiller ActivityManager:I > out/host/logcat-dump.txt.new 2>/dev/null && mv out/host/logcat-dump.txt.new out/host/logcat-dump.txt
+  fi
   if [ $((i % 12)) -eq 0 ]; then echo "[$((i * 5))s] $(adb devices | tr '\n' ' ') $(free -m | awk '/Mem/{print "free " $7 " MB"}')" >> out/host/watch.txt; fi
 done
 mkdir -p out
