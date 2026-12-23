@@ -19,6 +19,7 @@ import '../ui/widgets/common.dart';
 import '../update/app_channel.dart';
 import 'caption.dart';
 import 'post_painter.dart';
+import 'song_picker.dart';
 
 /// Makes picture posts: a song card, the top five, or a carousel (a first
 /// slide, then one per song). Saved to the gallery and shared with a caption.
@@ -61,13 +62,21 @@ class _PostScreenState extends State<PostScreen> {
   bool _saving = false;
   String? _font;
 
+  // «أفضل 5»: your own list, order and heading.
+  late final List<Song> _list = widget.songs.take(widget.kind == PostKind.carousel ? 9 : 5).toList();
+  late final _heading = TextEditingController(text: widget.heading);
+  late final _sub = TextEditingController(text: widget.sub);
+
   LibraryStore get _lib => context.read<LibraryStore>();
 
-  List<Song> get _songs => [for (final s in widget.songs.take(widget.kind == PostKind.carousel ? 9 : 5)) _lib.display(s)];
+  List<Song> get _songs => [for (final s in _list) _lib.display(s)];
+
+  String? get _headingText => _heading.text.trim().isEmpty ? widget.heading : _heading.text.trim();
+  String? get _subText => _sub.text.trim().isEmpty ? null : _sub.text.trim();
 
   List<PostSlide> get _slides => switch (widget.kind) {
         PostKind.songCard => [PostSlide(kind: PostKind.songCard, song: _lib.display(widget.song!))],
-        PostKind.top5 => [PostSlide(kind: PostKind.top5, songs: _songs, heading: widget.heading, sub: widget.sub)],
+        PostKind.top5 => [PostSlide(kind: PostKind.top5, songs: _songs, heading: _headingText, sub: _subText)],
         PostKind.carousel => [
             PostSlide(kind: PostKind.carousel, heading: widget.heading, sub: widget.sub),
             for (var i = 0; i < _songs.length; i++)
@@ -89,6 +98,8 @@ class _PostScreenState extends State<PostScreen> {
     }
     _backdrop?.dispose();
     _page.dispose();
+    _heading.dispose();
+    _sub.dispose();
     super.dispose();
   }
 
@@ -118,6 +129,7 @@ class _PostScreenState extends State<PostScreen> {
       if (img != null && mounted) setState(() => _images['cover'] = img);
     }
     for (final s in songs) {
+      if (_images.containsKey(s.id)) continue;
       final img = await _load(catalog.imageForSong(s));
       if (!mounted) {
         img?.dispose();
@@ -177,7 +189,7 @@ class _PostScreenState extends State<PostScreen> {
     final catalog = context.read<CatalogStore>();
     var caption = switch (widget.kind) {
       PostKind.songCard => captionFor(_lib.display(widget.song!), catalog, mark: _mark),
-      PostKind.top5 => '${widget.heading} 🎧\n'
+      PostKind.top5 => '$_headingText 🎧\n'
           '${[for (var i = 0; i < _songs.length; i++) '${i + 1}. ${_songs[i].title} — ${_songs[i].singer}'].join('\n')}'
           '\n\n#موسيقى_عربية #اغاني${_mark ? ' #MijWiz' : ''}',
       PostKind.carousel => '${widget.heading}${widget.sub == null ? '' : ' — ${widget.sub}'} 🎧\n'
@@ -211,6 +223,96 @@ class _PostScreenState extends State<PostScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _pickInto(int? index) async {
+    final s = await pickStudioSong(context, title: index == null ? 'أضف أغنية للقائمة' : 'بدّل الأغنية رقم ${index + 1}');
+    if (s == null || !mounted) return;
+    setState(() {
+      _list.removeWhere((x) => x.id == s.id);
+      if (index == null || index >= _list.length) {
+        _list.add(s);
+      } else {
+        _list[index] = s;
+      }
+    });
+    _loadImages();
+  }
+
+  List<Widget> _top5Editor(MijTheme t) {
+    InputDecoration deco(String label) => InputDecoration(
+          labelText: label,
+          isDense: true,
+          filled: true,
+          fillColor: t.surface,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+        );
+    return [
+      Row(children: [
+        const Text('الأغاني', style: TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text('من اللي سمعته هالأسبوع. بدّل، رتّب بالسحب، أو أضف بإيدك.',
+              style: TextStyle(color: t.muted, fontSize: 12)),
+        ),
+      ]),
+      const SizedBox(height: 6),
+      ReorderableListView(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        buildDefaultDragHandles: false,
+        onReorder: (from, to) => setState(() {
+          if (to > from) to--;
+          _list.insert(to, _list.removeAt(from));
+        }),
+        children: [
+          for (var i = 0; i < _list.length; i++)
+            Material(
+              key: ValueKey(_list[i].id),
+              color: Colors.transparent,
+              child: Builder(builder: (context) {
+                final s = _lib.display(_list[i]);
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: ReorderableDragStartListener(
+                    index: i,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.drag_indicator, color: t.muted),
+                      const SizedBox(width: 4),
+                      Text('${i + 1}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, color: t.accent)),
+                    ]),
+                  ),
+                  title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(s.singer, maxLines: 1, style: TextStyle(color: t.muted, fontSize: 12)),
+                  onTap: () => _pickInto(i),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(tooltip: 'بدّل', icon: const Icon(Icons.swap_horiz), onPressed: () => _pickInto(i)),
+                    IconButton(
+                      tooltip: 'شيل',
+                      icon: const Icon(Icons.close),
+                      onPressed: () => setState(() => _list.removeAt(i)),
+                    ),
+                  ]),
+                );
+              }),
+            ),
+        ],
+      ),
+      if (_list.length < 5)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: () => _pickInto(null),
+            icon: const Icon(Icons.add),
+            label: Text(_list.isEmpty ? 'أضف أغنية' : 'أضف أغنية (${_list.length} من 5)'),
+          ),
+        ),
+      const SizedBox(height: 8),
+      TextField(controller: _heading, decoration: deco('العنوان'), onChanged: (_) => setState(() {})),
+      const SizedBox(height: 8),
+      TextField(controller: _sub, decoration: deco('تحت العنوان (مثلاً التاريخ)'), onChanged: (_) => setState(() {})),
+      const SizedBox(height: 12),
+    ];
   }
 
   Widget _chip(String label, bool on, VoidCallback onTap) {
@@ -285,6 +387,7 @@ class _PostScreenState extends State<PostScreen> {
           Text('${_at + 1} / ${slides.length} · اسحب لتشوف باقي الصور', style: TextStyle(color: t.muted, fontSize: 12)),
         Expanded(
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), children: [
+            if (widget.kind == PostKind.top5) ..._top5Editor(t),
             const Text('المقاس', style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
             Wrap(children: [
@@ -323,7 +426,7 @@ class _PostScreenState extends State<PostScreen> {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
           child: FilledButton.icon(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-            onPressed: _saving ? null : _export,
+            onPressed: _saving || (widget.kind == PostKind.top5 && _list.isEmpty) ? null : _export,
             icon: _saving
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.download),

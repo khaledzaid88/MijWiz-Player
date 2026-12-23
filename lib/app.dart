@@ -74,13 +74,27 @@ class _AppShellState extends State<AppShell> {
     await _navKeys[_tab].currentState?.push(route);
   }
 
+  /// «استوديو» needs the room and the sound: opening it pauses the song and
+  /// hides the mini player until you leave it.
+  void _setTab(int i) {
+    if (i == _tab) return;
+    final fromStudio = _tab == 3, toStudio = i == 3;
+    setState(() => _tab = i);
+    if (toStudio) {
+      final h = context.read<MijwizAudioHandler>();
+      if (h.playbackState.value.playing) h.pause();
+      miniPlayerHiders.value++;
+    }
+    if (fromStudio) miniPlayerHiders.value--;
+  }
+
   void _selectTab(int i) {
     if (i == _tab) {
       // Tapping the tab you're on goes back to its first page.
       _navKeys[i].currentState?.popUntil((r) => r.isFirst);
       return;
     }
-    setState(() => _tab = i);
+    _setTab(i);
   }
 
   /// Android back: a step back inside the tab, then to Home, then out.
@@ -89,7 +103,7 @@ class _AppShellState extends State<AppShell> {
     if (nav != null && nav.canPop()) {
       nav.pop();
     } else if (_tab != 0) {
-      setState(() => _tab = 0);
+      _setTab(0);
     } else {
       SystemNavigator.pop();
     }
@@ -148,14 +162,14 @@ class _AppShellState extends State<AppShell> {
       case 'car':
         openCarMode(context);
       case 'search':
-        setState(() => _tab = 1);
+        _setTab(1);
         _navKeys[1].currentState?.popUntil((r) => r.isFirst);
       case 'fresh':
         final catalog = context.read<CatalogStore>();
         final library = context.read<LibraryStore>();
         final songs = [for (final id in library.freshFromFollowed) catalog.songById(id)].whereType<Song>().toList();
         if (songs.isEmpty) return;
-        setState(() => _tab = 0);
+        _setTab(0);
         _navKeys[0].currentState?.push(MaterialPageRoute<void>(
           builder: (_) => SongListScreen.fixed(title: 'جديد من مطربينك', songs: songs),
         ));

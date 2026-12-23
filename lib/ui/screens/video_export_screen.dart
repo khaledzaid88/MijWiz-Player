@@ -22,8 +22,10 @@ import '../../update/app_channel.dart';
 import '../../video/video_export.dart';
 import '../../video/video_scene.dart';
 import '../../studio/caption.dart';
+import '../../studio/part_picker.dart';
 import '../edit_song.dart';
 import '../widgets/common.dart';
+import '../widgets/mini_player.dart';
 
 /// Makes a video of part of a song for social media: look, length, the
 /// part of the song, theme, shape, file type, with or without the sound.
@@ -36,7 +38,7 @@ class VideoExportScreen extends StatefulWidget {
   State<VideoExportScreen> createState() => _VideoExportScreenState();
 }
 
-class _VideoExportScreenState extends State<VideoExportScreen> with TickerProviderStateMixin {
+class _VideoExportScreenState extends State<VideoExportScreen> with TickerProviderStateMixin, HidesMiniPlayer {
   VideoLook _look = VideoLook.vinyl;
   late MijTheme _theme;
   VideoShape _shape = VideoShape.story;
@@ -69,14 +71,6 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
   bool _bgBusy = false;
   List<double>? _waveform;
   bool _waveLoading = false;
-  int? _dragMode; // 0 move the part, 1 its start, 2 its end
-  double _grabX = 0;
-  int _grabS = 0, _grabD = 0;
-
-  static final List<int> _wave = () {
-    final r = math.Random(11);
-    return List.generate(60, (_) => 8 + r.nextInt(27));
-  }();
 
   int get _songLen => math.max(widget.song.durationSec ?? 225, 10);
   int get _maxDur => math.min(180, _songLen);
@@ -527,116 +521,31 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
     );
   }
 
-  /// The song's shape (real once loaded), with the chosen part highlighted;
-  /// drag the part to move it, or its edges to make it longer or shorter.
-  Widget _partPicker() {
-    final t = context.mij;
-    final wave = _waveform ?? _wave.map((v) => v / 35).toList();
-    final a = _start / _songLen, b = (_start + _dur) / _songLen;
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: SizedBox(
-        height: 84,
-        child: LayoutBuilder(builder: (context, c) {
-          final w = c.maxWidth;
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onHorizontalDragStart: (d) {
-              final x = d.localPosition.dx;
-              final l = w * a, r = w * b;
-              _dragMode = (x - l).abs() < 22 ? 1 : ((x - r).abs() < 22 ? 2 : (x > l && x < r ? 0 : null));
-              if (_dragMode == null) {
-                // Drag outside the part: jump the part there.
-                setState(() => _start = ((x / w) * _songLen - _dur / 2).round().clamp(0, _songLen - _dur));
-                _dragMode = 0;
-              }
-              _grabX = x;
-              _grabS = _start;
-              _grabD = _dur;
-            },
-            onHorizontalDragUpdate: (d) {
-              final ds = ((d.localPosition.dx - _grabX) / w * _songLen).round();
-              setState(() {
-                if (_dragMode == 0) {
-                  _start = (_grabS + ds).clamp(0, _songLen - _dur);
-                } else if (_dragMode == 1) {
-                  final ns = (_grabS + ds).clamp(0, _grabS + _grabD - 5);
-                  _dur = (_grabD + _grabS - ns).clamp(5, _maxDur);
-                  _start = _grabS + _grabD - _dur;
-                } else if (_dragMode == 2) {
-                  _dur = (_grabD + ds).clamp(5, math.min(_maxDur, _songLen - _start));
-                }
-              });
-            },
-            onHorizontalDragEnd: (_) {
-              if (_previewing) {
-                _preview?.stop();
-                setState(() => _previewing = false);
-              }
-            },
-            child: Stack(children: [
-              Positioned.fill(
-                child: Container(
-                  decoration: BoxDecoration(color: t.surface, borderRadius: BorderRadius.circular(10)),
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                  child: Row(children: [
-                    for (var i = 0; i < wave.length; i++)
-                      Expanded(
-                        child: Center(
-                          child: FractionallySizedBox(
-                            heightFactor: (0.12 + 0.88 * wave[i]).clamp(0.12, 1.0),
-                            child: Container(
-                              margin: const EdgeInsets.symmetric(horizontal: .6),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(1),
-                                color: ((i + .5) / wave.length >= a && (i + .5) / wave.length <= b)
-                                    ? t.accent
-                                    : t.muted.withValues(alpha: .35),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ]),
-                ),
-              ),
-              Positioned(
-                left: w * a,
-                width: math.max(10, w * (b - a)),
-                top: 0,
-                bottom: 0,
-                child: IgnorePointer(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      border: Border.all(color: t.accent, width: 2.5),
-                      borderRadius: BorderRadius.circular(8),
-                      color: t.accent.withValues(alpha: .10),
-                    ),
-                    child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                      Container(width: 6, margin: const EdgeInsets.symmetric(vertical: 24), color: t.accent),
-                      Container(width: 6, margin: const EdgeInsets.symmetric(vertical: 24), color: t.accent),
-                    ]),
-                  ),
-                ),
-              ),
-              if (_waveLoading)
-                const Positioned(
-                  right: 8,
-                  top: 6,
-                  child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
-                ),
-            ]),
-          );
-        }),
-      ),
-    );
-  }
-
   Widget _tabPart() {
     final t = context.mij;
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), children: [
-      _label('المقطع', '${_clock(_start)} – ${_clock(_start + _dur)} · ${_dur < 60 ? '$_dur ث' : '${_clock(_dur)} د'}'),
-      _partPicker(),
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), children: [
+      PartPicker(
+        wave: _waveform,
+        loading: _waveLoading,
+        songLen: _songLen,
+        start: _start,
+        dur: _dur,
+        maxDur: _maxDur,
+        onChanged: (s, d) => setState(() {
+          _start = s;
+          _dur = d;
+        }),
+        onDragEnd: () {
+          if (_previewing) {
+            _preview?.stop();
+            setState(() => _previewing = false);
+          }
+        },
+        playing: _previewing,
+        fetching: _fetching,
+        position: _preview?.positionStream,
+        onPlay: _togglePreview,
+      ),
       Padding(
         padding: const EdgeInsets.only(top: 6),
         child: Text(
@@ -645,22 +554,12 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
                 : 'الموجة هي شكل الأغنية الحقيقي: الأعلى أقوى. اسحب المربع أو أطرافه.',
             style: TextStyle(color: t.muted, fontSize: 12)),
       ),
-      const SizedBox(height: 6),
+      const SizedBox(height: 8),
       _chips<int>(const [15, 30, 60, 90], _dur, (d) => d < 60 ? '$d ث' : '${d ~/ 60} د${d % 60 == 0 ? '' : ' ونص'}',
           (d) {
         _dur = math.min(d, _maxDur);
         _start = _start.clamp(0, _songLen - _dur);
       }),
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: TextButton.icon(
-          onPressed: _fetching ? null : _togglePreview,
-          icon: _fetching
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : Icon(_previewing ? MijIcons.pause : MijIcons.playArrow),
-          label: Text(_previewing ? 'إيقاف الاستماع' : 'استمع إلى المقطع'),
-        ),
-      ),
     ]);
   }
 

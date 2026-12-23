@@ -71,7 +71,7 @@ jobs:
           ram-size: 4096M
           heap-size: 512M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: APP_TEST=playback_test sh tool/ci_app_test.sh
+          script: APP_TEST=app_smoke_test sh tool/ci_app_test.sh
 
       - name: Show the log
         if: always()

@@ -9,8 +9,9 @@ import '../theme/themes.dart';
 import '../ui/screens/video_export_screen.dart';
 import '../ui/widgets/artwork.dart';
 import '../ui/widgets/common.dart';
-import '../ui/widgets/singer_picker.dart';
 import 'post_screen.dart';
+import 'song_picker.dart';
+import 'video_carousel_screen.dart';
 
 /// «استوديو»: videos and picture posts for social media, from any song.
 class StudioScreen extends StatefulWidget {
@@ -36,54 +37,26 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 
   Future<Song?> _pickSong() async {
-    final s = await showModalBottomSheet<Song>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => const _SongPicker(),
-    );
+    final s = await pickStudioSong(context);
     if (s != null && mounted) setState(() => _picked = s);
     return s;
   }
 
   void _open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
-  Future<void> _top5() async {
+  void _top5() {
     final lib = context.read<LibraryStore>();
     final (songs, week) = lib.topSince(DateTime.now().subtract(const Duration(days: 7)));
-    if (songs.length < 3) {
-      showMessage(context, 'اسمع شوي أغاني وارجع، لسا ما في كفاية');
-      return;
-    }
     final now = DateTime.now();
     final from = now.subtract(const Duration(days: 6));
     _open(PostScreen.top5(
-      songs: songs,
-      heading: week ? 'أكثر ${songs.length} سمعتهم هالأسبوع' : 'أكثر ${songs.length} بسمعهم',
-      sub: week ? '${from.day}/${from.month} – ${now.day}/${now.month}' : null,
+      songs: week ? songs : const [],
+      heading: 'أكثر 5 سمعتهم هالأسبوع',
+      sub: '${from.day}/${from.month} – ${now.day}/${now.month}',
     ));
   }
 
-  Future<void> _carousel() async {
-    final catalog = context.read<CatalogStore>();
-    final picked = await showModalBottomSheet<(String, String)>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => SingerPicker(catalog: catalog, minSongs: 4),
-    );
-    if (picked == null || !mounted) return;
-    final songs = [
-      for (final id in catalog.songIdsOfSinger(picked.$1))
-        if (catalog.songById(id) case final s?) s
-    ]..sort((a, b) => (b.listens ?? 0).compareTo(a.listens ?? 0));
-    _open(PostScreen.carousel(
-      songs: songs.take(9).toList(),
-      heading: 'أحلى أغاني ${picked.$2}',
-      sub: picked.$2,
-      coverUrl: catalog.singers[picked.$1]?.image,
-    ));
-  }
+  void _carousel() => _open(VideoCarouselScreen(songs: [if (_song case final s?) s]));
 
   @override
   Widget build(BuildContext context) {
@@ -170,9 +143,9 @@ class _StudioScreenState extends State<StudioScreen> {
                     final s = await _ensureSong();
                     if (s != null && mounted) _open(PostScreen.song(song: s));
                   }),
-                  action(Icons.leaderboard_outlined, 'أفضل 5', 'أكثر الأغاني اللي سمعتها هالأسبوع', const Color(0xFFF5A524),
+                  action(Icons.leaderboard_outlined, 'أفضل 5', 'أكثر 5 سمعتهم هالأسبوع، وبتعدّلهم بإيدك', const Color(0xFFF5A524),
                       _top5),
-                  action(Icons.view_carousel_outlined, 'كاروسيل', 'صور ورا بعض لأحلى أغاني مطرب', const Color(0xFF34C3A0),
+                  action(Icons.view_carousel_outlined, 'كاروسيل', 'فيديو قصير لكل أغنية، ورا بعض بنفس الشكل', const Color(0xFF34C3A0),
                       _carousel),
                 ],
               ),
@@ -189,74 +162,3 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 }
 
-/// Choose the song: search, what's on, recent, liked and «أغانيي».
-class _SongPicker extends StatefulWidget {
-  const _SongPicker();
-
-  @override
-  State<_SongPicker> createState() => _SongPickerState();
-}
-
-class _SongPickerState extends State<_SongPicker> {
-  String _q = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.mij;
-    final catalog = context.read<CatalogStore>();
-    final lib = context.read<LibraryStore>();
-    final List<(String, List<Song>)> groups = _q.trim().length < 2
-        ? [
-            if (lib.mySongs.isNotEmpty) ('أغانيي', lib.mySongs.take(10).toList()),
-            ('استمعت مؤخراً', lib.recent.take(15).toList()),
-            ('المفضلة', lib.liked.take(15).toList()),
-          ]
-        : [
-            ('نتائج البحث', [
-              ...lib.mySongs.where((s) => s.title.contains(_q.trim()) || s.singer.contains(_q.trim())),
-              ...catalog.search(_q, limit: 40),
-            ]),
-          ];
-    return SafeArea(
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * .8,
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: TextField(
-              onChanged: (v) => setState(() => _q = v),
-              decoration: InputDecoration(
-                hintText: 'دوّر على أغنية أو مطرب',
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: t.surface,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-              ),
-            ),
-          ),
-          Expanded(
-            child: ListView(children: [
-              for (final (title, songs) in groups)
-                if (songs.isNotEmpty) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                    child: Text(title, style: TextStyle(color: t.muted, fontWeight: FontWeight.w700)),
-                  ),
-                  for (final s0 in songs)
-                    Builder(builder: (context) {
-                      final s = lib.display(s0);
-                      return ListTile(
-                        leading: Artwork(url: catalog.imageForSong(s), size: 44, radius: 8, label: s.title),
-                        title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: Text(s.singer, maxLines: 1, style: TextStyle(color: t.muted, fontSize: 12)),
-                        onTap: () => Navigator.pop(context, s0),
-                      );
-                    }),
-                ],
-            ]),
-          ),
-        ]),
-      ),
-    );
-  }
-}

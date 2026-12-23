@@ -21,6 +21,7 @@ import 'package:mijwiz/ui/screens/text_playlist_screen.dart';
 import 'package:mijwiz/ui/screens/years_screen.dart';
 import 'package:mijwiz/studio/studio_screen.dart';
 import 'package:mijwiz/studio/post_screen.dart';
+import 'package:mijwiz/studio/video_carousel_screen.dart';
 import 'package:mijwiz/ui/screens/my_songs_screen.dart';
 import 'package:mijwiz/ui/screens/video_export_screen.dart';
 import 'package:mijwiz/data/models.dart';
@@ -200,6 +201,14 @@ void main() {
           await note('v-part opened');
           await settle(8000);
           await shot('v-part-wave');
+          final listen = find.byTooltip('استمع إلى المقطع');
+          if (listen.evaluate().isNotEmpty) {
+            await tester.tap(listen.first);
+            await settle(4000);
+            await shot('v-part-playing');
+            await tester.tap(find.byTooltip('إيقاف').first);
+            await settle(600);
+          }
           for (final tab in ['الشكل', 'النص', 'الخلفية', 'الصوت والملف']) {
             await note('video tab $tab');
             await tester.tap(find.text(tab).first);
@@ -238,13 +247,26 @@ void main() {
           await settle(5000);
           await shot('post-top5-loaded');
         });
-        await open(PostScreen.carousel(songs: some, heading: 'أحلى أغاني', sub: some.first.singer), 'post-carousel',
-            then: () async {
-          await settle(5000);
-          await shot('post-carousel-loaded');
-          await tester.fling(find.byType(PageView).first, const Offset(300, 0), 800);
+        await open(VideoCarouselScreen(songs: some.take(5).toList()), 'carousel', then: () async {
+          await note('carousel opened');
+          await settle(20000);
+          await shot('carousel-ready');
+          await tester.tap(find.byIcon(Icons.content_cut).first);
           await settle(1500);
-          await shot('post-carousel-2');
+          await shot('carousel-part');
+          final play = find.byTooltip('استمع إلى المقطع');
+          if (play.evaluate().isNotEmpty) {
+            await tester.tap(play.first);
+            await settle(3500);
+            await shot('carousel-part-playing');
+            await tester.tap(find.byTooltip('إيقاف').first);
+            await settle(600);
+          }
+          tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'تم')).onPressed!();
+          await settle(1200);
+          await tester.fling(find.byType(PageView).first, const Offset(-300, 0), 800);
+          await settle(1500);
+          await shot('carousel-2');
         });
       }
 
