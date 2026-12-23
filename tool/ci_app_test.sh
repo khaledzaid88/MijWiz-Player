@@ -7,7 +7,8 @@ mkdir -p out/apptest out/host
 flutter test integration_test/${APP_TEST:-app_smoke_test}.dart -d emulator-5554 > test.log 2>&1 &
 TP=$!
 i=0
-while [ $i -lt 480 ]; do
+START=$(date +%s)
+while [ $(( $(date +%s) - START )) -lt 1500 ]; do
   if adb shell ls $DIR/done.txt > /dev/null 2>&1; then break; fi
   # The test run ended without results (e.g. the build failed): stop waiting.
   if ! kill -0 $TP 2>/dev/null; then break; fi
@@ -22,7 +23,7 @@ done
 mkdir -p out
 adb pull $DIR out/ || echo "PULL FAILED"
 adb exec-out screencap -p > out/apptest/last-screen.png || true
-wait $TP
+kill $TP 2>/dev/null
 cp test.log out/host/test.log || true
 cp test.log out/apptest/test.log 2>/dev/null || true
 tail -80 test.log

@@ -69,9 +69,11 @@ jobs:
           script: APP_TEST=app_smoke_test sh tool/ci_app_test.sh
 
       - name: Show the log
+        if: always()
         run: cat out/apptest/log.txt || true
 
       - name: Keep results on the ci-apptest branch
+        if: always()
         run: |
           cd out
           git init -q
