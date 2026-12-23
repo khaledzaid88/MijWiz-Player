@@ -2,6 +2,8 @@
 # Runs the app smoke test on the emulator and copies its results off before
 # the test app is uninstalled.
 DIR=/sdcard/Android/data/com.khaledzaid.mijwiz/files/apptest
+mkdir -p out/apptest out/host
+(adb logcat -v time flutter:I AndroidRuntime:E ActivityManager:W lowmemorykiller:I '*:F' > out/host/logcat.txt 2>&1 &)
 flutter test integration_test/${APP_TEST:-app_smoke_test}.dart -d emulator-5554 > test.log 2>&1 &
 TP=$!
 i=0
@@ -11,10 +13,12 @@ while [ $i -lt 480 ]; do
   if ! kill -0 $TP 2>/dev/null; then break; fi
   sleep 5
   i=$((i + 1))
+  if [ $((i % 12)) -eq 0 ]; then echo "[$((i * 5))s] $(adb devices | tr '\n' ' ') $(free -m | awk '/Mem/{print "free " $7 " MB"}')" >> out/host/watch.txt; fi
 done
 mkdir -p out
 adb pull $DIR out/ || echo "PULL FAILED"
 adb exec-out screencap -p > out/apptest/last-screen.png || true
 wait $TP
-cp test.log out/apptest/test.log || true
+cp test.log out/host/test.log || true
+cp test.log out/apptest/test.log 2>/dev/null || true
 tail -80 test.log
