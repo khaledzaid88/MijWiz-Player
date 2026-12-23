@@ -84,7 +84,8 @@ class _EditSongSheetState extends State<_EditSongSheet> {
     InputDecoration deco(String label) => InputDecoration(
           labelText: label,
           filled: true,
-          fillColor: t.surface,
+          // The sheet is the surface colour: fields in the page colour stand out.
+          fillColor: t.bg,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
         );
     return Padding(
