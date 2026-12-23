@@ -1,5 +1,5 @@
 {
- "checked": "2026-12-16",
+ "checked": "2026-12-23",
  "stations": [
   {
    "id": "yabous",
@@ -165,7 +165,7 @@
    "homepage": "https://live.atyaf.co/radio/shabab",
    "logo": "https://live.atyaf.co/api/public/stations/shabab/logo",
    "codec": "MP3",
-   "bitrate": 0,
+   "bitrate": 128,
    "directoryName": "إذاعة القرآن الكريم",
    "uuid": "c9aad029-ef98-45a4-bc71-63fad986f4de"
   },
