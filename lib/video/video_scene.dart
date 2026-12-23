@@ -468,7 +468,8 @@ class VideoScene {
     c.drawRRect(
         RRect.fromRectAndRadius(body, Radius.circular(60 * k)),
         Paint()
-          ..shader = ui.Gradient.linear(body.topLeft, body.bottomRight, const [Color(0xFF8A5A36), wood, Color(0xFF4E2F1A)]));
+          ..shader = ui.Gradient.linear(
+              body.topLeft, body.bottomRight, const [Color(0xFF8A5A36), wood, Color(0xFF4E2F1A)], const [0, .5, 1]));
     final face = body.deflate(36 * k);
     c.drawRRect(RRect.fromRectAndRadius(face, Radius.circular(36 * k)), Paint()..color = const Color(0xFFE9DCC3));
     // Speaker grille on the left (dots), shaking a little with the sound.

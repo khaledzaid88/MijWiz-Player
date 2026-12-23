@@ -219,6 +219,10 @@ void main() {
               await tester.enterText(find.byType(TextField).last, 'مين بيتذكر هالأغنية؟');
               await tester.tap(find.text('بمربع ملوّن'));
               await settle(500);
+              tester.testTextInput.hide();
+              await settle(600);
+              await tester.ensureVisible(find.text('تم'));
+              await settle(400);
               await tester.tap(find.text('تم'));
               await settle(1500);
               await shot('v-text-added');
