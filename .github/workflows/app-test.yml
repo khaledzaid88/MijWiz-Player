@@ -4,6 +4,10 @@ name: App smoke test
 # keeps screenshots and a log on the ci-apptest branch.
 on:
   workflow_dispatch:
+    inputs:
+      test:
+        description: 'Test to run (file name in integration_test, without .dart)'
+        default: 'playback_test'
   push:
     branches: [release-2.0]
     paths:
@@ -71,7 +75,7 @@ jobs:
           ram-size: 4096M
           heap-size: 512M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: APP_TEST=playback_test sh tool/ci_app_test.sh
+          script: APP_TEST=${{ inputs.test || 'playback_test' }} sh tool/ci_app_test.sh
 
       - name: Show the log
         if: always()
@@ -82,7 +86,9 @@ jobs:
         run: |
           cd out
           git init -q
-          git checkout -q -b ci-apptest
+          B=ci-apptest
+          if [ "${{ inputs.test || 'playback_test' }}" != "playback_test" ]; then B="ci-apptest-${{ inputs.test }}"; fi
+          git checkout -q -b $B
           git add -A
-          git -c user.name=ci -c user.email=ci@localhost commit -qm "App test results ${{ github.run_id }}"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-apptest
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "App test results ${{ github.run_id }} (${{ inputs.test || 'playback_test' }})"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" $B

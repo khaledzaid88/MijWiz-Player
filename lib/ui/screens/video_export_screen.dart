@@ -46,6 +46,10 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
   bool _hevc = false;
   bool _audio = false;
   bool _logo = false;
+
+  /// A picture chosen for this video only (path in the app's files), instead
+  /// of the one the song comes with.
+  String? _ownCover;
   int _fade = 3; // 0 none, 1 start, 2 end, 3 both
   double _previewVol = 1;
   int _dur = 30;
@@ -202,8 +206,41 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
     }
   }
 
+  String get _coverSource => _logo ? 'logo' : (_ownCover != null ? 'photo' : 'song');
+
+  Future<void> _pickCover() async {
+    final path = await AppChannel.pickImage();
+    if (path == null || !mounted) return;
+    setState(() {
+      _logo = false;
+      _ownCover = path;
+      _cover = null;
+      _artColor = null;
+    });
+    _loadCover();
+  }
+
+  void _useSongCover() {
+    if (_ownCover == null) return;
+    setState(() {
+      _ownCover = null;
+      _cover = null;
+      _artColor = null;
+    });
+    _loadCover();
+  }
+
+  /// Keep the chosen picture as the song's own, everywhere in MijWiz.
+  void _keepCover() {
+    final path = _ownCover;
+    if (path == null) return;
+    context.read<LibraryStore>().editSong(widget.song.id, image: path);
+    setState(() => _ownCover = null);
+    showMessage(context, 'صارت صورة الأغنية بكل التطبيق');
+  }
+
   void _loadCover() {
-    final url = CatalogApi.displayImage(context.read<CatalogStore>().imageForSong(_song));
+    final url = _ownCover ?? CatalogApi.displayImage(context.read<CatalogStore>().imageForSong(_song));
     if (url == null) return;
     final ImageProvider provider = url.startsWith('/')
         ? FileImage(File(url))
@@ -569,8 +606,39 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
     return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), children: [
       _label('الشكل', _look.label),
       _chips<VideoLook>(VideoLook.values, _look, (l) => l.label, (l) => _look = l),
-      _label('صورة الغلاف'),
-      _chips<bool>(const [false, true], _logo, (v) => v ? 'شعار MijWiz' : 'صورة الأغنية', (v) => _logo = v, columns: 2),
+      _label('صورة الأغنية', 'بالفيديو، مش الخلفية'),
+      _chips<String>(
+          const ['song', 'photo', 'logo'],
+          _coverSource,
+          (v) => switch (v) { 'song' => 'الأصلية', 'photo' => _ownCover == null ? 'من المعرض' : 'صورتك', _ => 'شعار MijWiz' },
+          (v) {
+        if (v == 'photo') {
+          Future.microtask(_pickCover);
+        } else {
+          _logo = v == 'logo';
+          if (v == 'song') Future.microtask(_useSongCover);
+        }
+      }, columns: 3),
+      if (_ownCover != null && !_logo)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.file(File(_ownCover!), width: 52, height: 52, fit: BoxFit.cover),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('هالصورة لهالفيديو بس.', style: TextStyle(color: t.muted, fontSize: 12.5)),
+                Wrap(children: [
+                  TextButton(onPressed: _pickCover, child: const Text('غيّر')),
+                  TextButton(onPressed: _keepCover, child: const Text('خليها للأغنية دايماً')),
+                ]),
+              ]),
+            ),
+          ]),
+        ),
       if (_look.usesArtColours && !_logo)
         _label('الألوان', 'من صورة الأغنية')
       else ...[

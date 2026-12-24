@@ -40,6 +40,7 @@ class _Item {
   bool failed = false;
   ui.Image? cover;
   Color? art;
+  String? ownCover; // a picture for this video only
 
   int get songLen => math.max(song.durationSec ?? 225, 10);
 }
@@ -136,8 +137,21 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
     }
   }
 
+  Future<void> _pickCover(_Item it, {bool clear = false}) async {
+    final path = clear ? null : await AppChannel.pickImage();
+    if ((!clear && path == null) || !mounted) return;
+    setState(() {
+      it.ownCover = path;
+      it.cover?.dispose();
+      it.cover = null;
+      it.art = null;
+    });
+    _loadCover(it);
+  }
+
   void _loadCover(_Item it) {
-    final url = CatalogApi.displayImage(context.read<CatalogStore>().imageForSong(_lib.display(it.song)));
+    final url =
+        it.ownCover ?? CatalogApi.displayImage(context.read<CatalogStore>().imageForSong(_lib.display(it.song)));
     if (url == null) return;
     final ImageProvider p =
         url.startsWith('/') ? FileImage(File(url)) : CachedNetworkImageProvider(url, headers: CatalogApi.imageHeaders);
@@ -282,7 +296,31 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
               const SizedBox(height: 6),
               Text('اسحب المربع لتختار المقطع. طوله ($_dur ث) واحد لكل الفيديوهات.',
                   style: TextStyle(color: context.mij.muted, fontSize: 12)),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
+              Row(children: [
+                const Icon(Icons.image_outlined, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(it.ownCover == null ? 'صورة الأغنية بالفيديو: الأصلية' : 'صورة الأغنية بالفيديو: صورتك',
+                      style: const TextStyle(fontSize: 13.5)),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    await _pickCover(it);
+                    update(() {});
+                  },
+                  child: Text(it.ownCover == null ? 'غيّرها' : 'غيّر'),
+                ),
+                if (it.ownCover != null)
+                  TextButton(
+                    onPressed: () async {
+                      await _pickCover(it, clear: true);
+                      update(() {});
+                    },
+                    child: const Text('الأصلية'),
+                  ),
+              ]),
+              const SizedBox(height: 8),
               FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('تم')),
             ]),
           ),
@@ -533,7 +571,7 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
             ),
         ]),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(tooltip: 'المقطع', icon: const Icon(Icons.content_cut), onPressed: () => _editPart(it)),
+          IconButton(tooltip: 'المقطع والصورة', icon: const Icon(Icons.content_cut), onPressed: () => _editPart(it)),
           IconButton(tooltip: 'شيل', icon: const Icon(Icons.close), onPressed: () => _remove(it)),
         ]),
       ),
@@ -574,7 +612,7 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
             if (_items.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text('المقطع بيختار لحاله أقوى جزء بالأغنية. اضغط ✂ لتغيّره وتسمعه، واسحب الرقم لترتّب.',
+                child: Text('المقطع بيختار لحاله أقوى جزء بالأغنية. من ✂ بتغيّره وبتسمعه، وبتغيّر صورة الأغنية. اسحب الرقم لترتّب.',
                     style: TextStyle(color: t.muted, fontSize: 12)),
               ),
             _title('الشكل (واحد لكل الفيديوهات)'),
