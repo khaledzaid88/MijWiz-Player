@@ -1,0 +1,48 @@
+[26s] catalog ready: true songs: 55558
+daily mixes: 6 ميكس طرب أصيل(13), ميكس بوب عربي(14), ميكس للطريق(14), ميكس رومانسي(13), ميكس تترات مسلسلات(40), ميكس سهرة طرب(40)
+weekly: 24
+daylist: قائمة ظهريتك (17)
+fromText "طرب حزين تسعينات": tags=[m:sad, e:90s, s:tarab] singers=0 songs=13 title=طرب حزين تسعينات
+fromText "دبكة للأعراس": tags=[s:dabke, m:wedding] singers=0 songs=26 title=دبكة للأعراس
+fromText "عمرو دياب": tags=[] singers=1 songs=40 title=عمرو دياب
+fromText "خليجي رومانسي": tags=[m:romantic, r:gulf] singers=0 songs=26 title=خليجي رومانسي
+fromText "كلام فاضي": tags=[] singers=0 songs=null title=null
+smart picks: الايام | الله يخليهم | والله ما تحدى | يا عالم | بتوحشيني | لون عيونك
+[28s] discovery done
+[33s] home shot
+[37s] open text-playlist
+[43s] open quiz
+[58s] open years
+[71s] open quiz-singer
+[92s] quiz singer: 1 labels
+[93s] open quiz-year
+[130s] open studio
+[135s] open v-part
+[140s] v-part opened
+[158s] video tab الشكل
+[160s] look كاسيت
+[163s] look بولارويد
+[166s] look عم بسمع هلأ
+[169s] look راديو قديم
+[172s] video tab النص
+FLUTTER ERROR: A RenderFlex overflowed by 1.00 pixels on the bottom.
+null
+[177s] text: press done
+[179s] video tab الخلفية
+[182s] video tab الصوت والملف
+[185s] open post-song
+[196s] open post-top5
+[208s] open carousel
+[212s] carousel opened
+[252s] open my-songs
+[265s] open video-edited
+[271s] open my-songs-add
+[281s] open feed
+[287s] open alarm
+[292s] open car-settings
+[297s] open taste
+[308s] playing: ضميرك صحى AudioProcessingState.ready
+[309s] open quiz-while-playing
+[315s] open car-mode
+errors: 1
+ - A RenderFlex overflowed by 1.00 pixels on the bottom.
