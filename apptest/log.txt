@@ -1,0 +1,29 @@
+[10.0s] reported songs found: بعيش علي الذكري#53661, اة من عيناة#810, كل وعد#30949, نفس النهايه#23437, حته من قلبي#25265
+[10.0s] songs: 14
+[12.5s] ok بعيش علي الذكري: 2139 ms
+[16.8s] ok اة من عيناة: 860 ms
+[20.9s] ok كل وعد: 822 ms
+[24.7s] ok نفس النهايه: 475 ms
+[28.1s] ok حته من قلبي: 242 ms
+[31.8s] ok بابا - رمش خطاف: 414 ms
+[35.9s] ok حد حنين: 843 ms
+[39.8s] ok خطفوني: 414 ms
+[43.4s] ok انت الحظ: 379 ms
+[47.1s] ok رايقة: 391 ms
+[50.0s] tap: 10 ok, 0 failed, median 475 ms, worst 2139 ms
+[80.0s] after "3 دقات - مع يسرا" → "مكانك" started in 0 ms (ready calls 1)
+[108.7s] after "مكانك" → "هيجيلي موجوع" started in 0 ms (ready calls 2)
+[137.6s] after "هيجيلي موجوع" → "تباعا تباعا" started in 0 ms (ready calls 3)
+[159.4s] bad next song: ready attempts in 15 s = 1
+[164.8s] old kept link: played in 5055 ms errors=
+[173.1s] clip with old link: played in 8186 ms, playing=true
+[177.9s] second clip with old link: played
+[178.3s] resolveWorking: new link
+[179.6s] my link song: played in 858 ms errors=
+[183.3s] edited shows as: اسم جديد / مطرب جديد
+[183.4s] catalogue song edited: عنوان معدّل (was كل وعد)
+[183.4s] errors: 
+[183.4s] debug:
+12:48:58 ready failed 99999999: لم يتم العثور على رابط الأغنية
+12:49:20 load failed 23437 (kept link): (0) Source error
+12:49:21 fresh link 23437: changed
