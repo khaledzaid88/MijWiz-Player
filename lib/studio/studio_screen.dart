@@ -9,6 +9,7 @@ import '../theme/themes.dart';
 import '../ui/screens/video_export_screen.dart';
 import '../ui/widgets/artwork.dart';
 import '../ui/widgets/common.dart';
+import '../platform/desktop.dart';
 import 'post_screen.dart';
 import 'song_picker.dart';
 import 'video_carousel_screen.dart';
@@ -152,7 +153,9 @@ class _StudioScreenState extends State<StudioScreen> {
               ),
               const SizedBox(height: 16),
               Text(
-                'كل شي بيتحفظ بالمعرض (Movies/MijWiz للفيديو، Pictures/MijWiz للصور)، ومعه نص المنشور والهاشتاغات جاهزين للنسخ.',
+                isDesktop
+                    ? 'كل شي بيتحفظ بمجلد Videos\\MijWiz للفيديو وPictures\\MijWiz للصور، ومعه نص المنشور والهاشتاغات جاهزين للنسخ.'
+                    : 'كل شي بيتحفظ بالمعرض (Movies/MijWiz للفيديو، Pictures/MijWiz للصور)، ومعه نص المنشور والهاشتاغات جاهزين للنسخ.',
                 style: TextStyle(color: t.muted, fontSize: 12.5, height: 1.5),
               ),
             ]),
