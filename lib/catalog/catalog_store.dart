@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -87,6 +88,7 @@ enum InspireMode { mix, singer, tag }
 class CatalogStore extends ChangeNotifier {
   static const _kOverrides = 'tag_overrides_v1';
   static const _kCatalogStamp = 'catalog_stamp';
+  static const _kOtaApp = 'catalog_ota_app_build';
 
   bool ready = false;
   String generated = '';
@@ -128,6 +130,15 @@ class CatalogStore extends ChangeNotifier {
     Uint8List? bytes;
     try {
       final ota = await _otaFile();
+      // A catalogue downloaded under an older version of MijWiz is set aside
+      // after an update: the one that came with the update is newer (and may
+      // hold more, like the site's older section). Newer ones still download.
+      final app = (await PackageInfo.fromPlatform()).buildNumber;
+      if (await ota.exists() && _prefs!.getString(_kOtaApp) != app) {
+        await ota.delete();
+        await _prefs!.remove(_kCatalogStamp);
+      }
+      await _prefs!.setString(_kOtaApp, app);
       if (await ota.exists()) bytes = await ota.readAsBytes();
     } catch (_) {}
     if (bytes == null) {
