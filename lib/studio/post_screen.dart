@@ -20,6 +20,7 @@ import '../update/app_channel.dart';
 import 'caption.dart';
 import 'post_painter.dart';
 import 'song_picker.dart';
+import '../platform/desktop.dart';
 
 /// Makes picture posts: a song card, the top five, or a carousel (a first
 /// slide, then one per song). Saved to the gallery and shared with a caption.
@@ -106,7 +107,7 @@ class _PostScreenState extends State<PostScreen> {
   Future<ui.Image?> _load(String? url) async {
     final u = CatalogApi.displayImage(url);
     if (u == null) return null;
-    final ImageProvider p = u.startsWith('/') ? FileImage(File(u)) : CachedNetworkImageProvider(u, headers: CatalogApi.imageHeaders);
+    final ImageProvider p = isLocalPath(u) ? FileImage(File(u)) : CachedNetworkImageProvider(u, headers: CatalogApi.imageHeaders);
     final done = Completer<ui.Image?>();
     final stream = p.resolve(ImageConfiguration.empty);
     late ImageStreamListener l;

@@ -101,8 +101,12 @@ jobs:
         env:
           MIJWIZ_TEST_OUT: ${{ github.workspace }}\wintest
           MIJWIZ_TEST_BG: ${{ github.workspace }}\bg-test.mp4
+          MIJWIZ_TEST_SONG: ${{ github.workspace }}\test-song.mp3
         run: |
           ffmpeg -v error -y -f lavfi -i "testsrc2=size=960x540:rate=25" -t 4 -pix_fmt yuv420p bg-test.mp4
+          ffmpeg -v error -y -f lavfi -i "sine=frequency=330:duration=20" -f lavfi -i "testsrc2=size=600x600:rate=1" \
+            -map 0:a -map 1:v -frames:v 1 -c:a libmp3lame -b:a 128k -c:v mjpeg -disposition:v attached_pic \
+            -metadata title="أغنية تجربة" -metadata artist="مطرب تجربة" -id3v2_version 3 test-song.mp3
           flutter test integration_test/windows_studio_test.dart -d windows -r expanded || echo "test exit $?"
           ls wintest || true
           cat wintest/log.txt || true

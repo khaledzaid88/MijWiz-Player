@@ -8,6 +8,12 @@ import 'package:path_provider/path_provider.dart';
 /// MijWiz on a computer (Windows). Android-only parts of the app check this.
 final bool isDesktop = Platform.isWindows;
 
+final _winDrive = RegExp(r'^[A-Za-z]:[\\/]');
+
+/// A picture or file on this device rather than a web link: "/data/…" on the
+/// phone, "C:\…" on Windows.
+bool isLocalPath(String p) => p.startsWith('/') || _winDrive.hasMatch(p) || p.startsWith(r'\\');
+
 /// Windows versions of what the phone does through its own system pickers
 /// and gallery: choosing files, saving pictures and videos, and the ffmpeg
 /// tools that ship next to MijWiz.exe for the studio.
@@ -84,8 +90,19 @@ class Desktop {
       final d = double.tryParse('${fmt?['duration']}');
       if (d != null) out['durationMs'] = (d * 1000).round();
     } catch (_) {}
+    // The album cover inside the file, if it has one, as a picture in the app's files.
+    try {
+      final dir = Directory('${(await getApplicationSupportDirectory()).path}\\my_images')..createSync(recursive: true);
+      final art = '${dir.path}\\art-${DateTime.now().microsecondsSinceEpoch}.jpg';
+      final r = await Process.run(ffmpeg, ['-v', 'error', '-y', '-i', path, '-an', '-frames:v', '1', '-vf', "scale='min(1024,iw)':-2", art]);
+      if (r.exitCode == 0 && File(art).existsSync() && File(art).lengthSync() > 0) out['art'] = art;
+    } catch (_) {}
     return out;
   }
+
+  /// Tags of a file as «أغانيي» reads them (for tests and re-reading).
+  static Future<Map<String, dynamic>> tagsOf(String path) =>
+      _tags(path, path.split(Platform.pathSeparator).last);
 
   static Future<bool> saveImage(Uint8List bytes, String name) async {
     try {

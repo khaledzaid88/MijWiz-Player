@@ -5,6 +5,7 @@ import '../../audio/audio_handler.dart';
 import '../../data/library_store.dart';
 import '../../data/models.dart';
 import '../../theme/themes.dart';
+import '../../platform/desktop.dart';
 import '../../update/app_channel.dart';
 import '../edit_song.dart';
 import '../widgets/artwork.dart';
@@ -59,7 +60,7 @@ class MySongsScreen extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(
             leading: const Icon(Icons.phone_android),
-            title: const Text('من التلفون'),
+            title: Text(isDesktop ? 'من الكمبيوتر' : 'من التلفون'),
             subtitle: const Text('ملف أو أكثر، بتضل مكانها وما بتاخد مساحة زيادة'),
             onTap: () {
               Navigator.pop(ctx);
@@ -96,7 +97,7 @@ class MySongsScreen extends StatelessWidget {
       body: songs.isEmpty
           ? const EmptyView(
               icon: Icons.library_music_outlined,
-              message: 'ضيف أغاني من تلفونك أو من رابط ملف صوتي.\nبتشتغل عندك بس، ومش بتنشر لحدا.',
+              message: '${isDesktop ? 'ضيف أغاني من الكمبيوتر' : 'ضيف أغاني من تلفونك'} أو من رابط ملف صوتي.\nبتشتغل عندك بس، ومش بتنشر لحدا.',
             )
           : ListView(padding: const EdgeInsets.only(bottom: 96), children: [
               PlayShuffleRow(
@@ -135,7 +136,9 @@ class MySongsScreen extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.delete_outline),
             title: const Text('حذف من أغانيي'),
-            subtitle: s.audioUrl?.startsWith('content:') == true ? const Text('الملف بيضل على تلفونك') : null,
+            subtitle: s.audioUrl?.startsWith('content:') == true
+                ? const Text('الملف بيضل على تلفونك')
+                : (s.audioUrl?.startsWith('file:') == true ? const Text('الملف بيضل على الكمبيوتر') : null),
             onTap: () {
               Navigator.pop(ctx);
               context.read<LibraryStore>().removeMySong(s.id);

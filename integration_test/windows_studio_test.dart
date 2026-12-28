@@ -14,9 +14,12 @@ import 'package:just_audio/just_audio.dart';
 import 'package:mijwiz/audio/audio_handler.dart';
 import 'package:mijwiz/catalog/catalog_store.dart';
 import 'package:mijwiz/data/catalog_api.dart';
+import 'package:mijwiz/data/library_store.dart';
+import 'package:mijwiz/data/models.dart';
 import 'package:mijwiz/main.dart' as app;
 import 'package:mijwiz/platform/desktop.dart';
 import 'package:mijwiz/theme/themes.dart';
+import 'package:mijwiz/ui/screens/my_songs_screen.dart';
 import 'package:mijwiz/ui/screens/video_export_screen.dart';
 import 'package:mijwiz/video/video_export.dart';
 import 'package:mijwiz/video/video_scene.dart';
@@ -265,6 +268,70 @@ void main() {
       final w = await VideoExporter.waveform(file ?? '', buckets: 120);
       await note('waveform: ${w?.length} buckets, max ${w?.reduce((a, b) => a > b ? a : b)}');
       await shot('after-exports');
+
+      // «أغانيي» from the computer: tags and cover read, played, edited, made into a video.
+      final testSong = Platform.environment['MIJWIZ_TEST_SONG'];
+      if (testSong != null && File(testSong).existsSync()) {
+        final tags = await Desktop.tagsOf(testSong);
+        await note('my song tags: $tags');
+        final lib = ctx.read<LibraryStore>();
+        final mine = Song(
+          id: 'u:wintest',
+          title: (tags['title'] as String?) ?? 'أغنية',
+          singer: (tags['artist'] as String?) ?? '',
+          image: tags['art'] as String?,
+          durationSec: ((tags['durationMs'] as num?)?.toInt() ?? 0) ~/ 1000,
+          audioUrl: Uri.file(testSong).toString(),
+        );
+        lib.addMySongs([mine], local: true);
+        await note('my songs: ${lib.mySongs.map((x) => x.title).join(' | ')}');
+        await handler.playSongs([mine]).timeout(const Duration(seconds: 20), onTimeout: () {});
+        await settle(3000);
+        await note('my song playing: ${handler.position} playing=${handler.playbackState.value.playing}');
+        await handler.pause();
+        unawaited(Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => const MySongsScreen())));
+        await settle(2500);
+        await shot('my-songs');
+        // Edit name, singer and picture (a still of the first video as the new picture).
+        final pic = '${out.path}\\still-vinyl-story-2.0.png';
+        lib.editSong(mine.id, title: 'اسم معدّل', singer: 'مطرب معدّل', image: File(pic).existsSync() ? pic : null);
+        await settle(1500);
+        await shot('my-songs-edited');
+        final shown = lib.display(mine);
+        await note('edited shows as: ${shown.title} / ${shown.singer} / ${shown.image}');
+        Navigator.of(ctx).pop();
+        await settle(800);
+        unawaited(Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => VideoExportScreen(song: mine))));
+        await settle(6000);
+        await shot('my-song-editor');
+        Navigator.of(ctx).pop();
+        await settle(800);
+        final f = await VideoExporter.songFile(mine, api, null);
+        await note('my song file for video: $f');
+        try {
+          final r = await VideoExporter().run(
+            scene: VideoScene(
+              look: VideoLook.vinyl,
+              theme: theme,
+              title: shown.title,
+              singer: shown.singer,
+              startSec: 3,
+              durationSec: 5,
+            ),
+            shape: VideoShape.square,
+            codec: VideoCodec.h264,
+            withAudio: true,
+            audioPath: f,
+            fileName: 'MijWiz-wintest-mysong',
+            onProgress: (_, __) {},
+          );
+          await probe(r.path, 'mysong');
+        } catch (e) {
+          await note('my song video failed: $e');
+        }
+      } else {
+        await note('no test song');
+      }
     } catch (e, st) {
       await note('FAILED: $e\n$st');
     } finally {

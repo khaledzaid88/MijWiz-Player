@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
+import '../platform/desktop.dart';
 
 /// The listener's own data: liked songs, playlists, history and play counts.
 class LibraryStore extends ChangeNotifier {
@@ -216,7 +217,7 @@ class LibraryStore extends ChangeNotifier {
     final e = songEdits[s.id];
     if (e == null) return s;
     final img = e['img'] as String?;
-    final imgOk = img != null && img.isNotEmpty && (!img.startsWith('/') || File(img).existsSync());
+    final imgOk = img != null && img.isNotEmpty && (!isLocalPath(img) || File(img).existsSync());
     return Song(
       id: s.id,
       title: (e['t'] as String?)?.trim().isNotEmpty == true ? e['t'] as String : s.title,

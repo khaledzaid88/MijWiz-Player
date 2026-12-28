@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../data/catalog_api.dart';
 import '../../theme/themes.dart';
 import 'mij_logo.dart';
+import '../../platform/desktop.dart';
 
 /// Cover art; falls back to the MijWiz mark when there is no real picture.
 class Artwork extends StatelessWidget {
@@ -40,7 +41,7 @@ class Artwork extends StatelessWidget {
       child: CustomPaint(painter: MijIconPainter(t.accent, strokeWidth: size < 60 ? 12 : 10)),
     );
     // A picture on the phone (picked from the gallery or from a song file).
-    final local = url != null && url!.startsWith('/');
+    final local = url != null && isLocalPath(url!);
     final clean = local
         ? url
         : external

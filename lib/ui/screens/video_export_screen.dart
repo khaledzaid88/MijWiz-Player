@@ -243,7 +243,7 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
   void _loadCover() {
     final url = _ownCover ?? CatalogApi.displayImage(context.read<CatalogStore>().imageForSong(_song));
     if (url == null) return;
-    final ImageProvider provider = url.startsWith('/')
+    final ImageProvider provider = isLocalPath(url)
         ? FileImage(File(url))
         : CachedNetworkImageProvider(url, headers: CatalogApi.imageHeaders);
     final stream = provider.resolve(ImageConfiguration.empty);

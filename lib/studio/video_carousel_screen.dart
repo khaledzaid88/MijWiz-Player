@@ -27,6 +27,7 @@ import '../video/video_scene.dart';
 import 'caption.dart';
 import 'part_picker.dart';
 import 'song_picker.dart';
+import '../platform/desktop.dart';
 
 /// One song of the carousel: its file, waveform, part and picture.
 class _Item {
@@ -154,7 +155,7 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
         it.ownCover ?? CatalogApi.displayImage(context.read<CatalogStore>().imageForSong(_lib.display(it.song)));
     if (url == null) return;
     final ImageProvider p =
-        url.startsWith('/') ? FileImage(File(url)) : CachedNetworkImageProvider(url, headers: CatalogApi.imageHeaders);
+        isLocalPath(url) ? FileImage(File(url)) : CachedNetworkImageProvider(url, headers: CatalogApi.imageHeaders);
     final stream = p.resolve(ImageConfiguration.empty);
     late ImageStreamListener l;
     l = ImageStreamListener((info, _) {
