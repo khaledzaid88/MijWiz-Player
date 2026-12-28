@@ -34,7 +34,7 @@ def say(*a):
 
 
 def fetch(path):
-    global _last
+    global _last, _refused
     url = path if path.startswith("http") else BASE + path
     wait = PAUSE - (time.time() - _last)
     if wait > 0:
@@ -43,11 +43,9 @@ def fetch(path):
     try:
         req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "ar,en;q=0.8"})
         with urllib.request.urlopen(req, timeout=30) as r:
-            global _refused
             _refused = 0
             return r.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as e:
-        global _refused
         if e.code == 403:
             # Refused (Cloudflare): wait, and stop the whole probe if it keeps refusing.
             _refused += 1
