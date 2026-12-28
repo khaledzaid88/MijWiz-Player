@@ -127,7 +127,8 @@ class _StudioScreenState extends State<StudioScreen> {
               ),
               const SizedBox(height: 16),
               GridView.count(
-                crossAxisCount: 2,
+                // Two on a phone, four in a row on a computer or tablet.
+                crossAxisCount: MediaQuery.sizeOf(context).width >= 900 ? 4 : 2,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 12,
