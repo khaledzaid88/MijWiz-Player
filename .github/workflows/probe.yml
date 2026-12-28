@@ -1,0 +1,36 @@
+name: Probe the site's /a/ section
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [release-2.0]
+    paths:
+      - 'tool/probe_a_section.py'
+      - '.github/workflows/probe.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install beautifulsoup4
+      - name: Catalogue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download catalog -p catalog.json.gz -R ${{ github.repository }}
+      - run: python tool/probe_a_section.py
+      - name: Keep the report on the ci-probe branch
+        if: always()
+        run: |
+          mkdir -p probe && cd probe
+          git init -q && git checkout -q -b ci-probe
+          git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -q --allow-empty -m "Probe ${{ github.run_id }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-probe
