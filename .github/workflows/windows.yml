@@ -5,11 +5,14 @@ name: Windows build
 # with the release (see build-apk.yml).
 on:
   workflow_dispatch:
-    inputs:
-      generate:
-        description: 'Only generate the windows/ project files (first setup)'
-        type: boolean
-        default: false
+  push:
+    branches: [release-2.0]
+    paths:
+      - '.github/workflows/windows.yml'
+      - 'windows/**'
+      - 'lib/**'
+      - 'pubspec.yaml'
+      - 'integration_test/windows_*'
 
 permissions:
   contents: read
@@ -26,28 +29,33 @@ jobs:
           channel: stable
           cache: true
 
+      - name: First run? (no windows/ folder yet)
+        id: gen
+        shell: bash
+        run: if [ -d windows ]; then echo "need=false" >> "$GITHUB_OUTPUT"; else echo "need=true" >> "$GITHUB_OUTPUT"; fi
+
       - name: Generate the Windows project
-        if: ${{ inputs.generate }}
+        if: steps.gen.outputs.need == 'true'
         shell: bash
         run: |
           flutter create --platforms=windows --org com.khaledzaid --project-name mijwiz .
           mkdir -p out && cp -r windows out/
 
       - name: Keep the generated files
-        if: ${{ inputs.generate }}
+        if: steps.gen.outputs.need == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: windows-project
           path: out/windows
 
       - name: Version
-        if: ${{ !inputs.generate }}
+        if: steps.gen.outputs.need != 'true'
         id: ver
         shell: bash
         run: echo "version=$(tr -d ' \r\n' < version.txt)" >> "$GITHUB_OUTPUT"
 
       - name: Build
-        if: ${{ !inputs.generate }}
+        if: steps.gen.outputs.need != 'true'
         shell: bash
         run: |
           cp docs/radio/stations.json assets/radio_stations.json
@@ -55,7 +63,7 @@ jobs:
           flutter build windows --release --build-name ${{ steps.ver.outputs.version }} --build-number ${{ github.run_number }}
 
       - name: Add ffmpeg
-        if: ${{ !inputs.generate }}
+        if: steps.gen.outputs.need != 'true'
         shell: pwsh
         run: |
           $u = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip'
@@ -67,7 +75,7 @@ jobs:
           Get-ChildItem build/windows/x64/runner/Release | Format-Table Name, Length
 
       - name: Keep the build
-        if: ${{ !inputs.generate }}
+        if: steps.gen.outputs.need != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: MijWiz-Windows-${{ steps.ver.outputs.version }}
