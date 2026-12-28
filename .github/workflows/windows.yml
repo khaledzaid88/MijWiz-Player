@@ -15,7 +15,7 @@ on:
       - 'integration_test/windows_*'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   windows:
@@ -41,12 +41,16 @@ jobs:
           flutter create --platforms=windows --org com.khaledzaid --project-name mijwiz .
           mkdir -p out && cp -r windows out/
 
-      - name: Keep the generated files
+      - name: Keep the generated files on the ci-windows-project branch
         if: steps.gen.outputs.need == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: windows-project
-          path: out/windows
+        shell: bash
+        run: |
+          cd out
+          git init -q
+          git checkout -q -b ci-windows-project
+          git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Generated Windows project ${{ github.run_id }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-windows-project
 
       - name: Version
         if: steps.gen.outputs.need != 'true'
