@@ -26,8 +26,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release download catalog -p catalog.json.gz -R ${{ github.repository }}
       - run: python tool/probe_a_section.py
-        env:
-          PROBE_MODE: health
       - name: Keep the report on the ci-probe branch
         if: always()
         run: |

@@ -20,7 +20,8 @@ from bs4 import BeautifulSoup
 BASE = "https://www.albumaty.com"
 UA = ("Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36")
-PAUSE = 0.6
+PAUSE = 1.3
+_refused = 0
 _last = 0.0
 out = []
 report = {}
@@ -42,11 +43,27 @@ def fetch(path):
     try:
         req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "ar,en;q=0.8"})
         with urllib.request.urlopen(req, timeout=30) as r:
+            global _refused
+            _refused = 0
             return r.read().decode("utf-8", errors="replace")
     except urllib.error.HTTPError as e:
+        global _refused
+        if e.code == 403:
+            # Refused (Cloudflare): wait, and stop the whole probe if it keeps refusing.
+            _refused += 1
+            if _refused >= 3:
+                say("site keeps refusing (403): stopping here")
+                os.makedirs("probe", exist_ok=True)
+                json.dump(report, open("probe/report.json", "w"), ensure_ascii=False, indent=1)
+                open("probe/report.txt", "w").write("\n".join(out))
+                sys.exit(0)
+            time.sleep(60)
+            return fetch(path)
         return None if e.code == 404 else f"HTTP {e.code}"
     except Exception as e:
         return f"ERR {e}"
+    finally:
+        pass
 
 
 def audio_check(url, referer=True):
