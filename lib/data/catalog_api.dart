@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import '../catalog/catalog_store.dart';
 import 'arabic_search.dart';
 import 'models.dart';
+import '../platform/desktop.dart';
 
 class ApiException implements Exception {
   ApiException(this.message);
@@ -185,6 +186,8 @@ class CatalogApi {
   static Uri? fallbackArtUri;
 
   static bool _looksLikePlaceholder(String url) {
+    // A picture on this device is one you chose (or a song file's own cover).
+    if (isLocalPath(url)) return false;
     final uri = Uri.tryParse(url);
     final path = (uri?.path ?? url).toLowerCase();
     if (!path.contains('/uploads/')) return true; // site assets (logo, icons, defaults)
