@@ -104,9 +104,11 @@ jobs:
           MIJWIZ_TEST_SONG: ${{ github.workspace }}\test-song.mp3
         run: |
           ffmpeg -v error -y -f lavfi -i "testsrc2=size=960x540:rate=25" -t 4 -pix_fmt yuv420p bg-test.mp4
-          ffmpeg -v error -y -f lavfi -i "sine=frequency=330:duration=20" -f lavfi -i "testsrc2=size=600x600:rate=1" \
-            -map 0:a -map 1:v -frames:v 1 -c:a libmp3lame -b:a 128k -c:v mjpeg -disposition:v attached_pic \
+          ffmpeg -v error -y -f lavfi -i "testsrc2=size=600x600" -frames:v 1 cover-test.jpg
+          ffmpeg -v error -y -f lavfi -i "sine=frequency=330:duration=20" -i cover-test.jpg \
+            -map 0:a -map 1:v -c:a libmp3lame -b:a 128k -c:v copy -disposition:v attached_pic \
             -metadata title="أغنية تجربة" -metadata artist="مطرب تجربة" -id3v2_version 3 test-song.mp3
+          ffprobe -v error -show_entries format=duration -of csv=p=0 test-song.mp3
           flutter test integration_test/windows_studio_test.dart -d windows -r expanded || echo "test exit $?"
           ls wintest || true
           cat wintest/log.txt || true
