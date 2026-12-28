@@ -1,0 +1,119 @@
+name: Read the archive section
+
+# Reads the site's older /a/ section slowly (see tool/build_archive.py) and
+# keeps progress and the result on the "archive" release. Several jobs in a
+# row, each up to ~5.5 hours, so one run can finish the whole reading; if it
+# stops, the next run carries on.
+on:
+  workflow_dispatch:
+  push:
+    branches: [release-2.0]
+    paths:
+      - 'tool/build_archive.py'
+      - '.github/workflows/archive.yml'
+      - 'tool/archive_go.txt'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: archive
+  cancel-in-progress: false
+
+jobs:
+  part1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install beautifulsoup4
+      - name: Progress so far
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view archive -R ${{ github.repository }} >/dev/null 2>&1 || \
+            gh release create archive -R ${{ github.repository }} --prerelease --title "Archive section data" --notes "Data for the catalogue (not an app release)." --target main
+          gh release download archive -p archive-state.json.gz -R ${{ github.repository }} || true
+          gh release download catalog -p catalog.json.gz -R ${{ github.repository }} || true
+      - name: Read
+        env:
+          ARCHIVE_PARTIAL: '1'
+        run: python tool/build_archive.py 320
+      - name: Keep progress and result
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la archive*.json.gz || true
+          [ -f archive-state.json.gz ] && gh release upload archive archive-state.json.gz --clobber -R ${{ github.repository }}
+          [ -f archive.json.gz ] && gh release upload archive archive.json.gz --clobber -R ${{ github.repository }}
+          true
+
+  part2:
+    needs: part1
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install beautifulsoup4
+      - name: Progress so far
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view archive -R ${{ github.repository }} >/dev/null 2>&1 || \
+            gh release create archive -R ${{ github.repository }} --prerelease --title "Archive section data" --notes "Data for the catalogue (not an app release)." --target main
+          gh release download archive -p archive-state.json.gz -R ${{ github.repository }} || true
+          gh release download catalog -p catalog.json.gz -R ${{ github.repository }} || true
+      - name: Read
+        env:
+          ARCHIVE_PARTIAL: '1'
+        run: python tool/build_archive.py 320
+      - name: Keep progress and result
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la archive*.json.gz || true
+          [ -f archive-state.json.gz ] && gh release upload archive archive-state.json.gz --clobber -R ${{ github.repository }}
+          [ -f archive.json.gz ] && gh release upload archive archive.json.gz --clobber -R ${{ github.repository }}
+          true
+
+  part3:
+    needs: part2
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install beautifulsoup4
+      - name: Progress so far
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view archive -R ${{ github.repository }} >/dev/null 2>&1 || \
+            gh release create archive -R ${{ github.repository }} --prerelease --title "Archive section data" --notes "Data for the catalogue (not an app release)." --target main
+          gh release download archive -p archive-state.json.gz -R ${{ github.repository }} || true
+          gh release download catalog -p catalog.json.gz -R ${{ github.repository }} || true
+      - name: Read
+        env:
+          ARCHIVE_PARTIAL: '1'
+        run: python tool/build_archive.py 320
+      - name: Keep progress and result
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la archive*.json.gz || true
+          [ -f archive-state.json.gz ] && gh release upload archive archive-state.json.gz --clobber -R ${{ github.repository }}
+          [ -f archive.json.gz ] && gh release upload archive archive.json.gz --clobber -R ${{ github.repository }}
+          true
