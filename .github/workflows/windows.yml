@@ -100,7 +100,7 @@ jobs:
           git init -q
           git checkout -q -b ci-windows-test
           git add -A
-          git -c user.name=ci -c user.email=ci@localhost commit -qm "Windows test ${{ github.run_id }}" || true
+          git -c user.name=ci -c user.email=ci@localhost commit -q --allow-empty -m "Windows test ${{ github.run_id }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-windows-test
 
       - name: Keep the build
