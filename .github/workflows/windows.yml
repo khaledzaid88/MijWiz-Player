@@ -80,6 +80,10 @@ jobs:
           cp tools-ffmpeg/ffmpeg.exe tools-ffmpeg/ffprobe.exe build/windows/x64/runner/Release/
           ls -la build/windows/x64/runner/Release
 
+      - name: A sound device (the runner has none)
+        if: steps.gen.outputs.need != 'true'
+        uses: LABSN/sound-ci-helpers@v1
+
       - name: Test the studio on Windows
         if: steps.gen.outputs.need != 'true'
         shell: bash

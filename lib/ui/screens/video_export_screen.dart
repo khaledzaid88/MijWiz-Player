@@ -809,56 +809,68 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
         ],
       ),
       body: SafeArea(
-        child: Column(
-          children: [
+        child: LayoutBuilder(builder: (context, c) {
+          final tabBar = TabBar(
+            controller: _tabs,
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+            tabs: const [
+              Tab(text: 'المقطع'),
+              Tab(text: 'الشكل'),
+              Tab(text: 'النص'),
+              Tab(text: 'الخلفية'),
+              Tab(text: 'الصوت والملف'),
+            ],
+          );
+          final tabViews = TabBarView(controller: _tabs, children: [
+            _tabPart(),
+            _tabLook(),
+            _tabText(),
+            _tabBackground(),
+            _tabFile(),
+          ]);
+          // Export stays at the bottom.
+          final exportBar = Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('MP4 · 30 إطاراً في الثانية · ${_shape.width}×${_shape.height}',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: t.muted)),
+                const SizedBox(height: 6),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                  onPressed: _fetching ? null : _export,
+                  icon: Icon(MijIcons.download),
+                  label: const Text('تصدير الفيديو', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
+          );
+          // A computer or a tablet: the choices on one side, a big preview on the other.
+          if (c.maxWidth >= 900) {
+            return Row(children: [
+              SizedBox(
+                width: (c.maxWidth * .42).clamp(420.0, 560.0),
+                child: Column(children: [tabBar, Expanded(child: tabViews), exportBar]),
+              ),
+              VerticalDivider(width: 1, color: t.muted.withValues(alpha: .2)),
+              Expanded(child: Padding(padding: const EdgeInsets.all(20), child: _previewBox(scene))),
+            ]);
+          }
+          return Column(children: [
             // The preview stays in view while the choices change under it.
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
               child: SizedBox(height: (screenH * .3).clamp(170.0, 280.0), child: _previewBox(scene)),
             ),
-            TabBar(
-              controller: _tabs,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              labelStyle: const TextStyle(fontWeight: FontWeight.w700),
-              tabs: const [
-                Tab(text: 'المقطع'),
-                Tab(text: 'الشكل'),
-                Tab(text: 'النص'),
-                Tab(text: 'الخلفية'),
-                Tab(text: 'الصوت والملف'),
-              ],
-            ),
-            Expanded(
-              child: TabBarView(controller: _tabs, children: [
-                _tabPart(),
-                _tabLook(),
-                _tabText(),
-                _tabBackground(),
-                _tabFile(),
-              ]),
-            ),
-            // Export stays at the bottom.
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('MP4 · 30 إطاراً في الثانية · ${_shape.width}×${_shape.height}',
-                      textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: t.muted)),
-                  const SizedBox(height: 6),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                    onPressed: _fetching ? null : _export,
-                    icon: Icon(MijIcons.download),
-                    label: const Text('تصدير الفيديو', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+            tabBar,
+            Expanded(child: tabViews),
+            exportBar,
+          ]);
+        }),
       ),
     );
   }
