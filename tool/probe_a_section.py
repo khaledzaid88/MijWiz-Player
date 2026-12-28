@@ -114,6 +114,25 @@ def song_audio(song_path):
     return res
 
 
+# 0b) Dump: raw HTML of a few pages, to write the archive reader against.
+if os.environ.get("PROBE_MODE") == "dump":
+    os.makedirs("probe", exist_ok=True)
+    for name, path in [("singer-683", "/a/singer/683.html"), ("album-175", "/a/album/175.html"),
+                       ("song-3012", "/a/song/3012.html"), ("cat-2", "/a/cat/2.html"),
+                       ("cat-2-p2", None)]:
+        if path is None:
+            soup = BeautifulSoup(open("probe/cat-2.html").read(), "html.parser")
+            nxt = [a["href"] for a in soup.select('a[href*="/a/cat/2"]') if a["href"].rstrip("/") not in ("/a/cat/2.html",)]
+            say("cat-2 page links:", nxt[:10])
+            if not nxt:
+                continue
+            path = nxt[-1]
+        h = fetch(path)
+        open(f"probe/{name}.html", "w").write(h or "")
+        say(name, path, len(h or ""))
+    open("probe/report.txt", "w").write("\n".join(out))
+    sys.exit(0)
+
 # 0) Health: a few requests only, with the reply headers (who answers, blocked?)
 if os.environ.get("PROBE_MODE") == "health":
     for path in ["/", "/singer/158.html", "/a/singer/683.html"]:
