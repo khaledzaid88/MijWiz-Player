@@ -29,6 +29,18 @@ jobs:
       - name: Read the catalogue
         run: python tool/build_catalog.py "${{ github.event.inputs.limit || '0' }}"
 
+      # The site's older section (read separately by archive.yml) merged in,
+      # as catalog2.json.gz for MijWiz 3.1+; catalog.json.gz stays main-only.
+      - name: Merge the older section
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release download archive -p archive.json.gz -R ${{ github.repository }}; then
+            python tool/merge_archive.py catalog.json.gz archive.json.gz catalog2.json.gz
+          else
+            echo "No archive yet"
+          fi
+
       # A fixed release that always holds the newest catalogue. The APK build
       # bundles it, and the app downloads newer copies on its own.
       - name: Publish catalogue
@@ -40,7 +52,9 @@ jobs:
           body: Weekly catalogue used by the app. Updated automatically.
           prerelease: true
           make_latest: false
-          files: catalog.json.gz
+          files: |
+            catalog.json.gz
+            catalog2.json.gz
 
       - uses: actions/upload-artifact@v4
         with:

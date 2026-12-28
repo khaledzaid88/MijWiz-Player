@@ -190,7 +190,7 @@ class CatalogApi {
     if (isLocalPath(url)) return false;
     final uri = Uri.tryParse(url);
     final path = (uri?.path ?? url).toLowerCase();
-    if (!path.contains('/uploads/')) return true; // site assets (logo, icons, defaults)
+    if (!path.contains('/uploads/') && !path.contains('/a/files/')) return true; // site assets (logo, icons, defaults)
     const markers = ['logo', 'default', 'noimage', 'no-image', 'no_image', 'placeholder', 'albumaty', 'avatar', 'blank'];
     return markers.any(path.contains);
   }
@@ -241,8 +241,27 @@ class CatalogApi {
 
   static String? _idFrom(String? href, String kind) {
     if (href == null) return null;
-    return RegExp('/$kind/(\\d+)\\.html').firstMatch(href)?.group(1);
+    final m = RegExp('(/a)?/$kind/(\\d+)\\.html').firstMatch(href);
+    if (m == null) return null;
+    // The site's older section (/a/…) numbers its pages separately: its ids
+    // get [archiveOffset] added so they never clash with the main section's.
+    return m.group(1) != null ? '${archiveOffset + int.parse(m.group(2)!)}' : m.group(2);
   }
+
+  /// Ids from the site's older section (/a/…) start here (see [_idFrom]).
+  static const int archiveOffset = 1000000;
+
+  static bool isArchiveId(String? id) => (int.tryParse(id ?? '') ?? 0) >= archiveOffset;
+
+  /// The site page for a song, album or singer: "/song/12.html", or
+  /// "/a/song/3012.html" for the older section.
+  static String pagePath(String kind, String id) {
+    final n = int.tryParse(id) ?? 0;
+    return n >= archiveOffset ? '/a/$kind/${n - archiveOffset}.html' : '/$kind/$id.html';
+  }
+
+  /// A singer in both sections: main id ↔ older section's id (from the catalogue).
+  static final Map<String, String> singerTwins = {};
 
   static String _clean(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
 
@@ -562,7 +581,48 @@ class CatalogApi {
   }
 
   Future<SingerDetails> singer(String id, {bool refresh = false}) async {
-    final body = await _getPage('/singer/$id.html', maxAge: const Duration(hours: 12), refresh: refresh);
+    // A singer with a page in both sections: both pages, as one singer.
+    if (isArchiveId(id) && singerTwins[id] != null && !isArchiveId(singerTwins[id])) id = singerTwins[id]!;
+    final twin = singerTwins[id];
+    if (twin != null && twin != id) {
+      final main = await _singerPage(id, refresh: refresh);
+      SingerDetails? old;
+      try {
+        old = await _singerPage(twin, refresh: refresh);
+      } catch (_) {}
+      if (old == null) return main;
+      final seen = {for (final s in main.songs) normalizeArabic(s.title.split(' - ').first)};
+      final songs = [
+        ...main.songs,
+        for (final s in old.songs)
+          if (seen.add(normalizeArabic(s.title.split(' - ').first)))
+            Song(
+              id: s.id,
+              title: s.title,
+              singer: main.singer.name,
+              singerId: id,
+              album: s.album,
+              image: s.image,
+              durationSec: s.durationSec,
+              listens: s.listens,
+              audioUrl: s.audioUrl,
+            ),
+      ];
+      final albums = [...main.albums, ...old.albums]
+        ..sort((a, b) => (int.tryParse(b.year ?? '') ?? 0).compareTo(int.tryParse(a.year ?? '') ?? 0));
+      return SingerDetails(
+        singer: main.singer.image == null && old.singer.image != null
+            ? Singer(id: id, name: main.singer.name, image: old.singer.image)
+            : main.singer,
+        songs: songs,
+        albums: albums,
+      );
+    }
+    return _singerPage(id, refresh: refresh);
+  }
+
+  Future<SingerDetails> _singerPage(String id, {bool refresh = false}) async {
+    final body = await _getPage(pagePath('singer', id), maxAge: const Duration(hours: 12), refresh: refresh);
     final doc = html_parser.parse(body);
     var name = _stripPrefix(_clean(doc.querySelector('h1')?.text ?? ''));
     if (name.isEmpty) {
@@ -578,7 +638,7 @@ class CatalogApi {
   }
 
   Future<AlbumDetails> album(String id, {bool refresh = false}) async {
-    final body = await _getPage('/album/$id.html', maxAge: const Duration(days: 2), refresh: refresh);
+    final body = await _getPage(pagePath('album', id), maxAge: const Duration(days: 2), refresh: refresh);
     final doc = html_parser.parse(body);
     final raw = _clean(doc.querySelector('h1')?.text ?? '');
     final year = RegExp(r'(19|20)\d{2}').allMatches(raw).map((m) => m.group(0)).lastOrNull;
@@ -640,7 +700,7 @@ class CatalogApi {
       final cached = _songIndex[song.id];
       if (cached?.audioUrl != null) return song.merge(cached!);
     }
-    final body = await _getPage('/song/${song.id}.html', maxAge: const Duration(days: 60), refresh: fresh);
+    final body = await _getPage(pagePath('song', song.id), maxAge: const Duration(days: 60), refresh: fresh);
     final doc = html_parser.parse(body);
     var audio = _meta(doc, 'og:audio') ?? _meta(doc, 'og:audio:url') ?? _meta(doc, 'og:audio:secure_url');
     audio ??= doc.querySelector('audio source')?.attributes['src'] ?? doc.querySelector('audio')?.attributes['src'];
@@ -671,7 +731,7 @@ class CatalogApi {
       album: albumName == null ? null : _stripPrefix(albumName),
       image: cleanImage(_absolute(_meta(doc, 'og:image')), ownerId: resolvedSingerId),
       durationSec: _durationFrom(_clean(doc.body?.text ?? '')),
-      audioUrl: _absolute(audio),
+      audioUrl: _absolute(audio)?.replaceAll(' ', '%20'),
     ));
     _indexSongs([resolved]);
     _extractSongs(doc); // related songs feed the search index
@@ -680,7 +740,7 @@ class CatalogApi {
 
   /// Songs the site lists as related on a song's page (used for "song radio").
   Future<List<Song>> relatedSongs(String songId) async {
-    final body = await _getPage('/song/$songId.html', maxAge: const Duration(days: 60));
+    final body = await _getPage(pagePath('song', songId), maxAge: const Duration(days: 60));
     return _extractSongs(html_parser.parse(body)).where((s) => s.id != songId).toList();
   }
 }

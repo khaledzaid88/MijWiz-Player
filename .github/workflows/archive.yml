@@ -51,6 +51,15 @@ jobs:
           [ -f archive-state.json.gz ] && gh release upload archive archive-state.json.gz --clobber -R ${{ github.repository }}
           [ -f archive.json.gz ] && gh release upload archive archive.json.gz --clobber -R ${{ github.repository }}
           true
+      - name: Merged catalogue (catalog2, read by MijWiz 3.1+ only)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f archive.json.gz ] && [ -f catalog.json.gz ]; then
+            python tool/merge_archive.py catalog.json.gz archive.json.gz catalog2.json.gz
+            gh release upload catalog catalog2.json.gz --clobber -R ${{ github.repository }}
+          fi
 
   part2:
     needs: part1
@@ -84,6 +93,15 @@ jobs:
           [ -f archive-state.json.gz ] && gh release upload archive archive-state.json.gz --clobber -R ${{ github.repository }}
           [ -f archive.json.gz ] && gh release upload archive archive.json.gz --clobber -R ${{ github.repository }}
           true
+      - name: Merged catalogue (catalog2, read by MijWiz 3.1+ only)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f archive.json.gz ] && [ -f catalog.json.gz ]; then
+            python tool/merge_archive.py catalog.json.gz archive.json.gz catalog2.json.gz
+            gh release upload catalog catalog2.json.gz --clobber -R ${{ github.repository }}
+          fi
 
   part3:
     needs: part2
@@ -117,3 +135,12 @@ jobs:
           [ -f archive-state.json.gz ] && gh release upload archive archive-state.json.gz --clobber -R ${{ github.repository }}
           [ -f archive.json.gz ] && gh release upload archive archive.json.gz --clobber -R ${{ github.repository }}
           true
+      - name: Merged catalogue (catalog2, read by MijWiz 3.1+ only)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -f archive.json.gz ] && [ -f catalog.json.gz ]; then
+            python tool/merge_archive.py catalog.json.gz archive.json.gz catalog2.json.gz
+            gh release upload catalog catalog2.json.gz --clobber -R ${{ github.repository }}
+          fi
