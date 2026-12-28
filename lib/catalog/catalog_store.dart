@@ -691,9 +691,15 @@ class CatalogStore extends ChangeNotifier {
     final q = normalizeArabic(query);
     if (q.isEmpty) return const [];
     final qs = skeleton(isLatinQuery(q) ? arabiziToArabic(q) : q);
+    // Several words in any order ("علموك مصطفى قمر" = song then singer).
+    final words = q.split(' ').where((w) => w.length >= 2).toList();
     final scored = <MapEntry<int, int>>[];
     for (var i = 0; i < songs.length; i++) {
-      final score = matchScorePrepared(q, qs, _searchNorm[i], _searchSkel[i]);
+      var score = matchScorePrepared(q, qs, _searchNorm[i], _searchSkel[i]);
+      if (score == 0 && words.length > 1) {
+        final t = _searchNorm[i];
+        if (words.every(t.contains)) score = 50;
+      }
       if (score > 0) scored.add(MapEntry(i, score));
     }
     scored.sort((a, b) {
