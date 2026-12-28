@@ -59,7 +59,7 @@ class MySongsScreen extends StatelessWidget {
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(
-            leading: const Icon(Icons.phone_android),
+            leading: Icon(isDesktop ? Icons.computer : Icons.phone_android),
             title: Text(isDesktop ? 'من الكمبيوتر' : 'من التلفون'),
             subtitle: const Text('ملف أو أكثر، بتضل مكانها وما بتاخد مساحة زيادة'),
             onTap: () {
@@ -95,7 +95,7 @@ class MySongsScreen extends StatelessWidget {
         onPressed: () => showAdd(context),
       ),
       body: songs.isEmpty
-          ? const EmptyView(
+          ? EmptyView(
               icon: Icons.library_music_outlined,
               message: '${isDesktop ? 'ضيف أغاني من الكمبيوتر' : 'ضيف أغاني من تلفونك'} أو من رابط ملف صوتي.\nبتشتغل عندك بس، ومش بتنشر لحدا.',
             )
