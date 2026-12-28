@@ -608,8 +608,13 @@ class CatalogApi {
               audioUrl: s.audioUrl,
             ),
       ];
-      final albums = [...main.albums, ...old.albums]
-        ..sort((a, b) => (int.tryParse(b.year ?? '') ?? 0).compareTo(int.tryParse(a.year ?? '') ?? 0));
+      // An album in both sections shows once (the main section's).
+      final haveAlbums = {for (final a in main.albums) normalizeArabic(a.title)};
+      final albums = [
+        ...main.albums,
+        for (final a in old.albums)
+          if (haveAlbums.add(normalizeArabic(a.title))) a,
+      ]..sort((a, b) => (int.tryParse(b.year ?? '') ?? 0).compareTo(int.tryParse(a.year ?? '') ?? 0));
       return SingerDetails(
         singer: main.singer.image == null && old.singer.image != null
             ? Singer(id: id, name: main.singer.name, image: old.singer.image)
@@ -642,8 +647,13 @@ class CatalogApi {
     final doc = html_parser.parse(body);
     final raw = _clean(doc.querySelector('h1')?.text ?? '');
     final year = RegExp(r'(19|20)\d{2}').allMatches(raw).map((m) => m.group(0)).lastOrNull;
-    final title = _stripPrefix(raw);
-    final singerLink = doc.querySelector('h1 a[href*="/singer/"]') ?? doc.querySelector('a[href*="/singer/"]');
+    var title = _stripPrefix(raw);
+    if (year != null && title.endsWith(year)) title = title.substring(0, title.length - year.length).trim();
+    // The older section's pages also link the site menu's "singers" (sad songs…):
+    // its own singer links are the /a/ ones.
+    final singerLink = doc.querySelector('h1 a[href*="/singer/"]') ??
+        (isArchiveId(id) ? doc.querySelector('a[href*="/a/singer/"]') : null) ??
+        doc.querySelector('a[href*="/singer/"]');
     final singerName = singerLink == null ? null : _stripPrefix(_clean(singerLink.text));
     final singerId = _idFrom(singerLink?.attributes['href'], 'singer');
     final image = cleanImage(_absolute(_meta(doc, 'og:image')), ownerId: singerId);
