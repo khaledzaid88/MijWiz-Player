@@ -11,6 +11,7 @@ import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import Counter, defaultdict
 
@@ -48,10 +49,14 @@ def fetch(path):
         return f"ERR {e}"
 
 
-def audio_check(url):
-    """Like the app: first bytes with the app's headers."""
+def audio_check(url, referer=True):
+    """Like the app: first bytes with the app's headers (spaces encoded)."""
+    url = urllib.parse.quote(url, safe=":/?&=%#'|,()")
+    h = {"User-Agent": UA, "Range": "bytes=0-15"}
+    if referer:
+        h["Referer"] = BASE + "/"
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": UA, "Referer": BASE + "/", "Range": "bytes=0-15"})
+        req = urllib.request.Request(url, headers=h)
         with urllib.request.urlopen(req, timeout=20) as r:
             head = r.read(16)
             return {
@@ -89,6 +94,8 @@ def song_audio(song_path):
         if url.startswith("/"):
             url = BASE + url
         res["check"] = audio_check(url)
+        if res["check"].get("status") not in (200, 206):
+            res["check_no_referer"] = audio_check(url, referer=False)
     return res
 
 
@@ -122,14 +129,23 @@ report["amar_audio"] = results
 
 say("\n== Audio of /a/ songs across the whole id range")
 spread = []
-for i in [1, 900, 5000, 20000, 50000, 80000, 120000, 160000, 200000, 230000, 233000]:
+for i in [1, 900, 5000, 12000, 20000, 30000, 50000, 60000, 70000, 75000, 230000, 232500]:
     r = song_audio(f"/a/song/{i}.html")
     spread.append({"id": i, **r})
     say(i, json.dumps(r, ensure_ascii=False))
 report["spread_audio"] = spread
 
 # 3) Album page structure -----------------------------------------------------
-say("\n== /a/ album page")
+say("\n== /a/ album pages")
+say("album links on the singer page:", sorted({h for _, _, h in a_albums})[:30])
+for test in ["/a/album/175.html", "/a/album/6543.html"]:
+    h = fetch(test)
+    if h and not h.startswith(("HTTP", "ERR")):
+        sp = BeautifulSoup(h, "html.parser")
+        say(test, "songs:", len({i for i, _, _ in ids(sp, "song")}), "h1:", sp.find("h1").get_text(" ", strip=True) if sp.find("h1") else None)
+        say("  text:", re.sub(r"\s+", " ", sp.get_text(" ", strip=True))[300:700])
+    else:
+        say(test, h)
 al_id, _, al_href = a_albums[0]
 al = BeautifulSoup(fetch(al_href if al_href.startswith(("/", "http")) else "/" + al_href), "html.parser")
 say("album", al_id, "songs:", len({i for i, _, _ in ids(al, "song")}), "h1:", (al.find("h1").get_text(" ", strip=True) if al.find("h1") else None))
@@ -161,7 +177,8 @@ for c in range(1, 36):
             if m:
                 sid = int(m.group(1))
                 seen.add(sid)
-                singers.setdefault(sid, a.get_text(" ", strip=True))
+                name = [x.strip() for x in a.get_text("\n").split("\n") if x.strip() and x.strip() != "اغاني"]
+                singers.setdefault(sid, name[-1] if name else "")
         for a in s.select(f'a[href*="/a/cat/{c}"]'):
             href = a["href"]
             if href not in done and re.search(rf"/a/cat/{c}[^0-9]", href + " ") and href != page:
@@ -182,7 +199,7 @@ report["a_singers_in_main"] = len(in_main)
 # 6) A few /a/ singer pages: song counts, to estimate the total --------------
 say("\n== Song counts on 25 random /a/ singer pages")
 counts = []
-for sid in random.sample(sorted(singers), min(25, len(singers))):
+for sid in random.sample(sorted(singers), min(40, len(singers))):
     s = BeautifulSoup(fetch(f"/a/singer/{sid}.html") or "", "html.parser")
     n = len({i for i, _, _ in ids(s, "song")})
     counts.append(n)
