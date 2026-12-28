@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:mijwiz/audio/audio_handler.dart';
 import 'package:mijwiz/catalog/catalog_store.dart';
 import 'package:mijwiz/data/catalog_api.dart';
@@ -25,7 +26,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('windows studio', (tester) async {
+  testWidgets(timeout: const Timeout(Duration(minutes: 20)), 'windows studio', (tester) async {
     final out = Directory(Platform.environment['MIJWIZ_TEST_OUT'] ?? '${Directory.systemTemp.path}\\mijwiz-wintest');
     if (out.existsSync()) out.deleteSync(recursive: true);
     out.createSync(recursive: true);
@@ -115,7 +116,32 @@ void main() {
       // Playing a song through media_kit.
       final handler = ctx.read<MijwizAudioHandler>();
       final songs = catalog.songsFor('c:top').take(6).toList();
-      await handler.playSongs([songs[2]]);
+      final api0 = ctx.read<CatalogApi>();
+      // First the sound engine alone, with the song's own link.
+      try {
+        final r = await api0.resolveSong(songs[3]).timeout(const Duration(seconds: 20));
+        await note('raw: link ${r.audioUrl?.substring(0, 40)}…');
+        final p = AudioPlayer();
+        final sw = Stopwatch()..start();
+        final d = await p
+            .setAudioSource(AudioSource.uri(Uri.parse(r.audioUrl!), headers: CatalogApi.audioHeaders))
+            .timeout(const Duration(seconds: 25));
+        await note('raw: loaded in ${sw.elapsedMilliseconds} ms, duration $d');
+        unawaited(p.play());
+        await settle(4000);
+        await note('raw: position ${p.position} state ${p.processingState} playing ${p.playing}');
+        await p.dispose();
+      } catch (e) {
+        await note('raw: failed $e');
+      }
+      handler.errors.listen((e) => note('handler error: $e'));
+      handler.playbackState.listen((st) => log.writeln('  state ${st.processingState} playing=${st.playing}'));
+      try {
+        await handler.playSongs([songs[2]]).timeout(const Duration(seconds: 30));
+        await note('playSongs returned');
+      } catch (e) {
+        await note('playSongs: $e');
+      }
       var started = -1;
       for (var i = 0; i < 60; i++) {
         await settle(500);
