@@ -5,7 +5,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:provider/provider.dart';
+import 'package:sqflite/sqflite.dart' show databaseFactory;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' show sqfliteFfiInit, databaseFactoryFfi;
 
 import 'account/sync_service.dart';
 import 'app.dart';
@@ -16,12 +19,19 @@ import 'radio/radio_store.dart';
 import 'data/download_store.dart';
 import 'data/catalog_api.dart';
 import 'data/library_store.dart';
+import 'platform/desktop.dart';
 import 'theme/themes.dart';
 import 'update/app_channel.dart';
 import 'update/updater.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (isDesktop) {
+    // Windows: sound through media_kit, the picture cache's database via sqlite.
+    JustAudioMediaKit.ensureInitialized(windows: true, linux: false);
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  }
 
   final api = CatalogApi();
   await api.init();
@@ -38,7 +48,10 @@ Future<void> main() async {
   final radio = RadioStore();
   await radio.load();
 
-  final handler = await AudioService.init<MijwizAudioHandler>(
+  // On Windows there's no media notification service: the handler runs alone.
+  final handler = isDesktop
+      ? MijwizAudioHandler(api, library)
+      : await AudioService.init<MijwizAudioHandler>(
     builder: () => MijwizAudioHandler(api, library),
     config: const AudioServiceConfig(
       androidNotificationChannelId: 'com.khaledzaid.mijwiz.playback',
@@ -68,7 +81,8 @@ Future<void> main() async {
   themeController.addListener(sync.localChanged);
   radio.addListener(sync.localChanged);
   catalog.addListener(sync.localChanged);
-  unawaited(sync.init());
+  // Accounts need Google sign-in, which MijWiz has on the phone only for now.
+  if (!isDesktop) unawaited(sync.init());
 
   handler.catalog = catalog;
   catalog.suppressed = library.isSuppressed;
@@ -80,7 +94,7 @@ Future<void> main() async {
   // anything new from the singers you follow?
   unawaited(catalog.load(api).then((_) => _checkFollowed(catalog, library)));
   final car = CarMode();
-  unawaited(car.start());
+  if (!isDesktop) unawaited(car.start());
 
   runApp(MultiProvider(
     providers: [

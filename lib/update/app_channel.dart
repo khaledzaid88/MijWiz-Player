@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
+import '../platform/desktop.dart';
+
 /// Talks to MijWiz's Android side: the update notifications and what to open
 /// when MijWiz is opened from one.
 class AppChannel {
@@ -55,16 +57,18 @@ class AppChannel {
 
   /// Saves [text] to a file where the person chooses; true when saved.
   static Future<bool> saveFile(String name, String text) async {
+    if (isDesktop) return Desktop.saveText(name, text);
     final ok = await _channel.invokeMethod<bool>('saveFile', {'name': name, 'text': text});
     return ok ?? false;
   }
 
   /// Lets the person pick a file and returns its text (null if they cancelled).
-  static Future<String?> openFile() => _channel.invokeMethod<String>('openFile');
+  static Future<String?> openFile() => isDesktop ? Desktop.openText() : _channel.invokeMethod<String>('openFile');
 
   /// Songs picked from the phone: uri, title, artist, album, durationMs, art (a
   /// picture path) for each; empty if cancelled.
   static Future<List<Map<String, dynamic>>> pickAudio() async {
+    if (isDesktop) return Desktop.pickAudio();
     try {
       final r = await _channel.invokeMethod<List<Object?>>('pickAudio');
       return [for (final e in r ?? const []) Map<String, dynamic>.from(e as Map)];
@@ -75,6 +79,7 @@ class AppChannel {
 
   /// A picture from the gallery, copied small into the app (its path), or null.
   static Future<String?> pickImage() async {
+    if (isDesktop) return Desktop.pickImage();
     try {
       return await _channel.invokeMethod<String>('pickImage');
     } catch (_) {
@@ -84,6 +89,7 @@ class AppChannel {
 
   /// Saves a PNG in the gallery (Pictures/MijWiz). False if it couldn't.
   static Future<bool> saveImage(Uint8List bytes, String name) async {
+    if (isDesktop) return Desktop.saveImage(bytes, name);
     try {
       return await _channel.invokeMethod<bool>('saveImage', {'bytes': bytes, 'name': name}) ?? false;
     } catch (_) {
@@ -93,6 +99,7 @@ class AppChannel {
 
   /// A video from the phone (stays where it is): its content link, or null.
   static Future<String?> pickVideo() async {
+    if (isDesktop) return Desktop.pickVideo();
     try {
       return await _channel.invokeMethod<String>('pickVideo');
     } catch (_) {

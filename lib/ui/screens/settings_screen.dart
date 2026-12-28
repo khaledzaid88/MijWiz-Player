@@ -20,6 +20,7 @@ import '../../account/firebase_config.dart';
 import '../widgets/account_section.dart';
 import '../widgets/common.dart';
 import '../widgets/mij_logo.dart';
+import '../../platform/desktop.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -37,7 +38,7 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
-          if (FirebaseConfig.ready) const AccountSection(),
+          if (FirebaseConfig.ready && !isDesktop) const AccountSection(),
           const SizedBox(height: 8),
           _Group(
             icon: Icons.palette_outlined,
@@ -71,15 +72,15 @@ class SettingsScreen extends StatelessWidget {
             subtitle: '${dl.wifiOnly ? 'Wi-Fi فقط · ' : ''}${dl.count} أغنية · ${formatBytes(dl.totalBytes)}',
             onTap: () => open(const _DownloadsPage()),
           ),
-          _Group(
+          if (!isDesktop) _Group(
             icon: Icons.directions_car_rounded,
             color: const Color(0xFFF5A524),
             title: 'السيارة',
             subtitle: 'وضع السيارة · Android Auto',
             onTap: () => open(const _CarPage()),
           ),
-          const _AlarmGroup(),
-          _Group(
+          if (!isDesktop) const _AlarmGroup(),
+          if (!isDesktop) _Group(
             icon: Icons.battery_charging_full_rounded,
             color: const Color(0xFF8BC34A),
             title: 'العمل بالخلفية',
@@ -304,7 +305,7 @@ class _PlaybackPage extends StatelessWidget {
           ],
         ),
       ),
-      ListTile(
+      if (!isDesktop) ListTile(
         leading: Icon(MijIcons.equalizer),
         title: const Text('المعادل الصوتي'),
         subtitle: Text('طرب، صوت واضح، بيس، سهرة، سيارة…', style: TextStyle(color: t.muted, fontSize: 12.5)),

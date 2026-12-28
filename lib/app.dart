@@ -16,6 +16,7 @@ import 'data/download_store.dart';
 import 'data/library_store.dart';
 import 'data/models.dart';
 import 'import/share_intake.dart';
+import 'platform/desktop.dart';
 import 'studio/studio_screen.dart';
 import 'ui/screens/car_mode_screen.dart';
 import 'ui/screens/import_screen.dart';
@@ -64,7 +65,8 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  int _tab = 0;
+  // On the computer MijWiz opens on «استوديو».
+  int _tab = isDesktop ? 3 : 0;
 
   // Each tab keeps its own pages (like Spotify), so the tab bar and the mini
   // player stay on every screen; only the full player covers them.
@@ -119,6 +121,7 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     MijNav.push = _pushInTab;
+    if (_tab == 3) WidgetsBinding.instance.addPostFrameCallback((_) => miniPlayerHiders.value++);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _firstRun();
       _announceUpdate();
@@ -206,6 +209,11 @@ class _AppShellState extends State<AppShell> {
   Future<void> _firstRun() async {
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getBool('onboarded_v1') == true || !mounted) return;
+    // The phone's permissions don't exist on a computer.
+    if (isDesktop) {
+      await prefs.setBool('onboarded_v1', true);
+      return;
+    }
     await showDialog<void>(
       context: context,
       barrierDismissible: false,

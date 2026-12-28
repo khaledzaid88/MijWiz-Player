@@ -20,6 +20,7 @@ import '../nav.dart';
 import '../widgets/artwork.dart';
 import '../widgets/common.dart';
 import 'singer_screen.dart';
+import '../../platform/desktop.dart';
 
 /// Opens the full player over everything (the tab bar too).
 void openPlayer(BuildContext context) {
@@ -165,7 +166,7 @@ class PlayerScreen extends StatelessWidget {
                           ),
                         const Spacer(),
                         const SleepTimerButton(),
-                        IconButton(
+                        if (!isDesktop) IconButton(
                           tooltip: 'المعادل الصوتي',
                           icon: Icon(MijIcons.equalizer),
                           onPressed: () => Navigator.of(context)

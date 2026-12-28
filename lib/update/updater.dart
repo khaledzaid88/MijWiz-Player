@@ -7,6 +7,8 @@ import '../catalog/catalog_store.dart';
 import '../data/catalog_api.dart';
 import 'package:http/http.dart' as http;
 import 'package:open_filex/open_filex.dart';
+
+import '../platform/desktop.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -183,7 +185,8 @@ class Updater extends ChangeNotifier {
         final assets = (r['assets'] as List? ?? const []);
         for (final a in assets) {
           final name = (a['name'] ?? '').toString();
-          if (!name.endsWith('.apk')) continue;
+          // The phone takes the APK; Windows takes the installer.
+          if (!name.endsWith(isDesktop ? '-Setup.exe' : '.apk')) continue;
           if (best == null || build > best.build) {
             best = UpdateInfo(
               build: build,
@@ -279,7 +282,7 @@ class Updater extends ChangeNotifier {
       }
       if (resp.statusCode != 200) throw Exception('تعذر تنزيل التحديث (${resp.statusCode})');
       final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/MijWiz-update.apk');
+      final file = File('${dir.path}/${isDesktop ? 'MijWiz-Setup.exe' : 'MijWiz-update.apk'}');
       final sink = file.openWrite();
       final total = resp.contentLength ?? u.size;
       var received = 0;
@@ -294,6 +297,13 @@ class Updater extends ChangeNotifier {
       await sink.close();
       progress = null;
       notifyListeners();
+      if (isDesktop) {
+        // The installer replaces MijWiz and opens it again; this copy closes.
+        await Process.start(file.path, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART'],
+            mode: ProcessStartMode.detached);
+        Future<void>.delayed(const Duration(milliseconds: 600), () => exit(0));
+        return true;
+      }
       final result = await OpenFilex.open(file.path, type: 'application/vnd.android.package-archive');
       if (result.type != ResultType.done) throw Exception(result.message);
       return true;

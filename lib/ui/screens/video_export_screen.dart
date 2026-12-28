@@ -22,6 +22,7 @@ import '../../update/app_channel.dart';
 import '../../video/video_export.dart';
 import '../../video/video_scene.dart';
 import '../../studio/caption.dart';
+import '../../platform/desktop.dart';
 import '../../studio/part_picker.dart';
 import '../edit_song.dart';
 import '../widgets/common.dart';
@@ -431,20 +432,36 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
             children: [
               const Text('الفيديو جاهز ✓', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
-              Text(done.inGallery
-                  ? 'حُفظ في المعرض، في مجلد Movies/MijWiz ($mb ميغابايت).'
-                  : 'جاهز للمشاركة ($mb ميغابايت).'),
+              Text(isDesktop
+                  ? 'انحفظ بمجلد Videos\\MijWiz ($mb ميغابايت).'
+                  : done.inGallery
+                      ? 'حُفظ في المعرض، في مجلد Movies/MijWiz ($mb ميغابايت).'
+                      : 'جاهز للمشاركة ($mb ميغابايت).'),
               const SizedBox(height: 12),
               CaptionBox(initial: caption, onChanged: (v) => caption = v),
               const SizedBox(height: 12),
-              FilledButton.icon(
-                icon: Icon(MijIcons.share),
-                label: const Text('مشاركة أو نشر'),
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  Share.shareXFiles([XFile(done.path, mimeType: 'video/mp4')], text: caption);
-                },
-              ),
+              if (isDesktop) ...[
+                // On the computer: the file is what you upload; the post text is copied from above.
+                FilledButton.icon(
+                  icon: const Icon(Icons.folder_open),
+                  label: const Text('افتح المجلد'),
+                  onPressed: () => Desktop.reveal(done.path),
+                ),
+                const SizedBox(height: 6),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.play_circle_outline),
+                  label: const Text('شغّل الفيديو'),
+                  onPressed: () => Desktop.open(done.path),
+                ),
+              ] else
+                FilledButton.icon(
+                  icon: Icon(MijIcons.share),
+                  label: const Text('مشاركة أو نشر'),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    Share.shareXFiles([XFile(done.path, mimeType: 'video/mp4')], text: caption);
+                  },
+                ),
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('تم')),
             ],
           ),

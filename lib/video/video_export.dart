@@ -8,6 +8,8 @@ import 'package:path_provider/path_provider.dart';
 
 import '../data/catalog_api.dart';
 import '../data/models.dart';
+import '../platform/desktop.dart';
+import 'ffmpeg_video.dart';
 import 'video_scene.dart';
 
 /// The shapes a video can take, with the pixel size each platform wants.
@@ -61,6 +63,7 @@ class VideoExporter {
 
   /// The whole song's loudness in [buckets] parts (0–1), for picking the part.
   static Future<List<double>?> waveform(String path, {int buckets = 160}) async {
+    if (isDesktop) return FfmpegVideo.waveform(path, buckets);
     try {
       final r = await _ch.invokeMethod<Object>('waveform', {'path': path, 'buckets': buckets});
       if (r is Float64List) return r.toList();
@@ -71,6 +74,7 @@ class VideoExporter {
 
   /// A frame of a background video at [ms], decoded.
   static Future<ui.Image?> videoFrame(String path, int ms, {int maxW = 720}) async {
+    if (isDesktop) return FfmpegVideo.frame(path, ms, maxW);
     try {
       final bytes = await _ch.invokeMethod<Uint8List>('videoFrame', {'path': path, 'ms': ms, 'maxW': maxW});
       if (bytes == null) return null;
@@ -85,6 +89,7 @@ class VideoExporter {
 
   /// A background video's length in milliseconds (0 if unknown).
   static Future<int> videoLength(String path) async {
+    if (isDesktop) return FfmpegVideo.lengthMs(path);
     try {
       final m = await _ch.invokeMapMethod<String, dynamic>('videoInfo', {'path': path});
       return (m?['durationMs'] as num?)?.toInt() ?? 0;
@@ -94,6 +99,7 @@ class VideoExporter {
   }
 
   static Future<bool> hevcAvailable() async {
+    if (isDesktop) return Desktop.hasFfmpeg;
     try {
       final r = await _ch.invokeMapMethod<String, dynamic>('caps');
       return r?['hevc'] == true;
@@ -118,6 +124,8 @@ class VideoExporter {
     if (downloaded != null && await File(downloaded).exists()) return downloaded;
     // «أغانيي» from the phone: read in place.
     if (song.audioUrl?.startsWith('content://') == true) return song.audioUrl;
+    // «أغانيي» from the computer.
+    if (song.audioUrl?.startsWith('file:') == true) return FfmpegVideo.localPath(song.audioUrl!);
     final dir = await getTemporaryDirectory();
     final f = File('${dir.path}/export-${song.id}.mp3');
     if (await f.exists() && await f.length() > 64 * 1024) return f.path;
@@ -156,6 +164,20 @@ class VideoExporter {
     double fadeOutSec = 0,
     String? backgroundVideo,
   }) async {
+    if (isDesktop) {
+      return _runDesktop(
+        scene: scene,
+        shape: shape,
+        codec: codec,
+        withAudio: withAudio,
+        audioPath: audioPath,
+        fileName: fileName,
+        onProgress: onProgress,
+        fadeInSec: fadeInSec,
+        fadeOutSec: fadeOutSec,
+        backgroundVideo: backgroundVideo,
+      );
+    }
     final seconds = scene.durationSec;
     final frames = seconds * fps;
     List<double>? levels;
@@ -237,6 +259,93 @@ class VideoExporter {
       rethrow;
     } finally {
       bg?.dispose();
+    }
+  }
+
+  /// Windows: the same frames, encoded by ffmpeg into Videos\MijWiz.
+  Future<VideoExportResult> _runDesktop({
+    required VideoScene scene,
+    required VideoShape shape,
+    required VideoCodec codec,
+    required bool withAudio,
+    required String? audioPath,
+    required String fileName,
+    required void Function(double progress, String stage) onProgress,
+    double fadeInSec = 0,
+    double fadeOutSec = 0,
+    String? backgroundVideo,
+  }) async {
+    if (!Desktop.hasFfmpeg) throw Exception('ffmpeg.exe مش موجود جنب MijWiz.exe');
+    final seconds = scene.durationSec;
+    final frames = seconds * fps;
+    final w = shape.width, h = shape.height;
+    List<double>? levels;
+    String? clip;
+    if (audioPath != null) {
+      onProgress(0, 'تجهيز الصوت…');
+      levels = await FfmpegVideo.clipLevels(audioPath, scene.startSec * 1000, seconds * 1000, fps);
+      if (levels != null && levels.every((v) => v < 0.01)) levels = null;
+      if (withAudio) {
+        clip = await FfmpegVideo.clipAudio(audioPath, scene.startSec * 1000, seconds * 1000,
+            (fadeInSec * 1000).round(), (fadeOutSec * 1000).round());
+        if (clip == null) throw Exception('ما قدرنا نجهّز صوت الأغنية');
+      }
+    }
+    if (_cancel) throw VideoExportCancelled();
+    final enc = await FfmpegEncoder.start(
+      width: w,
+      height: h,
+      fps: fps,
+      bitrate: bitrateFor(seconds, codec, withAudio),
+      hevc: codec == VideoCodec.h265,
+      audio: clip,
+    );
+    // A background video: one frame every other video frame (15 a second).
+    final bgFrames = backgroundVideo == null ? null : await FfmpegFrames.open(backgroundVideo, w, h, fps ~/ 2);
+    final frameSize = ui.Size(w.toDouble(), h.toDouble());
+    ui.Image? bg;
+    try {
+      for (var i = 0; i < frames; i++) {
+        if (_cancel) throw VideoExportCancelled();
+        final t = i / fps;
+        var frameScene = scene;
+        if (bgFrames != null) {
+          if (i % 2 == 0) {
+            final next = await bgFrames.next();
+            if (next != null) {
+              bg?.dispose();
+              bg = next;
+            }
+          }
+          frameScene = scene.withBackdrop(bg);
+        }
+        final level = levels != null && levels.isNotEmpty
+            ? levels[i.clamp(0, levels.length - 1)]
+            : VideoScene.syntheticLevel(t);
+        final rec = ui.PictureRecorder();
+        frameScene.paint(ui.Canvas(rec), frameSize, t, level);
+        final pic = rec.endRecording();
+        final img = await pic.toImage(w, h);
+        pic.dispose();
+        final data = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+        img.dispose();
+        await enc.add(data!.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+        if (i % 5 == 0) onProgress(i / frames, 'إنشاء الفيديو…');
+      }
+      onProgress(1, 'حفظ الفيديو…');
+      final f = await enc.finish(fileName);
+      return VideoExportResult(f.path, true, await f.length());
+    } catch (e) {
+      enc.kill();
+      rethrow;
+    } finally {
+      bgFrames?.close();
+      bg?.dispose();
+      if (clip != null) {
+        try {
+          File(clip).deleteSync();
+        } catch (_) {}
+      }
     }
   }
 }

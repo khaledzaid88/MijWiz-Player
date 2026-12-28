@@ -5,6 +5,8 @@ import 'dart:math';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart' as session;
+
+import '../platform/desktop.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
@@ -52,7 +54,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
         // Interruptions are handled in _init, so that a car or headphones
         // disconnecting always cancels an automatic resume.
         handleInterruptions: false,
-        audioPipeline: AudioPipeline(androidAudioEffects: [eq]),
+        audioPipeline: isDesktop ? null : AudioPipeline(androidAudioEffects: [eq]),
         // Keep up to 15 minutes ahead in memory (normally 50 s), so a whole song
         // is loaded early and weak signal doesn't stop it.
         audioLoadConfiguration: const AudioLoadConfiguration(
@@ -295,6 +297,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
 
   /// Sends the song and its state to the home-screen widget when they change.
   void _pushWidget(bool playing) {
+    if (isDesktop) return;
     final s = currentSong;
     final art = s == null
         ? null
@@ -1613,7 +1616,7 @@ class MijwizAudioHandler extends BaseAudioHandler with SeekHandler {
 
   /// Applies the saved equalizer once the audio output exists.
   Future<void> _applySavedEqualizer({bool force = false}) async {
-    if (_eqApplied && !force) return;
+    if ((_eqApplied && !force) || isDesktop) return;
     _eqApplied = true;
     try {
       final prefs = await SharedPreferences.getInstance();
