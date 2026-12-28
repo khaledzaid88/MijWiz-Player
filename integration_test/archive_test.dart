@@ -70,6 +70,7 @@ void main() {
       for (var i = 0; i < 120 && !catalog.ready; i++) {
         await wait(500);
       }
+      await note('catalogue ready after ${clock.elapsedMilliseconds} ms (app started at ~0)');
       handler.errors.listen(errors.add);
       final archiveSongs = catalog.songs.where((s) => CatalogApi.isArchiveId(s.id)).length;
       await note('catalogue: ${catalog.songs.length} songs, ${archiveSongs} from the older section; '
@@ -136,6 +137,16 @@ void main() {
       final hits = catalog.search('بنت الجيران مصطفى');
       await note('search "بنت الجيران مصطفى": ${sw.elapsedMilliseconds} ms → '
           '${hits.take(5).map((s) => '${s.title}/${s.singer}#${s.id}').join(' | ')}');
+      for (final q in ['وصاف', 'لسه حبايب', 'علموك مصطفى قمر', 'نجاة الصغيرة', 'كاظم الساهر']) {
+        final sw3 = Stopwatch()..start();
+        final h = catalog.search(q);
+        await note('search "$q": ${sw3.elapsedMilliseconds} ms → '
+            '${h.take(4).map((s) => '${s.title}/${s.singer}${CatalogApi.isArchiveId(s.id) ? ' [old]' : ''}').join(' | ')}');
+      }
+      final eras = {for (final e in ['e:golden', 'e:80s', 'e:90s', 'e:00s']) e: catalog.countFor(e)};
+      await note('eras: $eras; new songs (newest first): '
+          '${catalog.newestFor('r:eg', limit: 3).map((s) => '${s.title}#${s.id}').join(', ')}');
+      await note('trending: ${catalog.songsFor('c:trending').take(5).map((s) => '${s.title}#${s.id}').join(', ')}');
       final sw2 = Stopwatch()..start();
       final hits2 = catalog.search('حبيبي');
       await note('search "حبيبي": ${sw2.elapsedMilliseconds} ms, ${hits2.length} results');
