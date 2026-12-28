@@ -80,6 +80,17 @@ jobs:
           cp tools-ffmpeg/ffmpeg.exe tools-ffmpeg/ffprobe.exe build/windows/x64/runner/Release/
           ls -la build/windows/x64/runner/Release
 
+      - name: Installer
+        if: steps.gen.outputs.need != 'true'
+        shell: pwsh
+        env:
+          MIJWIZ_VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc windows\installer\mijwiz.iss
+          Get-ChildItem build\installer | Format-Table Name, Length
+
       - name: A sound device (the runner has none)
         if: steps.gen.outputs.need != 'true'
         uses: LABSN/sound-ci-helpers@v1
