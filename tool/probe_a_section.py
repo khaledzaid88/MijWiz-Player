@@ -99,6 +99,22 @@ def song_audio(song_path):
     return res
 
 
+# 0) Health: a few requests only, with the reply headers (who answers, blocked?)
+if os.environ.get("PROBE_MODE") == "health":
+    for path in ["/", "/singer/158.html", "/a/singer/683.html"]:
+        url = BASE + path
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "ar,en;q=0.8"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                say(path, r.status, dict(r.headers)["Server"] if "Server" in r.headers else "", len(r.read()))
+        except urllib.error.HTTPError as e:
+            body = e.read()[:300].decode("utf-8", "replace")
+            say(path, e.code, {k: v for k, v in e.headers.items() if k.lower() in ("server", "cf-ray", "cf-mitigated", "retry-after", "x-powered-by")}, body.replace("\n", " ")[:200])
+        time.sleep(3)
+    os.makedirs("probe", exist_ok=True)
+    open("probe/report.txt", "w").write("\n".join(out))
+    sys.exit(0)
+
 # 1) Mustafa Amar in both sections ------------------------------------------
 say("== Mustafa Amar: /a/singer/683 vs /singer/158")
 a_html = fetch("/a/singer/683.html")
