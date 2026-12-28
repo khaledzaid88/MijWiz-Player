@@ -276,9 +276,10 @@ class _AppShellState extends State<AppShell> {
     final catalog = context.read<CatalogStore>();
     final api = context.read<CatalogApi>();
     if (!updater.autoCheckDue) return;
+    // The catalogue doesn't wait for an answer to the update dialog.
+    unawaited(updater.updateCatalog(catalog, api));
     final info = await updater.check();
     if (info != null && mounted) await showUpdateDialog(context, updater, info);
-    await updater.updateCatalog(catalog, api);
   }
 
   @override

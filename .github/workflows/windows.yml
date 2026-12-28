@@ -70,6 +70,18 @@ jobs:
         shell: bash
         run: echo "version=$(tr -d ' \r\n' < version.txt)" >> "$GITHUB_OUTPUT"
 
+      - name: Bundled catalogue (as in releases)
+        if: steps.gen.outputs.need != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release download catalog --pattern catalog2.json.gz --dir /tmp --clobber --repo ${{ github.repository }}; then
+            mv /tmp/catalog2.json.gz assets/catalog.json.gz
+          else
+            gh release download catalog --pattern catalog.json.gz --dir assets --clobber --repo ${{ github.repository }} || true
+          fi
+
       - name: Build
         if: steps.gen.outputs.need != 'true'
         shell: bash
