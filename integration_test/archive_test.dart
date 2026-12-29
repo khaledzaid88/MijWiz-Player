@@ -132,6 +132,19 @@ void main() {
       Navigator.of(ctx).pop();
       await wait(800);
 
+      // Album pages show the album's singer (not the site menu's "حزينه").
+      try {
+        final year = await api.albumsOfYear(2026);
+        for (final a in year.take(5)) {
+          final d = await api.album(a.id, refresh: true);
+          await note('album 2026 «${d.album.title}» → singer «${d.singerName}» (${d.singerId})');
+        }
+        final old = await api.album('${CatalogApi.archiveOffset + 175}');
+        await note('album 1992 «${old.album.title}» → singer «${old.singerName}» (${old.singerId})');
+      } catch (e) {
+        await note('album singer check failed: $e');
+      }
+
       // Search: an older-section song by title, and how long it takes.
       final sw = Stopwatch()..start();
       final hits = catalog.search('بنت الجيران مصطفى');

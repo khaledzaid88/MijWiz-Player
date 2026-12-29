@@ -239,6 +239,16 @@ class CatalogApi {
 
   // ---------------------------------------------------------------- parsing helpers
 
+  /// The first singer link that's a real singer, not one of the site menu's
+  /// collections (حزينه، منوعات، مهرجانات…).
+  static Element? _realSingerLink(Document doc, String path) {
+    for (final a in doc.querySelectorAll('a[href*="$path"]')) {
+      final name = _stripPrefix(_clean(a.text));
+      if (name.isNotEmpty && !isPseudoSingerName(name)) return a;
+    }
+    return null;
+  }
+
   static String? _idFrom(String? href, String kind) {
     if (href == null) return null;
     final m = RegExp('(/a)?/$kind/(\\d+)\\.html').firstMatch(href);
@@ -651,9 +661,11 @@ class CatalogApi {
     if (year != null && title.endsWith(year)) title = title.substring(0, title.length - year.length).trim();
     // The older section's pages also link the site menu's "singers" (sad songs…):
     // its own singer links are the /a/ ones.
+    // The site's menu also links its collections as "singers" (حزينه، منوعات…),
+    // sometimes before the album's own singer: those are skipped.
     final singerLink = doc.querySelector('h1 a[href*="/singer/"]') ??
-        (isArchiveId(id) ? doc.querySelector('a[href*="/a/singer/"]') : null) ??
-        doc.querySelector('a[href*="/singer/"]');
+        (isArchiveId(id) ? _realSingerLink(doc, '/a/singer/') : null) ??
+        _realSingerLink(doc, '/singer/');
     final singerName = singerLink == null ? null : _stripPrefix(_clean(singerLink.text));
     final singerId = _idFrom(singerLink?.attributes['href'], 'singer');
     final image = cleanImage(_absolute(_meta(doc, 'og:image')), ownerId: singerId);
@@ -728,7 +740,7 @@ class CatalogApi {
         singerLink = a;
         break;
       }
-      singerLink ??= a;
+      if (!isPseudoSingerName(_stripPrefix(_clean(a.text)))) singerLink ??= a;
     }
     final albumName = _meta(doc, 'og:audio:album');
     final rawTitle = _meta(doc, 'og:audio:title');
