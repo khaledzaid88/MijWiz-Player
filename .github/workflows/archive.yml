@@ -8,9 +8,8 @@ on:
   workflow_dispatch:
   push:
     branches: [release-2.0]
+    # Starts only when this file changes (on purpose, after checking the pages).
     paths:
-      - 'tool/build_archive.py'
-      - '.github/workflows/archive.yml'
       - 'tool/archive_go.txt'
 
 permissions:
@@ -36,7 +35,11 @@ jobs:
         run: |
           gh release view archive -R ${{ github.repository }} >/dev/null 2>&1 || \
             gh release create archive -R ${{ github.repository }} --prerelease --title "Archive section data" --notes "Data for the catalogue (not an app release)." --target main
-          gh release download archive -p archive-state.json.gz -R ${{ github.repository }} || true
+          SEC=$(tr -d ' \r\n' < tool/archive_section.txt 2>/dev/null || echo a)
+          echo "ARCHIVE_SECTION=$SEC" >> "$GITHUB_ENV"
+          if [ "$SEC" = a ]; then ST=archive-state.json.gz; else ST=archive-$SEC-state.json.gz; fi
+          gh release download archive -p "$ST" -R ${{ github.repository }} || true
+          gh release download archive -p 'archive*.json.gz' -R ${{ github.repository }} --clobber || true
           gh release download catalog -p catalog.json.gz -R ${{ github.repository }} || true
       - name: Read
         env:
@@ -48,17 +51,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la archive*.json.gz || true
-          [ -f archive-state.json.gz ] && gh release upload archive archive-state.json.gz --clobber -R ${{ github.repository }}
-          [ -f archive.json.gz ] && gh release upload archive archive.json.gz --clobber -R ${{ github.repository }}
+          if [ "$ARCHIVE_SECTION" = a ]; then
+            [ -f archive-state.json.gz ] && gh release upload archive archive-state.json.gz --clobber -R ${{ github.repository }}
+            [ -f archive.json.gz ] && gh release upload archive archive.json.gz --clobber -R ${{ github.repository }}
+          else
+            [ -f archive-$ARCHIVE_SECTION-state.json.gz ] && gh release upload archive archive-$ARCHIVE_SECTION-state.json.gz --clobber -R ${{ github.repository }}
+            [ -f archive-$ARCHIVE_SECTION.json.gz ] && gh release upload archive archive-$ARCHIVE_SECTION.json.gz --clobber -R ${{ github.repository }}
+          fi
           true
-      - name: Merged catalogue (catalog2, read by MijWiz 3.1+ only)
+      - name: Merged catalogues
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # catalog2: + the older section (MijWiz 3.1); catalog3: + the /n/ section too (3.2+).
           if [ -f archive.json.gz ] && [ -f catalog.json.gz ]; then
-            python tool/merge_archive.py catalog.json.gz archive.json.gz catalog2.json.gz
+            python tool/merge_archive.py catalog.json.gz catalog2.json.gz a=archive.json.gz
             gh release upload catalog catalog2.json.gz --clobber -R ${{ github.repository }}
+            if [ -f archive-n.json.gz ]; then
+              python tool/merge_archive.py catalog.json.gz catalog3.json.gz a=archive.json.gz n=archive-n.json.gz
+              gh release upload catalog catalog3.json.gz --clobber -R ${{ github.repository }}
+            fi
           fi
 
   part2:
@@ -78,7 +91,11 @@ jobs:
         run: |
           gh release view archive -R ${{ github.repository }} >/dev/null 2>&1 || \
             gh release create archive -R ${{ github.repository }} --prerelease --title "Archive section data" --notes "Data for the catalogue (not an app release)." --target main
-          gh release download archive -p archive-state.json.gz -R ${{ github.repository }} || true
+          SEC=$(tr -d ' \r\n' < tool/archive_section.txt 2>/dev/null || echo a)
+          echo "ARCHIVE_SECTION=$SEC" >> "$GITHUB_ENV"
+          if [ "$SEC" = a ]; then ST=archive-state.json.gz; else ST=archive-$SEC-state.json.gz; fi
+          gh release download archive -p "$ST" -R ${{ github.repository }} || true
+          gh release download archive -p 'archive*.json.gz' -R ${{ github.repository }} --clobber || true
           gh release download catalog -p catalog.json.gz -R ${{ github.repository }} || true
       - name: Read
         env:
@@ -90,17 +107,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la archive*.json.gz || true
-          [ -f archive-state.json.gz ] && gh release upload archive archive-state.json.gz --clobber -R ${{ github.repository }}
-          [ -f archive.json.gz ] && gh release upload archive archive.json.gz --clobber -R ${{ github.repository }}
+          if [ "$ARCHIVE_SECTION" = a ]; then
+            [ -f archive-state.json.gz ] && gh release upload archive archive-state.json.gz --clobber -R ${{ github.repository }}
+            [ -f archive.json.gz ] && gh release upload archive archive.json.gz --clobber -R ${{ github.repository }}
+          else
+            [ -f archive-$ARCHIVE_SECTION-state.json.gz ] && gh release upload archive archive-$ARCHIVE_SECTION-state.json.gz --clobber -R ${{ github.repository }}
+            [ -f archive-$ARCHIVE_SECTION.json.gz ] && gh release upload archive archive-$ARCHIVE_SECTION.json.gz --clobber -R ${{ github.repository }}
+          fi
           true
-      - name: Merged catalogue (catalog2, read by MijWiz 3.1+ only)
+      - name: Merged catalogues
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # catalog2: + the older section (MijWiz 3.1); catalog3: + the /n/ section too (3.2+).
           if [ -f archive.json.gz ] && [ -f catalog.json.gz ]; then
-            python tool/merge_archive.py catalog.json.gz archive.json.gz catalog2.json.gz
+            python tool/merge_archive.py catalog.json.gz catalog2.json.gz a=archive.json.gz
             gh release upload catalog catalog2.json.gz --clobber -R ${{ github.repository }}
+            if [ -f archive-n.json.gz ]; then
+              python tool/merge_archive.py catalog.json.gz catalog3.json.gz a=archive.json.gz n=archive-n.json.gz
+              gh release upload catalog catalog3.json.gz --clobber -R ${{ github.repository }}
+            fi
           fi
 
   part3:
@@ -120,7 +147,11 @@ jobs:
         run: |
           gh release view archive -R ${{ github.repository }} >/dev/null 2>&1 || \
             gh release create archive -R ${{ github.repository }} --prerelease --title "Archive section data" --notes "Data for the catalogue (not an app release)." --target main
-          gh release download archive -p archive-state.json.gz -R ${{ github.repository }} || true
+          SEC=$(tr -d ' \r\n' < tool/archive_section.txt 2>/dev/null || echo a)
+          echo "ARCHIVE_SECTION=$SEC" >> "$GITHUB_ENV"
+          if [ "$SEC" = a ]; then ST=archive-state.json.gz; else ST=archive-$SEC-state.json.gz; fi
+          gh release download archive -p "$ST" -R ${{ github.repository }} || true
+          gh release download archive -p 'archive*.json.gz' -R ${{ github.repository }} --clobber || true
           gh release download catalog -p catalog.json.gz -R ${{ github.repository }} || true
       - name: Read
         env:
@@ -132,15 +163,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la archive*.json.gz || true
-          [ -f archive-state.json.gz ] && gh release upload archive archive-state.json.gz --clobber -R ${{ github.repository }}
-          [ -f archive.json.gz ] && gh release upload archive archive.json.gz --clobber -R ${{ github.repository }}
+          if [ "$ARCHIVE_SECTION" = a ]; then
+            [ -f archive-state.json.gz ] && gh release upload archive archive-state.json.gz --clobber -R ${{ github.repository }}
+            [ -f archive.json.gz ] && gh release upload archive archive.json.gz --clobber -R ${{ github.repository }}
+          else
+            [ -f archive-$ARCHIVE_SECTION-state.json.gz ] && gh release upload archive archive-$ARCHIVE_SECTION-state.json.gz --clobber -R ${{ github.repository }}
+            [ -f archive-$ARCHIVE_SECTION.json.gz ] && gh release upload archive archive-$ARCHIVE_SECTION.json.gz --clobber -R ${{ github.repository }}
+          fi
           true
-      - name: Merged catalogue (catalog2, read by MijWiz 3.1+ only)
+      - name: Merged catalogues
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # catalog2: + the older section (MijWiz 3.1); catalog3: + the /n/ section too (3.2+).
           if [ -f archive.json.gz ] && [ -f catalog.json.gz ]; then
-            python tool/merge_archive.py catalog.json.gz archive.json.gz catalog2.json.gz
+            python tool/merge_archive.py catalog.json.gz catalog2.json.gz a=archive.json.gz
             gh release upload catalog catalog2.json.gz --clobber -R ${{ github.repository }}
+            if [ -f archive-n.json.gz ]; then
+              python tool/merge_archive.py catalog.json.gz catalog3.json.gz a=archive.json.gz n=archive-n.json.gz
+              gh release upload catalog catalog3.json.gz --clobber -R ${{ github.repository }}
+            fi
           fi

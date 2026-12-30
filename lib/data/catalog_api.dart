@@ -251,27 +251,46 @@ class CatalogApi {
 
   static String? _idFrom(String? href, String kind) {
     if (href == null) return null;
-    final m = RegExp('(/a)?/$kind/(\\d+)\\.html').firstMatch(href);
+    final m = RegExp('(?:/([an]))?/$kind/(\\d+)\\.html').firstMatch(href);
     if (m == null) return null;
-    // The site's older section (/a/…) numbers its pages separately: its ids
-    // get [archiveOffset] added so they never clash with the main section's.
-    return m.group(1) != null ? '${archiveOffset + int.parse(m.group(2)!)}' : m.group(2);
+    // The site's other sections (/a/… the older archive, /n/…) number their
+    // pages separately: their ids get an offset so they never clash.
+    final sec = m.group(1);
+    return sec == null ? m.group(2) : '${sectionOffsets[sec]! + int.parse(m.group(2)!)}';
   }
 
-  /// Ids from the site's older section (/a/…) start here (see [_idFrom]).
+  /// Ids from the site's other sections start here (see [_idFrom]).
   static const int archiveOffset = 1000000;
+  static const Map<String, int> sectionOffsets = {'a': 1000000, 'n': 2000000};
 
+  /// From one of the site's other sections (not the main one).
   static bool isArchiveId(String? id) => (int.tryParse(id ?? '') ?? 0) >= archiveOffset;
 
   /// The site page for a song, album or singer: "/song/12.html", or
-  /// "/a/song/3012.html" for the older section.
+  /// "/a/song/3012.html", "/n/song/20169.html" for the other sections.
   static String pagePath(String kind, String id) {
     final n = int.tryParse(id) ?? 0;
-    return n >= archiveOffset ? '/a/$kind/${n - archiveOffset}.html' : '/$kind/$id.html';
+    if (n >= sectionOffsets['n']!) return '/n/$kind/${n - sectionOffsets['n']!}.html';
+    if (n >= archiveOffset) return '/a/$kind/${n - archiveOffset}.html';
+    return '/$kind/$id.html';
   }
 
-  /// A singer in both sections: main id ↔ older section's id (from the catalogue).
-  static final Map<String, String> singerTwins = {};
+  /// A singer with pages in several sections (from the catalogue):
+  /// the id MijWiz uses → the other ids, and each other id → that one.
+  static final Map<String, List<String>> singerOthers = {};
+  static final Map<String, String> singerPrimary = {};
+
+  static void setSingerGroups(Map<String, List<String>> groups) {
+    singerOthers
+      ..clear()
+      ..addAll(groups);
+    singerPrimary.clear();
+    for (final e in groups.entries) {
+      for (final o in e.value) {
+        singerPrimary[o] = e.key;
+      }
+    }
+  }
 
   static String _clean(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
 
@@ -591,49 +610,50 @@ class CatalogApi {
   }
 
   Future<SingerDetails> singer(String id, {bool refresh = false}) async {
-    // A singer with a page in both sections: both pages, as one singer.
-    if (isArchiveId(id) && singerTwins[id] != null && !isArchiveId(singerTwins[id])) id = singerTwins[id]!;
-    final twin = singerTwins[id];
-    if (twin != null && twin != id) {
-      final main = await _singerPage(id, refresh: refresh);
-      SingerDetails? old;
+    // A singer with pages in several sections: all of them, as one singer.
+    id = singerPrimary[id] ?? id;
+    final others = singerOthers[id] ?? const <String>[];
+    var details = await _singerPage(id, refresh: refresh);
+    for (final other in others) {
       try {
-        old = await _singerPage(twin, refresh: refresh);
+        details = _mergeSinger(details, await _singerPage(other, refresh: refresh), id);
       } catch (_) {}
-      if (old == null) return main;
-      final seen = {for (final s in main.songs) normalizeArabic(s.title.split(' - ').first)};
-      final songs = [
-        ...main.songs,
-        for (final s in old.songs)
-          if (seen.add(normalizeArabic(s.title.split(' - ').first)))
-            Song(
-              id: s.id,
-              title: s.title,
-              singer: main.singer.name,
-              singerId: id,
-              album: s.album,
-              image: s.image,
-              durationSec: s.durationSec,
-              listens: s.listens,
-              audioUrl: s.audioUrl,
-            ),
-      ];
-      // An album in both sections shows once (the main section's).
-      final haveAlbums = {for (final a in main.albums) normalizeArabic(a.title)};
-      final albums = [
-        ...main.albums,
-        for (final a in old.albums)
-          if (haveAlbums.add(normalizeArabic(a.title))) a,
-      ]..sort((a, b) => (int.tryParse(b.year ?? '') ?? 0).compareTo(int.tryParse(a.year ?? '') ?? 0));
-      return SingerDetails(
-        singer: main.singer.image == null && old.singer.image != null
-            ? Singer(id: id, name: main.singer.name, image: old.singer.image)
-            : main.singer,
-        songs: songs,
-        albums: albums,
-      );
     }
-    return _singerPage(id, refresh: refresh);
+    return details;
+  }
+
+  /// [more] added to [main]: songs and albums it already has show once.
+  SingerDetails _mergeSinger(SingerDetails main, SingerDetails more, String id) {
+    final seen = {for (final s in main.songs) normalizeArabic(s.title.split(' - ').first)};
+    final songs = [
+      ...main.songs,
+      for (final s in more.songs)
+        if (seen.add(normalizeArabic(s.title.split(' - ').first)))
+          Song(
+            id: s.id,
+            title: s.title,
+            singer: main.singer.name,
+            singerId: id,
+            album: s.album,
+            image: s.image,
+            durationSec: s.durationSec,
+            listens: s.listens,
+            audioUrl: s.audioUrl,
+          ),
+    ];
+    final haveAlbums = {for (final a in main.albums) normalizeArabic(a.title)};
+    final albums = [
+      ...main.albums,
+      for (final a in more.albums)
+        if (haveAlbums.add(normalizeArabic(a.title))) a,
+    ]..sort((a, b) => (int.tryParse(b.year ?? '') ?? 0).compareTo(int.tryParse(a.year ?? '') ?? 0));
+    return SingerDetails(
+      singer: main.singer.image == null && more.singer.image != null
+          ? Singer(id: id, name: main.singer.name, image: more.singer.image)
+          : main.singer,
+      songs: songs,
+      albums: albums,
+    );
   }
 
   Future<SingerDetails> _singerPage(String id, {bool refresh = false}) async {
@@ -664,7 +684,7 @@ class CatalogApi {
     // The site's menu also links its collections as "singers" (حزينه، منوعات…),
     // sometimes before the album's own singer: those are skipped.
     final singerLink = doc.querySelector('h1 a[href*="/singer/"]') ??
-        (isArchiveId(id) ? _realSingerLink(doc, '/a/singer/') : null) ??
+        (isArchiveId(id) ? _realSingerLink(doc, pagePath('singer', id).startsWith('/n/') ? '/n/singer/' : '/a/singer/') : null) ??
         _realSingerLink(doc, '/singer/');
     final singerName = singerLink == null ? null : _stripPrefix(_clean(singerLink.text));
     final singerId = _idFrom(singerLink?.attributes['href'], 'singer');

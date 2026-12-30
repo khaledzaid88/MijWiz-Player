@@ -36,7 +36,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release download archive -p archive.json.gz -R ${{ github.repository }}; then
-            python tool/merge_archive.py catalog.json.gz archive.json.gz catalog2.json.gz
+            python tool/merge_archive.py catalog.json.gz catalog2.json.gz a=archive.json.gz
+            if gh release download archive -p archive-n.json.gz -R ${{ github.repository }}; then
+              python tool/merge_archive.py catalog.json.gz catalog3.json.gz a=archive.json.gz n=archive-n.json.gz
+            fi
           else
             echo "No archive yet"
           fi
@@ -55,6 +58,7 @@ jobs:
           files: |
             catalog.json.gz
             catalog2.json.gz
+            catalog3.json.gz
 
       - uses: actions/upload-artifact@v4
         with:

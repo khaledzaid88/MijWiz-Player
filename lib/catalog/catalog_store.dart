@@ -77,8 +77,8 @@ class _CatalogData {
   final String generated;
   final List<String> menuAlbums;
 
-  /// Main-section singer id → the same singer's id in the older section.
-  final Map<String, String> twins;
+  /// A singer's id → the same singer's ids in the site's other sections.
+  final Map<String, List<String>> twins;
 }
 
 /// MijWiz's own catalogue: every song with its region, style, mood and era.
@@ -183,10 +183,7 @@ class CatalogStore extends ChangeNotifier {
     _searchNorm = data.searchNorm;
     _searchSkel = data.searchSkel;
     _trendingThreshold = data.trendingThreshold;
-    CatalogApi.singerTwins
-      ..clear()
-      ..addAll(data.twins)
-      ..addAll({for (final e in data.twins.entries) e.value: e.key});
+    CatalogApi.setSingerGroups(data.twins);
     menuAlbumIds = data.menuAlbums.toSet();
     singers
       ..clear()
@@ -818,7 +815,7 @@ const int _liveFromId = 10000;
 /// after every song of the main section.
 int _recency(String id) {
   final n = int.tryParse(id) ?? 0;
-  return n >= CatalogApi.archiveOffset ? n - 2 * CatalogApi.archiveOffset : n;
+  return n >= CatalogApi.archiveOffset ? n - 10 * CatalogApi.archiveOffset : n;
 }
 
 /// What the older section's categories ("a<id>") say about a singer.
@@ -828,6 +825,12 @@ const Map<String, List<String>> _archiveCatTags = {
   'a14': ['r:gulf'], 'a15': ['r:lev'], 'a16': ['r:mag'], 'a17': ['r:mag'], 'a18': ['r:intl'], 'a20': ['r:gulf'],
   'a21': ['r:gulf'], 'a22': ['r:mag'], 'a23': ['s:rap'], 'a25': ['r:intl'], 'a26': ['s:sheilat', 'r:gulf'],
   'a28': ['s:nasheed'], 'a29': ['s:tv'], 'a30': ['r:gulf'], 'a31': ['r:intl'], 'a32': ['r:intl'], 'a34': ['r:mag'],
+  // The /n/ section's categories.
+  'n1': ['r:gulf'], 'n3': ['r:gulf'], 'n4': ['s:shaabi', 'r:eg'], 'n5': ['r:gulf'], 'n7': ['e:golden'],
+  'n9': ['r:lev'], 'n10': ['r:lev'], 'n11': ['r:lev'], 'n12': ['r:lev'], 'n13': ['r:eg'], 'n15': ['r:mag'],
+  'n16': ['r:mag'], 'n17': ['r:mag'], 'n18': ['r:mag'], 'n22': ['r:gulf'], 'n24': ['r:gulf'], 'n28': ['r:iq'],
+  'n29': ['r:ye'], 'n30': ['r:sd'], 'n31': ['r:gulf'], 'n32': ['s:sheilat', 'r:gulf'], 'n33': ['r:intl'],
+  'n34': ['r:gulf'],
 };
 
 /// Rough release year of a song uploaded after the site's back catalogue,
@@ -884,7 +887,7 @@ _CatalogData _buildCatalog(Uint8List gz, String curatedData, String overridesJso
 
   // Singers.
   final singerRows = (json['singers'] as List? ?? const []);
-  final twins = <String, String>{};
+  final twins = <String, List<String>>{};
   final singers = <Singer>[];
   final singerCats = <String, List<String>>{};
   for (final r in singerRows) {
@@ -897,8 +900,12 @@ _CatalogData _buildCatalog(Uint8List gz, String curatedData, String overridesJso
       image: CatalogApi.displayImage(image),
     ));
     singerCats[id] = List<String>.from((row[2] as List).map((e) => e.toString()));
-    // A singer with pages in both sections of the site.
-    if (row.length > 4 && row[4] != null) twins[id] = row[4].toString();
+    // A singer with pages in several sections of the site (row[4]: /a/, row[5]: /n/).
+    final others = [
+      for (final i in [4, 5])
+        if (row.length > i && row[i] != null && row[i].toString() != id) row[i].toString()
+    ];
+    if (others.isNotEmpty) twins[id] = others;
   }
   final singerById = {for (final s in singers) s.id: s};
 
@@ -983,7 +990,7 @@ _CatalogData _buildCatalog(Uint8List gz, String curatedData, String overridesJso
     }
     final allCats = singerCats[s.id] ?? const <String>[];
     final archiveTags = {for (final c in allCats) ...?_archiveCatTags[c]};
-    var cats = allCats.where((c) => !c.startsWith('a')).toList();
+    var cats = allCats.where((c) => !c.startsWith('a') && !c.startsWith('n')).toList();
     if (cats.length >= 4) cats = const <String>[]; // listed everywhere (a sidebar), not a real category
     final regions = <String>[];
     final styles = <String>[];
@@ -1005,6 +1012,11 @@ _CatalogData _buildCatalog(Uint8List gz, String curatedData, String overridesJso
         if (t.startsWith('r:') && !regions.contains(t.substring(2))) regions.add(t.substring(2));
         if (t.startsWith('s:') && !styles.contains(t.substring(2))) styles.add(t.substring(2));
       }
+    }
+    // "زمن الفن الجميل" in the /n/ section.
+    if (archiveTags.contains('e:golden') && !eras.contains('golden')) {
+      eras.add('golden');
+      if (!styles.contains('tarab')) styles.add('tarab');
     }
     if (regions.isEmpty) {
       final counts = dialectCounts[s.id] ?? const <String, int>{};

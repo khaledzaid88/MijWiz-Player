@@ -26,43 +26,40 @@ def norm(s):
     return re.sub(r"[^\w]", "", s)
 
 
-def main(cat_path="catalog.json.gz", arc_path="archive.json.gz", out_path="catalog2.json.gz"):
-    cat = json.load(gzip.open(cat_path))
-    arc = json.load(gzip.open(arc_path))
+OFFSETS = {"a": 1_000_000, "n": 2_000_000}
+TWIN_COL = {"a": 4, "n": 5}
 
-    main_by_name = {}
-    for row in cat["singers"]:
-        main_by_name.setdefault(norm(row[1]), row)
 
-    # Singers: merged by name, or new.
-    singer_map = {}  # archive singer id -> catalogue singer id
+def merge(cat, arc, sec, by_name):
+    """One section into the catalogue. by_name: normalised name -> singer row."""
+    off = OFFSETS[sec]
+    col = TWIN_COL[sec]
+    singer_map = {}
     new_singers = 0
     for sid, name, cats, img in arc["singers"]:
-        twin = main_by_name.get(norm(name))
-        acats = [f"a{c}" for c in cats]
+        twin = by_name.get(norm(name))
+        tags = [f"{sec}{c}" for c in cats]
         if twin is not None:
             singer_map[sid] = twin[0]
-            while len(twin) < 4:
+            while len(twin) <= col:
                 twin.append(None)
-            if len(twin) == 4:
-                twin.append(ARCHIVE + sid)
-            twin[2] = list(twin[2]) + [c for c in acats if c not in twin[2]]
+            if twin[0] != off + sid and twin[col] is None:
+                twin[col] = off + sid
+            twin[2] = list(twin[2]) + [c for c in tags if c not in twin[2]]
             if not twin[3] and img:
                 twin[3] = img
         else:
-            singer_map[sid] = ARCHIVE + sid
-            cat["singers"].append([ARCHIVE + sid, name, acats, img])
+            row = [off + sid, name, tags, img]
+            cat["singers"].append(row)
+            by_name[norm(name)] = row
+            singer_map[sid] = off + sid
             new_singers += 1
-
-    # Albums.
     for aid, title, year, sid, img in arc["albums"]:
         if sid in singer_map:
-            cat["albums"].append([ARCHIVE + aid, title, year, singer_map[sid], img])
-
-    # Songs: skip what the singer already has in the main section.
+            cat["albums"].append([off + aid, title, year, singer_map[sid], img])
     have = {(row[2], norm(row[1].split(" - ")[0])) for row in cat["songs"]}
     added = skipped = 0
-    for sid_song, title, sid, listens, aid, year in arc["songs"]:
+    for song_id, title, sid, listens, aid, year in arc["songs"]:
         if sid not in singer_map:
             continue
         owner = singer_map[sid]
@@ -71,20 +68,38 @@ def main(cat_path="catalog.json.gz", arc_path="archive.json.gz", out_path="catal
             skipped += 1
             continue
         have.add(key)
-        row = [ARCHIVE + sid_song, title, owner, 0, listens or 0]
+        row = [off + song_id, title, owner, 0, listens or 0]
         if year:
             row.append(year)
         cat["songs"].append(row)
         added += 1
+    joined = sum(1 for v in singer_map.values() if v < off)
+    print(f"/{sec}/: {added} songs added, {skipped} already there; {joined} singers joined, {new_singers} new", flush=True)
+    return {"generated": arc.get("generated"), "songs": added, "dropped": arc.get("dropped_songs", 0)}
 
-    cat["archive"] = {"generated": arc.get("generated"), "songs": added, "dropped": arc.get("dropped_songs", 0)}
+
+def main(cat_path="catalog.json.gz", out_path="catalog2.json.gz", *archives):
+    """archives: "a=archive.json.gz", "n=archive-n.json.gz" (in that order)."""
+    cat = json.load(gzip.open(cat_path))
+    by_name = {}
+    for row in cat["singers"]:
+        by_name.setdefault(norm(row[1]), row)
+    info = {}
+    for spec in archives or ("a=archive.json.gz",):
+        sec, path = spec.split("=", 1)
+        info[sec] = merge(cat, json.load(gzip.open(path)), sec, by_name)
+    cat["archive"] = info.get("a", {})
+    cat["sections"] = info
     raw = json.dumps(cat, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     with gzip.open(out_path, "wb", compresslevel=9) as f:
         f.write(raw)
-    merged = sum(1 for v in singer_map.values() if v < ARCHIVE)
-    print(f"archive merged: {added} songs added, {skipped} already in the main section; "
-          f"{merged} singers joined, {new_singers} new; total songs {len(cat['songs'])}", flush=True)
+    print(f"total songs {len(cat['songs'])}, singers {len(cat['singers'])}", flush=True)
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    args = sys.argv[1:]
+    # Old form: catalog archive out
+    if len(args) == 3 and not any("=" in a for a in args):
+        main(args[0], args[2], f"a={args[1]}")
+    else:
+        main(*args)

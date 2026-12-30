@@ -64,10 +64,10 @@ void main() {
       await wait(3000);
       await note('catalogue after start: ${catalog.songs.length} songs, '
           '${catalog.songs.where((s) => CatalogApi.isArchiveId(s.id)).length} from the older section, '
-          'twin of 158: ${CatalogApi.singerTwins['158']}');
+          'twin of 158: ${CatalogApi.singerOthers['158']}');
       final d = await ctx.read<CatalogApi>().singer('158');
       await note('Mustafa Amar page: ${d.songs.length} songs, ${d.albums.length} albums');
-      await note(catalog.songs.length > 1000 && CatalogApi.singerTwins['158'] != null ? 'RESULT: OK' : 'RESULT: STILL OLD');
+      await note(catalog.songs.length > 1000 && CatalogApi.singerOthers['158'] != null ? 'RESULT: OK' : 'RESULT: STILL OLD');
     } catch (e, st) {
       await note('FAILED: $e\n$st');
     } finally {

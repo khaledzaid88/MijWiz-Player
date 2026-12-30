@@ -221,7 +221,9 @@ class Updater extends ChangeNotifier {
       final assets = (release['assets'] as List? ?? const []).whereType<Map>().toList();
       // catalog2: the catalogue with the site's older section merged in
       // (MijWiz 3.1+); catalog: the main section only, for older versions.
-      final asset = assets.where((a) => a['name'] == 'catalog2.json.gz').firstOrNull ??
+      // catalog3 also has the site's /n/ section (MijWiz 3.2+).
+      final asset = assets.where((a) => a['name'] == 'catalog3.json.gz').firstOrNull ??
+          assets.where((a) => a['name'] == 'catalog2.json.gz').firstOrNull ??
           assets.where((a) => a['name'] == 'catalog.json.gz').firstOrNull;
       if (asset == null) return false;
       final stamp = (asset['updated_at'] ?? '').toString();

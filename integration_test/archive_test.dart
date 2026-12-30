@@ -74,10 +74,11 @@ void main() {
       handler.errors.listen(errors.add);
       final archiveSongs = catalog.songs.where((s) => CatalogApi.isArchiveId(s.id)).length;
       await note('catalogue: ${catalog.songs.length} songs, ${archiveSongs} from the older section; '
-          'twins ${CatalogApi.singerTwins.length ~/ 2}');
+          'singers in several sections ${CatalogApi.singerOthers.length}');
       // Mustafa Amar: main 158, older section 683 (set here if the catalogue doesn't have it yet).
-      CatalogApi.singerTwins.putIfAbsent('158', () => '1000683');
-      CatalogApi.singerTwins.putIfAbsent('1000683', () => '158');
+      if (CatalogApi.singerOthers['158'] == null) {
+        CatalogApi.setSingerGroups({...CatalogApi.singerOthers, '158': ['1000683']});
+      }
 
       // Playing: links with spaces, a plain one, and a newer-style one.
       const ids = [
@@ -131,6 +132,32 @@ void main() {
       await shot('album-175');
       Navigator.of(ctx).pop();
       await wait(800);
+
+      // The /n/ section: a song (its file is on dl.nghmaty.com) and a singer page.
+      {
+        final song = Song(id: '${CatalogApi.sectionOffsets['n']! + 20169}', title: 'اتعمد الصدفة', singer: 'رامي خليل');
+        final sw = Stopwatch()..start();
+        unawaited(handler.playSongs([song]));
+        int? ok;
+        while (sw.elapsedMilliseconds < 30000) {
+          await wait(250);
+          if (handler.currentSong?.id == song.id &&
+              handler.playbackState.value.playing &&
+              handler.position > const Duration(milliseconds: 600)) {
+            ok = sw.elapsedMilliseconds;
+            break;
+          }
+        }
+        await note('/n/ «اتعمد الصدفة»: ${ok == null ? 'did NOT play' : 'playing after $ok ms'} — ${handler.currentSong?.audioUrl}');
+        await handler.pause();
+        try {
+          final d = await api.singer('${CatalogApi.sectionOffsets['n']! + 6105}');
+          await note('/n/ singer رامي خليل: ${d.singer.name}, ${d.songs.length} songs, ${d.albums.length} albums; '
+              'first ${d.songs.take(3).map((s) => '${s.title}#${s.id}').join(', ')}');
+        } catch (e) {
+          await note('/n/ singer page failed: $e');
+        }
+      }
 
       // Album pages show the album's singer (not the site menu's "حزينه").
       try {

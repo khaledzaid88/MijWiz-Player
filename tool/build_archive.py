@@ -28,9 +28,13 @@ BASE = "https://www.albumaty.com"
 UA = ("Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36")
 PAUSE = 1.2
-STATE = "archive-state.json.gz"
-OUT = "archive.json.gz"
+# Which section: "a" (the older archive) or "n" (the section with nghmaty files).
+SEC = os.environ.get("ARCHIVE_SECTION", "a")
+STATE = "archive-state.json.gz" if SEC == "a" else f"archive-{SEC}-state.json.gz"
+OUT = "archive.json.gz" if SEC == "a" else f"archive-{SEC}.json.gz"
 CATS = range(1, 36)
+# Not songs: ringtones ("نغمات و رنات") in the /n/ section.
+SKIP_CATS = {"n": {8}}.get(SEC, set())
 
 budget = float(sys.argv[1]) if len(sys.argv) > 1 else 300
 started = time.time()
@@ -98,7 +102,7 @@ def audio_ok(url):
 
 
 def num(href, kind):
-    m = re.search(rf"/a/{kind}/(\d+)", href or "")
+    m = re.search(rf"/{SEC}/{kind}/(\d+)", href or "")
     return int(m.group(1)) if m else None
 
 
@@ -123,12 +127,12 @@ def save_state(st):
 
 def phase_singers(st):
     for c in CATS:
-        if str(c) in st.get("cats_done", []):
+        if str(c) in st.get("cats_done", []) or c in SKIP_CATS:
             continue
-        html = fetch(f"/a/cat/{c}.html")
+        html = fetch(f"/{SEC}/cat/{c}.html")
         if html:
             soup = BeautifulSoup(html, "html.parser")
-            for a in soup.select('a[href*="/a/singer/"]'):
+            for a in soup.select(f'a[href*="/{SEC}/singer/"]'):
                 sid = num(a["href"], "singer")
                 if sid is None:
                     continue
@@ -163,14 +167,14 @@ def phase_pages(st):
     for n, sid in enumerate(order):
         if sid in st["pages"]:
             continue
-        html = fetch(f"/a/singer/{sid}.html")
+        html = fetch(f"/{SEC}/singer/{sid}.html")
         page = {"songs": [], "albums": [], "img": None}
         if html:
             soup = BeautifulSoup(html, "html.parser")
             h1 = soup.find("h1")
             if h1:
                 page["name"] = clean(h1.get_text(" "))
-            for a in soup.select('a[href*="/a/song/"]'):
+            for a in soup.select(f'a[href*="/{SEC}/song/"]'):
                 i = num(a["href"], "song")
                 if i is None:
                     continue
@@ -178,7 +182,7 @@ def phase_pages(st):
                 t = clean(li.get_text(" ")) if li else ""
                 m = re.search(r"إستماع:\s*([\d,]+)", t)
                 page["songs"].append([i, clean(a.get_text(" ")), int(m.group(1).replace(",", "")) if m else 0])
-            for a in soup.select('a[href*="/a/album/"]'):
+            for a in soup.select(f'a[href*="/{SEC}/album/"]'):
                 i = num(a["href"], "album")
                 if i is None or any(x[0] == i for x in page["albums"]):
                     continue
@@ -192,7 +196,7 @@ def phase_pages(st):
                 page["albums"].append([i, title, year, img.get("src") if img else None])
             for im in soup.find_all("img"):
                 src = im.get("src") or ""
-                if "/uploads/singers/" in src or "/files/singers/" in src:
+                if "/uploads/singers/" in src or "/files/singers/" in src or "/singers/" in src:
                     page["img"] = src
                     break
         st["pages"][sid] = page
@@ -210,11 +214,11 @@ def phase_albums(st):
     for n, aid in enumerate(todo):
         if aid in st["albums"]:
             continue
-        html = fetch(f"/a/album/{aid}.html")
+        html = fetch(f"/{SEC}/album/{aid}.html")
         songs = []
         if html:
             soup = BeautifulSoup(html, "html.parser")
-            for a in soup.select('a[href*="/a/song/"]'):
+            for a in soup.select(f'a[href*="/{SEC}/song/"]'):
                 i = num(a["href"], "song")
                 if i is not None and i not in songs:
                     songs.append(i)
@@ -226,7 +230,7 @@ def phase_albums(st):
 
 
 def song_audio(song_id):
-    html = fetch(f"/a/song/{song_id}.html")
+    html = fetch(f"/{SEC}/song/{song_id}.html")
     if not html:
         return None
     soup = BeautifulSoup(html, "html.parser")
@@ -295,6 +299,7 @@ def write_archive(st):
             songs.append([i, title, int(sid), listens, aid, year])
     out = {
         "v": 1,
+        "section": SEC,
         "generated": time.strftime("%Y-%m-%d"),
         "singers": singers,
         "albums": [albums[a] for a in sorted(kept_albums)],

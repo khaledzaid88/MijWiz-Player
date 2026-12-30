@@ -51,7 +51,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # The merged catalogue (with the site's older section) when there is one.
-          if gh release download catalog --pattern catalog2.json.gz --dir /tmp --clobber --repo ${{ github.repository }}; then
+          if gh release download catalog --pattern catalog3.json.gz --dir /tmp --clobber --repo ${{ github.repository }}; then
+            mv /tmp/catalog3.json.gz assets/catalog.json.gz
+          elif gh release download catalog --pattern catalog2.json.gz --dir /tmp --clobber --repo ${{ github.repository }}; then
             mv /tmp/catalog2.json.gz assets/catalog.json.gz
           else
             gh release download catalog --pattern catalog.json.gz --dir assets --clobber --repo ${{ github.repository }} || echo "No catalogue published yet"
@@ -166,7 +168,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release download catalog --pattern catalog2.json.gz --dir /tmp --clobber --repo ${{ github.repository }}; then
+          if gh release download catalog --pattern catalog3.json.gz --dir /tmp --clobber --repo ${{ github.repository }}; then
+            mv /tmp/catalog3.json.gz assets/catalog.json.gz
+          elif gh release download catalog --pattern catalog2.json.gz --dir /tmp --clobber --repo ${{ github.repository }}; then
             mv /tmp/catalog2.json.gz assets/catalog.json.gz
           else
             gh release download catalog --pattern catalog.json.gz --dir assets --clobber --repo ${{ github.repository }} || true
