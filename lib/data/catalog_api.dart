@@ -763,6 +763,7 @@ class CatalogApi {
       if (!isPseudoSingerName(_stripPrefix(_clean(a.text)))) singerLink ??= a;
     }
     final albumName = _meta(doc, 'og:audio:album');
+    _readAlbum(doc, song.id);
     final rawTitle = _meta(doc, 'og:audio:title');
     final resolvedSingerId = _idFrom(singerLink?.attributes['href'], 'singer') ?? song.singerId;
     final resolved = song.merge(Song(
@@ -778,6 +779,34 @@ class CatalogApi {
     _indexSongs([resolved]);
     _extractSongs(doc); // related songs feed the search index
     return resolved;
+  }
+
+  final Map<String, (String, String)> _songAlbum = {};
+
+  /// The album a song is on (its id and title), from the song's page; null
+  /// when the page names none.
+  Future<(String, String)?> albumOfSong(Song song) async {
+    if (song.id.startsWith('u:')) return null;
+    if (_songAlbum.containsKey(song.id)) return _songAlbum[song.id];
+    final body = await _getPage(pagePath('song', song.id), maxAge: const Duration(days: 60));
+    _readAlbum(html_parser.parse(body), song.id);
+    return _songAlbum[song.id];
+  }
+
+  void _readAlbum(Document doc, String songId) {
+    final raw = _meta(doc, 'og:audio:album');
+    final albumName = raw == null ? '' : _stripPrefix(raw);
+    // The album is the breadcrumb link; the menu's album links are others.
+    var link = doc.querySelector('a[itemprop="item"][href*="/album/"]');
+    if (link == null && albumName.isNotEmpty) {
+      final name = normalizeArabic(albumName.replaceFirst(RegExp(r'^ألبوم\s+'), ''));
+      link = doc
+          .querySelectorAll('a[href*="/album/"]')
+          .where((a) => name.isNotEmpty && normalizeArabic(_clean(a.text)).contains(name))
+          .firstOrNull;
+    }
+    final id = _idFrom(link?.attributes['href'], 'album');
+    if (id != null) _songAlbum[songId] = (id, albumName);
   }
 
   /// Songs the site lists as related on a song's page (used for "song radio").

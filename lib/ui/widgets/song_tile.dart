@@ -101,10 +101,26 @@ class SongTile extends StatelessWidget {
               ],
             );
           }),
-          trailing: IconButton(
-            icon: Icon(MijIcons.moreVert),
-            tooltip: 'خيارات',
-            onPressed: () => showSongActions(context, song, playlistId: playlistId),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // A small heart: like straight from the list.
+              Builder(builder: (context) {
+                final liked = context.select<LibraryStore, bool>((l) => l.isLiked(song.id));
+                return IconButton(
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 20,
+                  tooltip: liked ? 'إلغاء الإعجاب' : 'إعجاب',
+                  icon: Icon(liked ? MijIcons.favorite : MijIcons.favoriteBorder, color: liked ? t.accent : t.muted),
+                  onPressed: () => context.read<LibraryStore>().toggleLike(this.song),
+                );
+              }),
+              IconButton(
+                icon: Icon(MijIcons.moreVert),
+                tooltip: 'خيارات',
+                onPressed: () => showSongActions(context, song, playlistId: playlistId),
+              ),
+            ],
           ),
           onTap: onTap,
           onLongPress: onLongPress ?? () => showSongActions(context, song, playlistId: playlistId),

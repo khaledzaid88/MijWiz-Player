@@ -47,6 +47,7 @@ class MijIcons {
   static IconData get download => _p(Icons.download, Icons.download_rounded, Icons.download_outlined, Icons.download_sharp);
   static IconData get downloadDone => _p(Icons.download_done, Icons.download_done_rounded, Icons.download_done_outlined, Icons.download_done_sharp);
   static IconData get downloadForOffline => _p(Icons.download_for_offline, Icons.download_for_offline_rounded, Icons.download_for_offline_outlined, Icons.download_for_offline_sharp);
+  static IconData get album => _p(Icons.album, Icons.album_rounded, Icons.album_outlined, Icons.album_sharp);
   static IconData get dragIndicator => _p(Icons.drag_indicator, Icons.drag_indicator_rounded, Icons.drag_indicator_outlined, Icons.drag_indicator_sharp);
   static IconData get edit => _p(Icons.edit, Icons.edit_rounded, Icons.edit_outlined, Icons.edit_sharp);
   static IconData get equalizer => _p(Icons.equalizer, Icons.equalizer_rounded, Icons.equalizer_outlined, Icons.equalizer_sharp);

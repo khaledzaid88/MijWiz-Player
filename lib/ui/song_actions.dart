@@ -11,7 +11,9 @@ import 'screens/poster_screen.dart';
 import 'screens/video_export_screen.dart';
 import 'edit_song.dart';
 import 'nav.dart';
+import 'screens/album_screen.dart';
 import 'screens/singer_screen.dart';
+import '../data/catalog_api.dart';
 import 'tag_editor.dart';
 import 'widgets/artwork.dart';
 import 'widgets/common.dart';
@@ -176,6 +178,31 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
                       context,
                       MaterialPageRoute<void>(
                         builder: (_) => SingerScreen(singerId: song.singerId!, initialName: song.singer),
+                      ));
+                },
+              ),
+            if (!song.id.startsWith('u:'))
+              ListTile(
+                leading: Icon(MijIcons.album),
+                title: Text(song.album == null || song.album!.isEmpty ? 'الذهاب للألبوم' : 'الذهاب لـ${song.album}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                onTap: () async {
+                  final api = context.read<CatalogApi>();
+                  close();
+                  (String, String)? album;
+                  try {
+                    album = await api.albumOfSong(song);
+                  } catch (_) {}
+                  if (!context.mounted) return;
+                  if (album == null) {
+                    showMessage(context, 'ما لقيت ألبوم لهاي الأغنية');
+                    return;
+                  }
+                  if (fromPlayer) Navigator.of(context).pop();
+                  MijNav.open(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => AlbumScreen(albumId: album!.$1, initialTitle: album.$2),
                       ));
                 },
               ),
