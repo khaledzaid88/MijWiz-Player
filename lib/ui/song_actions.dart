@@ -194,7 +194,8 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
                     album = await api.albumOfSong(song);
                   } catch (_) {}
                   if (!context.mounted) return;
-                  if (album == null) {
+                  final found = album;
+                  if (found == null) {
                     showMessage(context, 'ما لقيت ألبوم لهاي الأغنية');
                     return;
                   }
@@ -202,7 +203,7 @@ Future<void> showSongActions(BuildContext context, Song song, {String? playlistI
                   MijNav.open(
                       context,
                       MaterialPageRoute<void>(
-                        builder: (_) => AlbumScreen(albumId: album!.$1, initialTitle: album.$2),
+                        builder: (_) => AlbumScreen(albumId: found.$1, initialTitle: found.$2),
                       ));
                 },
               ),
