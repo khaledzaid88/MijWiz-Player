@@ -114,6 +114,50 @@ def song_audio(song_path):
     return res
 
 
+# 0c) Sections: which path sections exist on the site (sitemaps + one-letter prefixes).
+if os.environ.get("PROBE_MODE") == "sections":
+    from collections import Counter
+    pat = re.compile(r"albumaty\.com/((?:[a-z0-9_-]+/)*?)(song|singer|album|cat)/(\d+)")
+    other = Counter()
+    for sm in ["/sitemap_%d.xml" % i for i in range(7)] + ["/rss.php", "/rssart.php"]:
+        x = fetch(sm) or ""
+        c = Counter()
+        lo, hi = {}, {}
+        for m in pat.finditer(x):
+            k = (m.group(1) or "/") + m.group(2)
+            c[k] += 1
+            v = int(m.group(3))
+            lo[k] = min(lo.get(k, v), v); hi[k] = max(hi.get(k, v), v)
+        for m in re.finditer(r"<loc>https?://[^/]+(/[^<]*)</loc>", x):
+            if not pat.search("albumaty.com" + m.group(1)):
+                other[re.sub(r"\d+", "N", m.group(1))[:60]] += 1
+        say(sm, len(x), {k: (c[k], lo[k], hi[k]) for k in c})
+    say("other sitemap paths:", other.most_common(15))
+    say("\n== one-letter sections: /X/song/1.html and /X/singer/1.html")
+    for L in "abcdefghijklmnopqrstuvwxyz":
+        res = []
+        for kind in ("song", "singer"):
+            h = fetch(f"/{L}/{kind}/1.html")
+            if h is None:
+                res.append(f"{kind}:404")
+            elif h.startswith(("HTTP", "ERR")):
+                res.append(f"{kind}:{h[:20]}")
+            else:
+                t = BeautifulSoup(h, "html.parser").find("title")
+                res.append(f"{kind}:200 «{(t.get_text(' ', strip=True) if t else '')[:50]}»")
+        say(L, " | ".join(res))
+    h = fetch("/nghmat") or ""
+    sp = BeautifulSoup(h, "html.parser")
+    pref = Counter(re.sub(r"\d+", "N", a["href"].split("albumaty.com")[-1])[:30] for a in sp.find_all("a", href=True))
+    say("/nghmat:", (sp.find("title").get_text(" ", strip=True) if sp.find("title") else None), pref.most_common(12))
+    for sec in ["/n/", "/a/"]:
+        h = fetch(sec) or ""
+        sp = BeautifulSoup(h, "html.parser")
+        say(sec, "title:", sp.find("title").get_text(" ", strip=True) if sp.find("title") else None, "len", len(h))
+    os.makedirs("probe", exist_ok=True)
+    open("probe/report.txt", "w").write("\n".join(out))
+    sys.exit(0)
+
 # 0b) Dump: raw HTML of a few pages, to write the archive reader against.
 if os.environ.get("PROBE_MODE") == "dump":
     os.makedirs("probe", exist_ok=True)
