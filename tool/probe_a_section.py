@@ -161,9 +161,29 @@ if os.environ.get("PROBE_MODE") == "sections":
 # 0b) Dump: raw HTML of a few pages, to write the archive reader against.
 if os.environ.get("PROBE_MODE") == "dump":
     os.makedirs("probe", exist_ok=True)
-    for name, path in [("singer-683", "/a/singer/683.html"), ("album-175", "/a/album/175.html"),
-                       ("song-3012", "/a/song/3012.html"), ("cat-2", "/a/cat/2.html"),
-                       ("cat-2-p2", None)]:
+    pages = [("singer-683", "/a/singer/683.html"), ("album-175", "/a/album/175.html"),
+             ("song-3012", "/a/song/3012.html"), ("cat-2", "/a/cat/2.html"), ("cat-2-p2", None)]
+    if os.environ.get("PROBE_SECTION") == "n":
+        pages = [("n-singer-6105", "/n/singer/6105.html"), ("n-song-20169", "/n/song/20169.html"),
+                 ("n-cat-11", "/n/cat/11.html"), ("n-nghmat", "/nghmat"), ("n-album", "ALBUM"), ("n-cat-11-p2", "PAGE2")]
+    for name, path in pages:
+        if path == "ALBUM":
+            sp = BeautifulSoup(open("probe/n-singer-6105.html").read(), "html.parser")
+            al = [a["href"] for a in sp.find_all("a", href=True) if "/n/album/" in a["href"]]
+            say("n album links on the singer page:", al[:5])
+            if not al:
+                sp = BeautifulSoup(open("probe/n-cat-11.html").read(), "html.parser")
+                singers = [a["href"] for a in sp.find_all("a", href=True) if "/n/singer/" in a["href"]]
+                say("n singers in cat 11:", len(singers), singers[:3])
+                continue
+            path = al[0]
+        if path == "PAGE2":
+            sp = BeautifulSoup(open("probe/n-cat-11.html").read(), "html.parser")
+            nxt = [a["href"] for a in sp.find_all("a", href=True) if re.search(r"/n/cat/11[^0-9]", a["href"] + " ") and a["href"].rstrip("/") not in ("/n/cat/11.html", BASE + "/n/cat/11.html")]
+            say("n cat 11 page links:", nxt[:10])
+            if not nxt:
+                continue
+            path = nxt[0]
         if path is None:
             soup = BeautifulSoup(open("probe/cat-2.html").read(), "html.parser")
             nxt = [a["href"] for a in soup.select('a[href*="/a/cat/2"]') if a["href"].rstrip("/") not in ("/a/cat/2.html",)]
@@ -172,6 +192,10 @@ if os.environ.get("PROBE_MODE") == "dump":
                 continue
             path = nxt[-1]
         h = fetch(path)
+        if name.startswith("n-song"):
+            sp = BeautifulSoup(h or "", "html.parser")
+            src = [t.get("src") for t in sp.find_all(["audio", "source"], src=True)]
+            say("n song audio:", src[:2], [audio_check(x) for x in src[:1]])
         open(f"probe/{name}.html", "w").write(h or "")
         say(name, path, len(h or ""))
     open("probe/report.txt", "w").write("\n".join(out))
