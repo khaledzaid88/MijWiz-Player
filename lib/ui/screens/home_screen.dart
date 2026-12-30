@@ -62,10 +62,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String _greeting() {
     final now = DateTime.now();
-    if (context.read<ThemeController>().isHoliday) {
-      if (now.month == 12 && now.day >= 20) return 'ميلاد مجيد 🎄';
-      if (now.month == 1) return 'سنة سعيدة ✨';
-    }
     final h = now.hour;
     if (h < 5) return 'سهرة سعيدة';
     if (h < 12) return 'صباح الخير';

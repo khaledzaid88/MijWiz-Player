@@ -583,7 +583,7 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
   Widget build(BuildContext context) {
     final t = context.mij;
     context.watch<LibraryStore>();
-    final themes = <MijTheme>[...mijThemes, holidayTheme];
+    final themes = <MijTheme>[...mijThemes];
     return PageScaffold(
       title: 'كاروسيل فيديوهات',
       body: Column(children: [

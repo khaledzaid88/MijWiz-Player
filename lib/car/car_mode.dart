@@ -13,6 +13,7 @@ class CarMode extends ChangeNotifier {
   String? device;
   bool autoOpen = true;
   bool showing = false;
+  DateTime? _lastOpen;
 
   final _open = StreamController<void>.broadcast();
 
@@ -31,7 +32,13 @@ class CarMode extends ChangeNotifier {
       _sub = session.devicesChangedEventStream.listen((e) {
         final name = device;
         if (name == null || !autoOpen || showing) return;
-        if (e.devicesAdded.any((d) => d.isOutput && d.name == name && _isBluetooth(d))) _open.add(null);
+        if (e.devicesAdded.any((d) => d.isOutput && d.name == name && _isBluetooth(d))) {
+          // One request per connection (music and calls arrive together).
+          final now = DateTime.now();
+          if (_lastOpen != null && now.difference(_lastOpen!) < const Duration(seconds: 10)) return;
+          _lastOpen = now;
+          _open.add(null);
+        }
       });
     } catch (_) {}
   }

@@ -619,7 +619,7 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
 
   Widget _tabLook() {
     final t = context.mij;
-    final themes = <MijTheme>[...mijThemes, holidayTheme];
+    final themes = <MijTheme>[...mijThemes];
     return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), children: [
       _label('الشكل', _look.label),
       _chips<VideoLook>(VideoLook.values, _look, (l) => l.label, (l) => _look = l),

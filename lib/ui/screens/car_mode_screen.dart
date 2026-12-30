@@ -16,10 +16,16 @@ import '../widgets/artwork.dart';
 void openCarMode(BuildContext context) {
   final car = context.read<CarMode>();
   if (car.showing) return;
-  Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
-    fullscreenDialog: true,
-    builder: (_) => const CarModeScreen(),
-  ));
+  // Marked open now, not when the screen is first drawn: the car's Bluetooth
+  // connects music and calls at once, and each asked for car mode, so it
+  // opened twice (and «خروج» needed two presses).
+  car.showing = true;
+  Navigator.of(context, rootNavigator: true)
+      .push(MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => const CarModeScreen(),
+      ))
+      .whenComplete(() => car.showing = false);
 }
 
 /// For cars without Android Auto: the phone becomes a big, simple player.

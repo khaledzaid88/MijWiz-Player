@@ -82,15 +82,21 @@ class _TileMark extends CustomPainter {
       ..color = Colors.white.withAlpha(82);
     final c = size.center(Offset.zero);
     switch (themeId) {
-      case 'holiday':
-        final path = Path();
-        for (var k = 0; k < 10; k++) {
-          final a = -math.pi / 2 + k * math.pi / 5;
-          final r = k.isEven ? 9.0 : 4.0;
-          final pt = c + Offset(r * math.cos(a), r * math.sin(a));
-          k == 0 ? path.moveTo(pt.dx, pt.dy) : path.lineTo(pt.dx, pt.dy);
+      case 'calm':
+        canvas.drawArc(Rect.fromCircle(center: c, radius: 9), -math.pi / 2, math.pi * 1.3, false, p);
+        canvas.drawArc(Rect.fromCircle(center: c + const Offset(4, -3), radius: 7), math.pi * .3, math.pi * .9, false, p);
+      case 'morning':
+        canvas.drawCircle(c, 4.5, p);
+        for (var i = 0; i < 8; i++) {
+          final a = i * math.pi / 4;
+          canvas.drawLine(c + Offset(7 * math.cos(a), 7 * math.sin(a)), c + Offset(10 * math.cos(a), 10 * math.sin(a)), p);
         }
-        canvas.drawPath(path..close(), p);
+      case 'nineties':
+        final z = Path()..moveTo(c.dx - 11, c.dy + 4);
+        for (var i = 1; i <= 4; i++) {
+          z.lineTo(c.dx - 11 + i * 5.5, c.dy + (i.isOdd ? -5 : 4));
+        }
+        canvas.drawPath(z, p);
       case 'tarab':
         canvas.drawPath(
             Path()

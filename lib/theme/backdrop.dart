@@ -22,8 +22,7 @@ class BackdropPageTransitions extends PageTransitionsBuilder {
       inner.buildTransitions(route, context, animation, secondaryAnimation, ThemeBackdrop(child: child));
 }
 
-/// The theme's background colour with its drawings behind [child]; in the
-/// holiday theme a light snow falls too.
+/// The theme's background colour with its drawings behind [child].
 class ThemeBackdrop extends StatelessWidget {
   const ThemeBackdrop({super.key, required this.child});
 
@@ -41,7 +40,6 @@ class ThemeBackdrop extends StatelessWidget {
           IgnorePointer(
             child: RepaintBoundary(child: CustomPaint(painter: MotifPainter(t))),
           ),
-          if (t.id == 'holiday' && !still) const IgnorePointer(child: RepaintBoundary(child: Snowfall())),
           // Tap ripples of list rows paint here, above the colour.
           Material(type: MaterialType.transparency, child: child),
         ],
@@ -61,7 +59,9 @@ class MotifPainter extends CustomPainter {
   final bool cover;
 
   static double opacityFor(String id) => switch (id) {
-        'holiday' => .16,
+        'calm' => .12,
+        'morning' => .16,
+        'nineties' => .16,
         'mahragan' => .09,
         'tarab' => .16,
         'oud' => .12,
@@ -87,15 +87,88 @@ class MotifPainter extends CustomPainter {
       ..strokeJoin = StrokeJoin.round
       ..color = t.accent.withValues(alpha: opacityFor(t.id));
     switch (t.id) {
-      case 'holiday':
-        for (final (x, y, k) in const [(330.0, 170.0, 1.1), (60.0, 300.0, .7), (310.0, 420.0, .8), (90.0, 520.0, 1.0), (250.0, 620.0, .6), (40.0, 90.0, .5)]) {
-          _tree(canvas, p, x, y, k);
+      case 'calm':
+        // A quiet moon, a few stars and slow water.
+        canvas.drawCircle(const Offset(300, 120), 38, p);
+        canvas.drawArc(Rect.fromCircle(center: const Offset(300, 120), radius: 54), -2.4, 1.6, false, p);
+        final dot = Paint()..color = p.color;
+        for (final (x, y, r) in const [(70.0, 70.0, 1.8), (160.0, 130.0, 1.4), (40.0, 210.0, 1.6), (210.0, 60.0, 1.2), (360.0, 230.0, 1.5), (120.0, 300.0, 1.2)]) {
+          canvas.drawCircle(Offset(x, y), r, dot);
         }
-        for (final (x, y, r) in const [(200.0, 80.0, 9.0), (150.0, 250.0, 6.0), (360.0, 300.0, 7.0), (190.0, 470.0, 8.0), (30.0, 420.0, 6.0), (350.0, 560.0, 9.0), (150.0, 610.0, 6.0)]) {
-          _flake(canvas, p, x, y, r);
+        for (var k = 0; k < 5; k++) {
+          final y = 600.0 + k * 38;
+          final path = Path()..moveTo(-10, y);
+          for (var x = -10.0; x < 410; x += 100) {
+            path.quadraticBezierTo(x + 25, y - 8, x + 50, y);
+            path.quadraticBezierTo(x + 75, y + 8, x + 100, y);
+          }
+          canvas.drawPath(path, p);
         }
-        for (final (x, y) in const [(260.0, 40.0), (120.0, 150.0), (230.0, 330.0), (20.0, 220.0), (380.0, 500.0)]) {
-          canvas.drawPath(_star(x, y, 5), p);
+      case 'morning':
+        // Sun over a soft hill, clouds and two birds.
+        const sun = Offset(90, 150);
+        canvas.drawCircle(sun, 30, p);
+        for (var i = 0; i < 12; i++) {
+          final a = i * math.pi / 6;
+          canvas.drawLine(sun + Offset(42 * math.cos(a), 42 * math.sin(a)), sun + Offset(54 * math.cos(a), 54 * math.sin(a)), p);
+        }
+        for (final (x, y, w) in const [(250.0, 110.0, 1.0), (300.0, 260.0, .8), (60.0, 360.0, .7)]) {
+          _cloud(canvas, p, x, y, w);
+        }
+        for (final (x, y) in const [(220.0, 190.0), (250.0, 205.0)]) {
+          canvas.drawPath(
+              Path()
+                ..moveTo(x - 9, y - 4)
+                ..quadraticBezierTo(x - 4, y - 7, x, y)
+                ..quadraticBezierTo(x + 4, y - 7, x + 9, y - 4),
+              p);
+        }
+        for (var k = 0; k < 3; k++) {
+          final y = 700.0 + k * 40;
+          canvas.drawPath(
+              Path()
+                ..moveTo(-10, y)
+                ..cubicTo(100, y - 60, 220, y - 60, 410, y - 10),
+              p);
+        }
+      case 'nineties':
+        // Shapes of 90s print: zigzags, triangles, squiggles and a cassette.
+        for (final (x, y) in const [(30.0, 90.0), (230.0, 300.0), (60.0, 560.0)]) {
+          final z = Path()..moveTo(x, y);
+          for (var i = 1; i <= 6; i++) {
+            z.lineTo(x + i * 14, y + (i.isOdd ? -12 : 0));
+          }
+          canvas.drawPath(z, p);
+        }
+        for (final (x, y, r) in const [(320.0, 80.0, 18.0), (90.0, 250.0, 14.0), (340.0, 470.0, 16.0), (180.0, 680.0, 12.0)]) {
+          canvas.drawPath(
+              Path()
+                ..moveTo(x, y - r)
+                ..lineTo(x + r, y + r * .8)
+                ..lineTo(x - r, y + r * .8)
+                ..close(),
+              p);
+        }
+        for (final (x, y) in const [(220.0, 140.0), (40.0, 420.0), (300.0, 640.0)]) {
+          final w = Path()..moveTo(x, y);
+          for (var i = 0; i < 4; i++) {
+            w.quadraticBezierTo(x + i * 20 + 10, y + (i.isEven ? -10 : 10), x + i * 20 + 20, y);
+          }
+          canvas.drawPath(w, p);
+        }
+        for (final (x, y, r) in const [(170.0, 40.0, 8.0), (370.0, 330.0, 6.0), (140.0, 470.0, 7.0), (30.0, 700.0, 9.0)]) {
+          canvas.drawCircle(Offset(x, y), r, p);
+        }
+        // Cassette.
+        canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(150, 380, 90, 56), const Radius.circular(6)), p);
+        canvas.drawRect(const Rect.fromLTWH(166, 392, 58, 22), p);
+        canvas.drawCircle(const Offset(180, 403), 6, p);
+        canvas.drawCircle(const Offset(210, 403), 6, p);
+        canvas.drawLine(const Offset(170, 436), const Offset(178, 424), p);
+        canvas.drawLine(const Offset(220, 436), const Offset(212, 424), p);
+        canvas.drawLine(const Offset(178, 424), const Offset(212, 424), p);
+        for (final (x, y) in const [(260.0, 40.0), (20.0, 330.0), (380.0, 600.0)]) {
+          canvas.drawPath(_star(x, y, 6), p);
         }
       case 'mahragan':
         const hs = [60.0, 120.0, 90.0, 160.0, 70.0, 140.0, 100.0, 50.0, 130.0];
@@ -194,48 +267,16 @@ class MotifPainter extends CustomPainter {
     ..quadraticBezierTo(x, y, x, y - r)
     ..close();
 
-  static void _tree(Canvas c, Paint p, double x, double y, double s) {
+  static void _cloud(Canvas c, Paint p, double x, double y, double k) {
     c.drawPath(
         Path()
-          ..moveTo(x, y - 60 * s)
-          ..lineTo(x - 20 * s, y - 28 * s)
-          ..lineTo(x - 11 * s, y - 28 * s)
-          ..lineTo(x - 28 * s, y + 2 * s)
-          ..lineTo(x - 15 * s, y + 2 * s)
-          ..lineTo(x - 36 * s, y + 34 * s)
-          ..lineTo(x + 36 * s, y + 34 * s)
-          ..lineTo(x + 15 * s, y + 2 * s)
-          ..lineTo(x + 28 * s, y + 2 * s)
-          ..lineTo(x + 11 * s, y - 28 * s)
-          ..lineTo(x + 20 * s, y - 28 * s)
+          ..moveTo(x - 40 * k, y)
+          ..quadraticBezierTo(x - 40 * k, y - 18 * k, x - 20 * k, y - 16 * k)
+          ..quadraticBezierTo(x - 10 * k, y - 34 * k, x + 8 * k, y - 22 * k)
+          ..quadraticBezierTo(x + 30 * k, y - 32 * k, x + 34 * k, y - 12 * k)
+          ..quadraticBezierTo(x + 46 * k, y - 8 * k, x + 40 * k, y)
           ..close(),
         p);
-    c.drawPath(
-        Path()
-          ..moveTo(x - 6 * s, y + 34 * s)
-          ..lineTo(x - 6 * s, y + 48 * s)
-          ..lineTo(x + 6 * s, y + 48 * s)
-          ..lineTo(x + 6 * s, y + 34 * s),
-        p);
-    c.drawPath(
-        Path()
-          ..moveTo(x - 12 * s, y - 12 * s)
-          ..relativeQuadraticBezierTo(12 * s, 8 * s, 26 * s, 2 * s),
-        p);
-    c.drawPath(
-        Path()
-          ..moveTo(x - 22 * s, y + 18 * s)
-          ..relativeQuadraticBezierTo(20 * s, 10 * s, 42 * s, 0),
-        p);
-    c.drawPath(_star(x, y - 68 * s, 7 * s), p);
-  }
-
-  static void _flake(Canvas c, Paint p, double x, double y, double r) {
-    for (var i = 0; i < 3; i++) {
-      final a = i * math.pi / 3;
-      final d = Offset(r * math.cos(a), r * math.sin(a));
-      c.drawLine(Offset(x, y) - d, Offset(x, y) + d, p);
-    }
   }
 
   static void _crescent(Canvas c, Paint p, double x, double y, double r) {
@@ -258,52 +299,4 @@ class MotifPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant MotifPainter old) => old.t.id != t.id || old.cover != cover;
-}
-
-/// A light, slow snowfall for the holiday theme.
-class Snowfall extends StatefulWidget {
-  const Snowfall({super.key});
-
-  @override
-  State<Snowfall> createState() => _SnowfallState();
-}
-
-class _SnowfallState extends State<Snowfall> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 30))..repeat();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(painter: _SnowPainter(_c, context.mij.text));
-}
-
-class _SnowPainter extends CustomPainter {
-  _SnowPainter(this.anim, this.color) : super(repaint: anim);
-
-  final Animation<double> anim;
-  final Color color;
-
-  // x (0–1), speed (falls per 30 s), phase, size
-  static final List<(double, double, double, double)> _flakes = () {
-    final r = math.Random(3);
-    return List.generate(18, (_) => (r.nextDouble(), 2.0 + r.nextInt(3), r.nextDouble(), 1.5 + r.nextDouble() * 1.5));
-  }();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()..color = color.withValues(alpha: .45);
-    for (final (x, speed, phase, r) in _flakes) {
-      final f = (anim.value * speed + phase) % 1.0;
-      final y = -10 + f * (size.height + 20);
-      final dx = math.sin((f + phase) * math.pi * 4) * 6;
-      canvas.drawCircle(Offset(x * size.width + dx, y), r, p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _SnowPainter old) => false;
 }

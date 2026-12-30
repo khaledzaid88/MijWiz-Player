@@ -182,11 +182,6 @@ class VideoScene {
     return List.generate(48, (_) => (0.45 + r.nextDouble() * 0.55, 5 + r.nextDouble() * 9, r.nextDouble() * math.pi * 2));
   }();
 
-  static final List<(double, double, double, double)> _flakes = () {
-    final r = math.Random(3);
-    return List.generate(26, (_) => (r.nextDouble(), 2.0 + r.nextInt(3), r.nextDouble(), 0.6 + r.nextDouble() * 0.8));
-  }();
-
   /// How lively bar [i] is at time [t] for loudness [level] (0–1).
   double _act(int i, double t, double level) {
     final b = _bars[i % _bars.length];
@@ -230,7 +225,6 @@ class VideoScene {
     if (!_paintBackdrop(c, size)) {
       c.drawRect(Offset.zero & size, Paint()..color = th.bg);
       MotifPainter(th, cover: true).paint(c, size);
-      if (th.id == 'holiday') _snow(c, size, t);
     }
     // Each look is laid out for a block 1080 wide; k fits it (and the name
     // under it) into this frame.
@@ -1014,17 +1008,6 @@ class VideoScene {
       c.drawRRect(
           RRect.fromRectAndRadius(Rect.fromLTWH(bx, y + 14 * k - hh * k, 8 * k, hh * k), Radius.circular(2 * k)), p);
       bx += 13 * k;
-    }
-  }
-
-  void _snow(Canvas c, Size s, double t) {
-    final p = Paint()..color = theme.text.withValues(alpha: .45);
-    final scale = s.width / 390;
-    for (final (x, speed, phase, r) in _flakes) {
-      final f = (t / 30 * speed + phase) % 1.0;
-      final y = -10 + f * (s.height + 20);
-      final dx = math.sin((f + phase) * math.pi * 4) * 6 * scale;
-      c.drawCircle(Offset(x * s.width + dx, y), r * 2 * scale, p);
     }
   }
 

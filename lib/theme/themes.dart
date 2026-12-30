@@ -143,39 +143,63 @@ const List<MijTheme> mijThemes = [
     cardRadius: 16,
     palette: [Color(0xFF6B3E6E), Color(0xFFB0603F), Color(0xFF8A4A6E), Color(0xFF4E3A7A), Color(0xFFA0524A), Color(0xFF7A5A8C), Color(0xFF5E2E4A), Color(0xFF9C6B4A), Color(0xFF3F3A6B), Color(0xFF8C4A5A), Color(0xFF6E4E7A), Color(0xFFA8704E)],
   ),
+  MijTheme(
+    id: 'calm',
+    nameAr: 'ليل هادي',
+    nameEn: 'Calm night',
+    bg: Color(0xFF121518),
+    surface: Color(0xFF1E2329),
+    accent: Color(0xFF8CC4B0),
+    onAccent: Color(0xFF0F1614),
+    text: Color(0xFFE9EDF0),
+    muted: Color(0xFF9AA5AD),
+    isDark: true,
+    iconStyle: MijIconStyle.rounded,
+    buttonRadius: 16,
+    cardRadius: 14,
+    palette: [Color(0xFF2F5D55), Color(0xFF3B4F6B), Color(0xFF5B4A6E), Color(0xFF6B5A3A), Color(0xFF3E5F3F), Color(0xFF6A3F48), Color(0xFF2E5568), Color(0xFF55603A), Color(0xFF4A4F66), Color(0xFF6B4F3A), Color(0xFF3A5A5A), Color(0xFF584366)],
+  ),
+  MijTheme(
+    id: 'morning',
+    nameAr: 'صباح هادي',
+    nameEn: 'Calm morning',
+    bg: Color(0xFFF4F2EE),
+    surface: Color(0xFFFFFFFF),
+    accent: Color(0xFF3A6774),
+    onAccent: Color(0xFFFFFFFF),
+    text: Color(0xFF1F2529),
+    muted: Color(0xFF5F676D),
+    isDark: false,
+    iconStyle: MijIconStyle.outlined,
+    buttonRadius: 12,
+    cardRadius: 12,
+    palette: [Color(0xFF3A6774), Color(0xFF7A5A3A), Color(0xFF4E6B4A), Color(0xFF6B4E6E), Color(0xFF2F5F8A), Color(0xFF8A4E4A), Color(0xFF4A6B6B), Color(0xFF6B6A3A), Color(0xFF56507A), Color(0xFF7A4A62), Color(0xFF3E6B57), Color(0xFF6B5A4E)],
+  ),
+  MijTheme(
+    id: 'nineties',
+    nameAr: 'تسعينات',
+    nameEn: 'Nineties',
+    bg: Color(0xFF1A1033),
+    surface: Color(0xFF2A1C4E),
+    accent: Color(0xFFFFD23F),
+    onAccent: Color(0xFF1A1033),
+    text: Color(0xFFFFF5FC),
+    muted: Color(0xFFB9ABDB),
+    isDark: true,
+    iconStyle: MijIconStyle.filled,
+    buttonRadius: 6,
+    cardRadius: 6,
+    palette: [Color(0xFFC2185B), Color(0xFF00727D), Color(0xFF6A1B9A), Color(0xFFAD5A00), Color(0xFF2E7D32), Color(0xFF283593), Color(0xFFAD1457), Color(0xFF00695C), Color(0xFF7B1FA2), Color(0xFFBF360C), Color(0xFF4A7A28), Color(0xFF1565C0)],
+  ),
 ];
 
-/// The holiday theme: Christmas and New Year, from 1 December to 15 January.
-const MijTheme holidayTheme = MijTheme(
-  id: 'holiday',
-  nameAr: 'الأعياد',
-  nameEn: 'Holidays',
-  bg: Color(0xFF0A2B1E),
-  surface: Color(0xFF123D2C),
-  accent: Color(0xFFF6C445),
-  onAccent: Color(0xFF0A2B1E),
-  text: Color(0xFFFFF7E8),
-  muted: Color(0xFFA9C4B4),
-  isDark: true,
-  iconStyle: MijIconStyle.rounded,
-  buttonRadius: 999,
-  cardRadius: 12,
-  palette: [Color(0xFF8E1B24), Color(0xFF1E5B3A), Color(0xFF9A6B0A), Color(0xFF6D1A36), Color(0xFF2F6B4F), Color(0xFFA0522D), Color(0xFF0F4D3A), Color(0xFFA3263A), Color(0xFF5C6B1F), Color(0xFF1B3A5C), Color(0xFF5B2A5E), Color(0xFF5A3A24)],
-);
 
-/// 1 December to 15 January.
-bool inHolidaySeason([DateTime? now]) {
-  final d = now ?? DateTime.now();
-  return d.month == 12 || (d.month == 1 && d.day <= 15);
-}
-
-/// The themes to offer now (the holiday one only in its season).
-List<MijTheme> get availableThemes => inHolidaySeason() ? [holidayTheme, ...mijThemes] : mijThemes;
+/// The themes to offer (the holiday theme was removed in 3.2).
+List<MijTheme> get availableThemes => mijThemes;
 
 class ThemeController extends ChangeNotifier {
   static const _key = 'theme_id';
   static const _kBefore = 'theme_before_holiday';
-  static const _kAutoPrefix = 'holiday_auto_';
   MijTheme _theme = mijThemes.first;
   SharedPreferences? _prefs;
 
@@ -185,26 +209,14 @@ class ThemeController extends ChangeNotifier {
     _prefs = await SharedPreferences.getInstance();
     final p = _prefs!;
     var id = p.getString(_key);
-    final now = DateTime.now();
-    if (inHolidaySeason(now)) {
-      // Once a season, switch to the holiday theme; the listener can switch back.
-      final season = now.month == 12 ? now.year : now.year - 1;
-      if (!(p.getBool('$_kAutoPrefix$season') ?? false)) {
-        await p.setBool('$_kAutoPrefix$season', true);
-        if (id != holidayTheme.id) await p.setString(_kBefore, id ?? mijThemes.first.id);
-        id = holidayTheme.id;
-        await p.setString(_key, id);
-      }
-    } else if (id == holidayTheme.id) {
-      // The season is over: back to the theme from before.
-      id = p.getString(_kBefore);
-      await p.setString(_key, id ?? mijThemes.first.id);
+    if (id == 'holiday') {
+      // The holiday theme is gone: back to the theme from before it.
+      id = p.getString(_kBefore) ?? mijThemes.first.id;
+      await p.setString(_key, id);
     }
     _theme = availableThemes.firstWhere((t) => t.id == id, orElse: () => mijThemes.first);
     MijIcons.style = _theme.iconStyle;
   }
-
-  bool get isHoliday => _theme.id == holidayTheme.id;
 
   /// After restoring a backup.
   Future<void> reload() async {

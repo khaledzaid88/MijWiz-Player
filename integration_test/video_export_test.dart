@@ -60,7 +60,7 @@ void main() {
     await out.create(recursive: true);
     final log = StringBuffer();
     final song = await _testSong(await getTemporaryDirectory());
-    final themes = <MijTheme>[...mijThemes, holidayTheme];
+    final themes = <MijTheme>[...mijThemes];
     MijTheme th(String id) => themes.firstWhere((t) => t.id == id);
     // A made-up song picture: a pink sun over a dark purple sea.
     final coverRec = ui.PictureRecorder();

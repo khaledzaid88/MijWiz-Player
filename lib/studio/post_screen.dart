@@ -329,7 +329,7 @@ class _PostScreenState extends State<PostScreen> {
     context.watch<LibraryStore>(); // names or pictures edited
     final slides = _slides;
     final painter = _painter;
-    final themes = <MijTheme>[...mijThemes, holidayTheme];
+    final themes = <MijTheme>[...mijThemes];
     final title = switch (widget.kind) {
       PostKind.songCard => 'صورة للأغنية',
       PostKind.top5 => 'أفضل 5',
