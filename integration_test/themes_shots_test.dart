@@ -110,6 +110,9 @@ void main() {
         } else {
           log.writeln('no heart on the first row');
         }
+        // The «تم تحديث» note would cover the bottom of the options.
+        ScaffoldMessenger.of(tester.element(tiles.first)).removeCurrentSnackBar();
+        await settle(600);
         await tester.tap(find.descendant(of: tiles.first, matching: find.byTooltip('خيارات')).first);
         await settle(1500);
         await shot('song-options');
@@ -119,7 +122,9 @@ void main() {
         if (albumOption.isNotEmpty) {
           final opt = find.byWidget(albumOption.first.widget);
           await tester.ensureVisible(opt);
-          await settle(600);
+          await settle(400);
+          await tester.drag(opt, const Offset(0, -200));
+          await settle(800);
           await shot('song-options-album');
           await tester.tap(opt);
           await settle(9000);
