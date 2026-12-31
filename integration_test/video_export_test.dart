@@ -84,7 +84,7 @@ void main() {
         );
 
     // Still frames: every look in every shape.
-    final ids = ['mahragan', 'holiday', 'tarab', 'andalus'];
+    final ids = ['mahragan', 'nineties', 'tarab', 'andalus', 'calm', 'morning'];
     var k = 0;
     for (final look in VideoLook.values) {
       for (final shape in VideoShape.values) {
@@ -104,7 +104,7 @@ void main() {
     log.writeln('hevc available: $hevc');
     final cases = [
       (VideoLook.vinyl, 'mahragan', VideoShape.story, VideoCodec.h264, true),
-      (VideoLook.wave, 'holiday', VideoShape.post, VideoCodec.h264, false),
+      (VideoLook.wave, 'calm', VideoShape.post, VideoCodec.h264, false),
       (VideoLook.title, 'tarab', VideoShape.square, hevc ? VideoCodec.h265 : VideoCodec.h264, true),
       (VideoLook.player, 'andalus', VideoShape.wide, VideoCodec.h264, true),
       (VideoLook.auto, 'mahragan', VideoShape.story, VideoCodec.h264, true),
