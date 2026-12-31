@@ -1,6 +1,9 @@
 [
  {
   "id": "yabous",
+  "direct": [
+   "http://stream.yaboos.fm:8000/live"
+  ],
   "name": "راديو يبوس",
   "city": "القدس",
   "freq": "87.8",

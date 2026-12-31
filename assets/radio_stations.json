@@ -7,7 +7,7 @@
    "city": "القدس",
    "freq": "87.8",
    "genre": "موسيقى ومنوعات",
-   "stream": "https://stream.yaboos.fm/live",
+   "stream": "http://stream.yaboos.fm:8000/live",
    "homepage": "https://yaboos.fm/",
    "logo": "",
    "codec": "MP3",
