@@ -1,0 +1,4 @@
+old downloaded catalogue in place (1 song)
+catalogue after start: 183003 songs, 127419 from the older section, twin of 158: [1000683, 2000012]
+Mustafa Amar page: 290 songs, 52 albums
+RESULT: OK
