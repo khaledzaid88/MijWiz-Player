@@ -321,6 +321,8 @@ ThemeData buildThemeData(MijTheme t) {
     snackBarTheme: SnackBarThemeData(
       backgroundColor: t.surface,
       contentTextStyle: TextStyle(color: t.text),
+      // The default action colour vanished on light and purple themes.
+      actionTextColor: t.accent,
       behavior: SnackBarBehavior.floating,
     ),
     inputDecorationTheme: InputDecorationTheme(
