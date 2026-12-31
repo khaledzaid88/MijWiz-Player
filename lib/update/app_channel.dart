@@ -11,6 +11,12 @@ class AppChannel {
   static const _channel = MethodChannel('mijwiz/app');
 
   /// Keeps the screen on (while a video is being made).
+  /// Opens Android's installer for a downloaded update: "ok", or
+  /// "permission" when MijWiz may not install apps yet (the settings page
+  /// for that is opened).
+  static Future<String?> installApk(String path, {bool dryRun = false}) =>
+      _channel.invokeMethod<String>('installApk', {'path': path, 'dryRun': dryRun});
+
   static Future<void> keepScreenOn(bool on) async {
     try {
       await _channel.invokeMethod<void>('keepScreenOn', on);

@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import '../catalog/catalog_store.dart';
 import '../data/catalog_api.dart';
 import 'package:http/http.dart' as http;
-import 'package:open_filex/open_filex.dart';
 
 import '../platform/desktop.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -309,8 +308,10 @@ class Updater extends ChangeNotifier {
         Future<void>.delayed(const Duration(milliseconds: 600), () => exit(0));
         return true;
       }
-      final result = await OpenFilex.open(file.path, type: 'application/vnd.android.package-archive');
-      if (result.type != ResultType.done) throw Exception(result.message);
+      final result = await AppChannel.installApk(file.path);
+      if (result == 'permission') {
+        throw Exception('اسمح لمِجوِز بتثبيت التطبيقات من صفحة الإعدادات اللي انفتحت، وبعدها اضغط «تحديث الآن» مرة ثانية.');
+      }
       return true;
     } catch (e) {
       progress = null;

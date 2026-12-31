@@ -1,6 +1,11 @@
 package com.khaledzaid.mijwiz
 
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
+import java.io.File
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -51,6 +56,31 @@ class MainActivity : AudioServiceActivity() {
                         pendingAction = null
                     }
                     "updateNotificationsEnabled" -> result.success(UpdateNotifier.enabled(this))
+                    // Opens Android's installer for a downloaded update (our own
+                    // code: the open_filex plugin wasn't reachable from the
+                    // shared playback engine).
+                    "installApk" -> {
+                        try {
+                            if (call.argument<Boolean>("dryRun") == true) {
+                                // Tests: only check that the file can be handed over.
+                                val f = File(call.argument<String>("path")!!)
+                                result.success(FileProvider.getUriForFile(this, "$packageName.updatefiles", f).toString())
+                            } else if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+                                startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                                result.success("permission")
+                            } else {
+                                val file = File(call.argument<String>("path")!!)
+                                val uri = FileProvider.getUriForFile(this, "$packageName.updatefiles", file)
+                                startActivity(Intent(Intent.ACTION_VIEW)
+                                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+                                result.success("ok")
+                            }
+                        } catch (e: Exception) {
+                            result.error("install", e.message, null)
+                        }
+                    }
                     "notify" -> {
                         MijNotify.show(
                             this,
