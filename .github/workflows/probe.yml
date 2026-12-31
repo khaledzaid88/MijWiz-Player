@@ -6,6 +6,7 @@ on:
     branches: [release-2.0]
     paths:
       - 'tool/probe_a_section.py'
+      - 'tool/radio_probe.py'
       - '.github/workflows/probe.yml'
 
 permissions:
@@ -25,10 +26,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download catalog -p catalog.json.gz -R ${{ github.repository }}
-      - run: python tool/probe_a_section.py
-        env:
-          PROBE_MODE: dump
-          PROBE_SECTION: n
+      - run: python tool/radio_probe.py
       - name: Keep the report on the ci-probe branch
         if: always()
         run: |
