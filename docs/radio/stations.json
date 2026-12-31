@@ -7,13 +7,13 @@
    "city": "القدس",
    "freq": "87.8",
    "genre": "موسيقى ومنوعات",
-   "stream": "http://stream.yaboos.fm/live",
-   "homepage": "https://yaboos.fm/",
+   "stream": "http://stream.yaboos.fm:8000/live",
+   "homepage": "",
    "logo": "",
-   "codec": "MP3",
-   "bitrate": 128,
-   "directoryName": "Yaboos FM",
-   "uuid": "8237407e-b427-46bf-bb3a-582fedacac8e"
+   "codec": "",
+   "bitrate": 0,
+   "directoryName": "راديو يبوس",
+   "uuid": "site:http://stream.yaboos.fm:8000/live"
   },
   {
    "id": "raya",
