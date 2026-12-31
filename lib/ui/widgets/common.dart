@@ -164,8 +164,15 @@ class PlayShuffleRow extends StatelessWidget {
               minimumSize: const Size(0, 44),
             ),
           ),
-          const Spacer(),
-          if (trailing != null) trailing!,
+          // On narrow phones the sort button shrinks instead of overflowing.
+          Expanded(
+            child: trailing == null
+                ? const SizedBox.shrink()
+                : Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: FittedBox(fit: BoxFit.scaleDown, child: trailing),
+                  ),
+          ),
         ],
       ),
     );

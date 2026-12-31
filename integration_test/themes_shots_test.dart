@@ -84,10 +84,9 @@ void main() {
       }
 
       // The heart and «الذهاب للألبوم», in the light theme.
+      // (the home page's newest songs)
       themes.select(mijThemes.firstWhere((t) => t.id == 'morning'));
-      nav().push(MaterialPageRoute<void>(
-          builder: (_) => const SingerScreen(singerId: '158', initialName: 'مصطفى قمر')));
-      await settle(9000);
+      await settle(2500);
       final tiles = find.byType(SongTile);
       log.writeln('song rows: ${tiles.evaluate().length}');
       if (tiles.evaluate().isNotEmpty) {
@@ -104,7 +103,7 @@ void main() {
         await settle(1500);
         await shot('song-options');
         final toAlbum = find.textContaining('الذهاب ل');
-        final albumOption = toAlbum.evaluate().where((e) => !(e.widget as Text).data!.contains('مصطفى')).toList();
+        final albumOption = toAlbum.evaluate().where((e) => !(e.widget as Text).data!.contains('حسام')).toList();
         log.writeln('go-to options: ${toAlbum.evaluate().map((e) => (e.widget as Text).data).join(' | ')}');
         if (albumOption.isNotEmpty) {
           await tester.tap(find.byWidget(albumOption.first.widget));
