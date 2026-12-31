@@ -1,0 +1,373 @@
+--------- beginning of main
+12-31 03:32:54.691 I/lowmemorykiller(  125): Using psi monitors for memory pressure detection
+12-31 03:32:54.694 I/lowmemorykiller(  125): Process polling is supported
+12-31 03:32:54.694 I/lowmemorykiller(  125): Process reaper initialized with 2 threads in the pool
+12-31 03:33:14.349 I/lowmemorykiller(  125): lmkd data connection established
+--------- beginning of system
+12-31 03:33:26.043 W/ActivityManager(  486): Unable to start service Intent { act=android.service.notification.NotificationListenerService cmp=com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener } U=0: not found
+12-31 03:33:26.043 W/ActivityManager(  486): Unable to start service Intent { act=android.service.notification.NotificationListenerService cmp=com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener } U=0: not found
+12-31 03:33:26.044 W/ActivityManager(  486): Unable to start service Intent { act=android.service.notification.NotificationListenerService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService } U=0: not found
+12-31 03:33:26.051 W/ActivityManager(  486): Unable to start service Intent { act=android.service.notification.NotificationAssistantService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationAssistantService } U=0: not found
+12-31 03:33:26.406 W/ActivityManager(  486): Too early to start/bind service in system_server: Phase=550 ComponentInfo{com.android.server.telecom/com.android.server.telecom.components.TelecomService}
+12-31 03:33:26.410 W/ActivityManager(  486): Too early to start/bind service in system_server: Phase=550 ComponentInfo{com.android.server.telecom/com.android.server.telecom.components.TelecomService}
+12-31 03:33:26.478 W/ActivityManager(  486): com.android.systemui inode == 0 (b/152760674)
+12-31 03:33:26.479 W/ActivityManager(  486): com.google.android.gms inode == 0 (b/152760674)
+12-31 03:33:26.491 W/ActivityManager(  486): com.google.android.permissioncontroller inode == 0 (b/152760674)
+12-31 03:33:26.491 W/ActivityManager(  486): com.google.android.gms inode == 0 (b/152760674)
+12-31 03:33:27.060 W/ActivityManager(  486): com.android.settings inode == 0 (b/152760674)
+12-31 03:33:27.060 W/ActivityManager(  486): com.google.android.gms inode == 0 (b/152760674)
+12-31 03:33:27.266 W/ActivityManager(  486): com.google.android.cellbroadcastservice inode == 0 (b/152760674)
+12-31 03:33:27.266 W/ActivityManager(  486): com.google.android.gms inode == 0 (b/152760674)
+12-31 03:33:27.429 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:27.430 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:27.431 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:27.431 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:27.503 W/ActivityManager(  486): com.android.bluetooth inode == 0 (b/152760674)
+12-31 03:33:27.504 W/ActivityManager(  486): com.google.android.gms inode == 0 (b/152760674)
+12-31 03:33:27.549 W/ActivityManager(  486): com.android.se inode == 0 (b/152760674)
+12-31 03:33:27.549 W/ActivityManager(  486): com.google.android.gms inode == 0 (b/152760674)
+12-31 03:33:27.630 W/ActivityManager(  486): Slow operation: 85ms so far, now at startProcess: done updating battery stats
+12-31 03:33:27.631 W/ActivityManager(  486): Slow operation: 85ms so far, now at startProcess: building log message
+12-31 03:33:27.631 W/ActivityManager(  486): Slow operation: 85ms so far, now at startProcess: starting to update pids map
+12-31 03:33:27.631 W/ActivityManager(  486): Slow operation: 85ms so far, now at startProcess: done updating pids map
+12-31 03:33:27.631 W/ActivityManager(  486): Slow operation: 83ms so far, now at startProcess: asking zygote to start proc
+12-31 03:33:27.631 W/ActivityManager(  486): com.android.providers.telephony inode == 0 (b/152760674)
+12-31 03:33:27.631 W/ActivityManager(  486): com.google.android.gms inode == 0 (b/152760674)
+12-31 03:33:27.637 W/ActivityManager(  486): Slow operation: 89ms so far, now at startProcess: returned from zygote!
+12-31 03:33:27.646 W/ActivityManager(  486): Slow operation: 98ms so far, now at startProcess: done updating battery stats
+12-31 03:33:27.646 W/ActivityManager(  486): Slow operation: 98ms so far, now at startProcess: building log message
+12-31 03:33:27.647 W/ActivityManager(  486): Slow operation: 98ms so far, now at startProcess: starting to update pids map
+12-31 03:33:27.647 W/ActivityManager(  486): Slow operation: 99ms so far, now at startProcess: done updating pids map
+12-31 03:33:27.648 W/ActivityManager(  486): com.google.android.setupwizard inode == 0 (b/152760674)
+12-31 03:33:27.648 W/ActivityManager(  486): com.google.android.gms inode == 0 (b/152760674)
+12-31 03:33:27.867 W/ActivityManager(  486): com.google.android.gsf inode == 0 (b/152760674)
+12-31 03:33:27.940 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@3792154
+12-31 03:33:27.940 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@db2f8fd
+12-31 03:33:27.940 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@dbf49f2
+12-31 03:33:27.940 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@6266843
+12-31 03:33:27.964 W/ActivityManager(  486): com.google.android.apps.nexuslauncher inode == 0 (b/152760674)
+12-31 03:33:27.964 W/ActivityManager(  486): com.google.android.gms inode == 0 (b/152760674)
+12-31 03:33:27.984 W/ActivityManager(  486): com.android.settings inode == 0 (b/152760674)
+12-31 03:33:27.984 W/ActivityManager(  486): com.google.android.gms inode == 0 (b/152760674)
+12-31 03:33:27.986 W/ActivityManager(  486): Unable to start service Intent { act=android.service.notification.NotificationListenerService cmp=com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener } U=0: not found
+12-31 03:33:27.986 W/ActivityManager(  486): Unable to start service Intent { act=android.service.notification.NotificationListenerService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService } U=0: not found
+12-31 03:33:27.986 W/ActivityManager(  486): Unable to start service Intent { act=android.service.notification.NotificationAssistantService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationAssistantService } U=0: not found
+12-31 03:33:28.323 W/ActivityManager(  486): com.android.bluetooth inode == 0 (b/152760674)
+12-31 03:33:28.323 W/ActivityManager(  486): com.google.android.gms inode == 0 (b/152760674)
+12-31 03:33:28.610 W/ActivityManager(  486): Unable to start service Intent { act=android.service.contentcapture.ContentCaptureService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiContentCaptureService } U=0: not found
+12-31 03:33:28.611 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@f8291e
+12-31 03:33:28.611 W/ActivityManager(  486): Unable to start service Intent { act=android.service.contentcapture.ContentCaptureService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiContentCaptureService } U=0: not found
+12-31 03:33:28.613 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@df9b92a
+12-31 03:33:28.656 W/ActivityManager(  486): Unable to start service Intent { act=android.service.systemcaptions.SystemCaptionsManagerService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.captions.SystemCaptionsManagerService } U=0: not found
+12-31 03:33:28.726 E/ActivityManager(  486): Sending non-protected broadcast com.android.systemui.STARTED from system 765:com.android.systemui/u0a157 pkg com.android.systemui
+12-31 03:33:28.726 E/ActivityManager(  486): java.lang.Throwable
+12-31 03:33:28.726 E/ActivityManager(  486): 	at com.android.server.am.ActivityManagerService.checkBroadcastFromSystem(ActivityManagerService.java:13644)
+12-31 03:33:28.726 E/ActivityManager(  486): 	at com.android.server.am.ActivityManagerService.broadcastIntentLocked(ActivityManagerService.java:14366)
+12-31 03:33:28.726 E/ActivityManager(  486): 	at com.android.server.am.ActivityManagerService.broadcastIntentLocked(ActivityManagerService.java:13662)
+12-31 03:33:28.726 E/ActivityManager(  486): 	at com.android.server.am.ActivityManagerService.broadcastIntentWithFeature(ActivityManagerService.java:14540)
+12-31 03:33:28.726 E/ActivityManager(  486): 	at android.app.IActivityManager$Stub.onTransact(IActivityManager.java:2296)
+12-31 03:33:28.726 E/ActivityManager(  486): 	at com.android.server.am.ActivityManagerService.onTransact(ActivityManagerService.java:2628)
+12-31 03:33:28.726 E/ActivityManager(  486): 	at android.os.Binder.execTransactInternal(Binder.java:1280)
+12-31 03:33:28.726 E/ActivityManager(  486): 	at android.os.Binder.execTransact(Binder.java:1244)
+12-31 03:33:28.958 W/ActivityManager(  486): com.google.android.gsf inode == 0 (b/152760674)
+12-31 03:33:29.281 W/ActivityManager(  486): Unable to start service Intent { act=com.google.android.chimera.BoundService.START dat=chimera-action: cmp=com.google.android.gms/.chimera.PersistentBoundBrokerService } U=0: not found
+12-31 03:33:29.282 W/ActivityManager(  486): Unbind failed: could not find connection for android.os.BinderProxy@4b85dc1
+12-31 03:33:29.650 W/ActivityManager(  486): com.google.android.cellbroadcastreceiver inode == 0 (b/152760674)
+12-31 03:33:29.650 W/ActivityManager(  486): com.google.android.gms inode == 0 (b/152760674)
+12-31 03:33:29.756 W/ActivityManager(  486): com.android.cellbroadcastreceiver inode == 0 (b/152760674)
+12-31 03:33:29.756 W/ActivityManager(  486): com.google.android.gms inode == 0 (b/152760674)
+12-31 03:33:30.619 W/ActivityManager(  486): com.google.android.dialer inode == 0 (b/152760674)
+12-31 03:33:30.619 W/ActivityManager(  486): com.google.android.gms inode == 0 (b/152760674)
+12-31 03:33:30.697 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:30.697 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@50ff131
+12-31 03:33:30.698 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:30.698 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@17f7d97
+12-31 03:33:30.699 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:30.699 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@91dd7a2
+12-31 03:33:30.701 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:30.701 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@14e888f
+12-31 03:33:31.131 W/ActivityManager(  486): Unable to start service Intent { cmp=com.google.android.dialer/com.google.apps.tiktok.concurrent.AndroidFuturesService (has extras) } U=0: not found
+12-31 03:33:31.160 W/ActivityManager(  486): Unable to start service Intent { act=com.google.android.gms.phenotype.service.START pkg=com.google.android.gms } U=0: not found
+12-31 03:33:31.161 W/ActivityManager(  486): Unbind failed: could not find connection for android.os.BinderProxy@ca2e22a
+12-31 03:33:31.192 W/ActivityManager(  486): Unable to start service Intent { cmp=com.google.android.dialer/com.google.apps.tiktok.concurrent.AndroidFuturesService (has extras) } U=0: not found
+12-31 03:33:31.229 W/ActivityManager(  486): Unable to start service Intent { cmp=com.google.android.dialer/com.google.apps.tiktok.concurrent.AndroidFuturesService (has extras) } U=0: not found
+12-31 03:33:31.315 W/ActivityManager(  486): Unable to start service Intent { cmp=com.google.android.dialer/com.google.apps.tiktok.concurrent.AndroidFuturesService (has extras) } U=0: not found
+12-31 03:33:31.324 W/ActivityManager(  486): Unable to start service Intent { act=com.google.android.chimera.BoundService.START dat=chimera-action: cmp=com.google.android.gms/.chimera.PersistentBoundBrokerService } U=0: not found
+12-31 03:33:31.325 W/ActivityManager(  486): Unbind failed: could not find connection for android.os.BinderProxy@b5a9992
+12-31 03:33:31.417 W/ActivityManager(  486): Unable to start service Intent { cmp=com.google.android.dialer/com.google.apps.tiktok.concurrent.AndroidFuturesService (has extras) } U=0: not found
+12-31 03:33:31.449 W/ActivityManager(  486): Unable to start service Intent { act=com.google.android.chimera.BoundService.START dat=chimera-action: cmp=com.google.android.gms/.chimera.PersistentApiService } U=0: not found
+12-31 03:33:31.450 W/ActivityManager(  486): Unbind failed: could not find connection for android.os.BinderProxy@4ef0a1c
+12-31 03:33:31.551 W/ActivityManager(  486): Unable to start service Intent { act=com.google.android.chimera.BoundService.START dat=chimera-action: cmp=com.google.android.gms/.chimera.PersistentBoundBrokerService } U=0: not found
+12-31 03:33:31.551 W/ActivityManager(  486): Unbind failed: could not find connection for android.os.BinderProxy@36ba987
+12-31 03:33:31.681 W/ActivityManager(  486): Unable to start service Intent { cmp=com.google.android.dialer/com.google.apps.tiktok.concurrent.AndroidFuturesService (has extras) } U=0: not found
+12-31 03:33:31.893 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:31.893 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@6077ee4
+12-31 03:33:32.027 W/ActivityManager(  486): com.google.android.inputmethod.latin inode == 0 (b/152760674)
+12-31 03:33:32.027 W/ActivityManager(  486): com.google.android.gms inode == 0 (b/152760674)
+12-31 03:33:32.161 W/ActivityManager(  486): Slow operation: 143ms so far, now at startProcess: done updating pids map
+12-31 03:33:32.524 W/ActivityManager(  486): UserLifecycleEvent 4 received without an active userJourneySession.
+12-31 03:33:32.528 W/ActivityManager(  486): UserLifecycleEvent 5 received without an active userJourneySession.
+12-31 03:33:32.545 W/ActivityManager(  486): com.google.android.ext.services inode == 0 (b/152760674)
+12-31 03:33:32.545 W/ActivityManager(  486): com.google.android.gms inode == 0 (b/152760674)
+12-31 03:33:32.617 W/ActivityManager(  486): Slow operation: 83ms so far, now at startProcess: returned from zygote!
+12-31 03:33:32.618 W/ActivityManager(  486): Slow operation: 108ms so far, now at startProcess: done updating battery stats
+12-31 03:33:32.618 W/ActivityManager(  486): Slow operation: 108ms so far, now at startProcess: building log message
+12-31 03:33:32.618 W/ActivityManager(  486): Slow operation: 108ms so far, now at startProcess: starting to update pids map
+12-31 03:33:32.618 W/ActivityManager(  486): Slow operation: 108ms so far, now at startProcess: done updating pids map
+12-31 03:33:32.618 W/ActivityManager(  486): Slow operation: 106ms so far, now at startProcess: asking zygote to start proc
+12-31 03:33:32.621 W/ActivityManager(  486): com.google.android.apps.wellbeing inode == 0 (b/152760674)
+12-31 03:33:32.621 W/ActivityManager(  486): com.google.android.gms inode == 0 (b/152760674)
+12-31 03:33:32.635 W/ActivityManager(  486): Slow operation: 123ms so far, now at startProcess: returned from zygote!
+12-31 03:33:32.636 W/ActivityManager(  486): Slow operation: 123ms so far, now at startProcess: done updating battery stats
+12-31 03:33:32.636 W/ActivityManager(  486): Slow operation: 123ms so far, now at startProcess: building log message
+12-31 03:33:32.636 W/ActivityManager(  486): Slow operation: 123ms so far, now at startProcess: starting to update pids map
+12-31 03:33:32.636 W/ActivityManager(  486): Slow operation: 123ms so far, now at startProcess: done updating pids map
+12-31 03:33:32.657 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:32.658 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:32.658 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@5c2da26
+12-31 03:33:32.658 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@1d2a667
+12-31 03:33:32.702 W/ActivityManager(  486): Unable to start service Intent { cmp=com.google.android.dialer/com.google.apps.tiktok.concurrent.AndroidFuturesService (has extras) } U=0: not found
+12-31 03:33:32.792 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:32.808 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@e4cee0c
+12-31 03:33:32.809 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:32.840 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:32.840 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@3869bc5
+12-31 03:33:32.842 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@324891a
+12-31 03:33:32.842 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:32.843 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:32.843 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@63a2f41
+12-31 03:33:32.843 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:32.844 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@b489227
+12-31 03:33:32.844 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:32.844 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@7397e7d
+12-31 03:33:32.845 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:32.845 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@5a229c3
+12-31 03:33:32.845 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:32.845 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@3e48579
+12-31 03:33:32.846 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:32.846 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@5b0626c
+12-31 03:33:32.846 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:32.846 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@4c16cca
+12-31 03:33:32.847 W/ActivityManager(  486): Unable to start service Intent { act=android.service.smartspace.SmartspaceService cmp=com.google.android.as/com.google.android.apps.miphone.aiai.app.AiAiSmartspaceService } U=0: not found
+12-31 03:33:32.847 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@e773958
+12-31 03:33:32.847 W/ActivityManager(  486): Unbind failed: could not find connection for android.app.LoadedApk$ServiceDispatcher$InnerConnection@e4c6ab1
+12-31 03:33:33.069 W/ActivityManager(  486): com.android.carrierconfig inode == 0 (b/152760674)
+12-31 03:33:33.069 W/ActivityManager(  486): com.google.android.gms inode == 0 (b/152760674)
+12-31 03:33:33.254 W/ActivityManager(  486): Receiver with filter android.content.IntentFilter@27f96c6 already registered for pid 1489, callerPackage is com.google.android.inputmethod.latin
+12-31 03:33:33.321 W/ActivityManager(  486): UserLifecycleEvent 5 received without an active userJourneySession.
+12-31 03:33:33.321 W/ActivityManager(  486): UserLifecycleEvent 6 received without an active userJourneySession.
+12-31 03:33:33.325 W/ActivityManager(  486): Slow operation: 51ms so far, now at startProcess: done updating battery stats
+12-31 03:33:33.325 W/ActivityManager(  486): Slow operation: 51ms so far, now at startProcess: building log message
+12-31 03:33:33.325 W/ActivityManager(  486): Slow operation: 51ms so far, now at startProcess: starting to update pids map
+12-31 03:33:33.325 W/ActivityManager(  486): Slow operation: 51ms so far, now at startProcess: done updating pids map
+12-31 03:33:33.546 W/ActivityManager(  486): Slow operation: 77ms so far, now at startProcess: returned from zygote!
+12-31 03:33:33.546 W/ActivityManager(  486): Slow operation: 77ms so far, now at startProcess: done updating battery stats
+12-31 03:33:33.546 W/ActivityManager(  486): Slow operation: 77ms so far, now at startProcess: building log message
+12-31 03:33:33.546 W/ActivityManager(  486): Slow operation: 77ms so far, now at startProcess: starting to update pids map
+12-31 03:33:33.546 W/ActivityManager(  486): Slow operation: 77ms so far, now at startProcess: done updating pids map
+12-31 03:33:33.546 W/ActivityManager(  486): Slow operation: 72ms so far, now at startProcess: asking zygote to start proc
+12-31 03:33:33.552 W/ActivityManager(  486): Slow operation: 77ms so far, now at startProcess: returned from zygote!
+12-31 03:33:33.552 W/ActivityManager(  486): Slow operation: 77ms so far, now at startProcess: done updating battery stats
+12-31 03:33:33.552 W/ActivityManager(  486): Slow operation: 77ms so far, now at startProcess: building log message
+12-31 03:33:33.552 W/ActivityManager(  486): Slow operation: 77ms so far, now at startProcess: starting to update pids map
+12-31 03:33:33.552 W/ActivityManager(  486): Slow operation: 77ms so far, now at startProcess: done updating pids map
+12-31 03:33:33.552 W/ActivityManager(  486): Slow operation: 72ms so far, now at startProcess: asking zygote to start proc
+12-31 03:33:33.568 W/ActivityManager(  486): Slow operation: 89ms so far, now at startProcess: returned from zygote!
+12-31 03:33:33.569 W/ActivityManager(  486): Slow operation: 89ms so far, now at startProcess: done updating battery stats
+12-31 03:33:33.569 W/ActivityManager(  486): Slow operation: 89ms so far, now at startProcess: building log message
+12-31 03:33:33.569 W/ActivityManager(  486): Slow operation: 89ms so far, now at startProcess: starting to update pids map
+12-31 03:33:33.570 W/ActivityManager(  486): Slow operation: 91ms so far, now at startProcess: done updating pids map
+12-31 03:33:33.570 W/ActivityManager(  486): Slow operation: 87ms so far, now at startProcess: asking zygote to start proc
+12-31 03:33:33.578 W/ActivityManager(  486): Slow operation: 94ms so far, now at startProcess: returned from zygote!
+12-31 03:33:33.578 W/ActivityManager(  486): Slow operation: 94ms so far, now at startProcess: done updating battery stats
+12-31 03:33:33.578 W/ActivityManager(  486): Slow operation: 94ms so far, now at startProcess: building log message
+12-31 03:33:33.578 W/ActivityManager(  486): Slow operation: 94ms so far, now at startProcess: starting to update pids map
+12-31 03:33:33.578 W/ActivityManager(  486): Slow operation: 94ms so far, now at startProcess: done updating pids map
+12-31 03:33:34.054 W/ActivityManager(  486): Receiver with filter android.content.IntentFilter@fe13d84 already registered for pid 1590, callerPackage is com.google.android.googlequicksearchbox
+12-31 03:33:34.574 W/ActivityManager(  486): Receiver with filter android.content.IntentFilter@10db222 already registered for pid 1702, callerPackage is com.google.android.googlequicksearchbox
+12-31 03:33:35.313 W/ActivityManager(  486): ProcessRecord{56a68de 0:com.google.android.sdksetup/u0a151} is attached to a previous process 1686
+12-31 03:33:35.313 W/ActivityManager(  486): Slow operation: 54ms so far, now at startProcess: creating new process record
+12-31 03:33:35.313 W/ActivityManager(  486): Slow operation: 54ms so far, now at startProcess: done creating new process record
+12-31 03:33:35.313 W/ActivityManager(  486): Slow operation: 54ms so far, now at startProcess: stepping in to startProcess
+12-31 03:33:35.313 W/ActivityManager(  486): Slow operation: 54ms so far, now at startProcess: done starting proc!
+12-31 03:33:35.367 W/ActivityManager(  486): Slow operation: 53ms so far, now at startProcess: done updating pids map
+12-31 03:33:36.953 W/ActivityManager(  486): Slow operation: 278ms so far, now at startProcess: done updating battery stats
+12-31 03:33:36.953 W/ActivityManager(  486): Slow operation: 278ms so far, now at startProcess: building log message
+12-31 03:33:36.953 W/ActivityManager(  486): Slow operation: 278ms so far, now at startProcess: starting to update pids map
+12-31 03:33:37.067 W/ActivityManager(  486): Slow operation: 392ms so far, now at startProcess: done updating pids map
+12-31 03:33:37.360 W/ActivityManager(  486): Slow operation: 87ms so far, now at attachApplicationLocked: immediately before bindApplication
+12-31 03:33:37.360 W/ActivityManager(  486): Slow operation: 87ms so far, now at attachApplicationLocked: immediately after bindApplication
+12-31 03:33:37.364 W/ActivityManager(  486): Slow operation: 91ms so far, now at attachApplicationLocked: after updateLruProcessLocked
+12-31 03:33:37.367 W/ActivityManager(  486): Slow operation: 93ms so far, now at attachApplicationLocked: after mServices.attachApplicationLocked
+12-31 03:33:37.412 W/ActivityManager(  486): Slow operation: 300ms so far, now at startProcess: done updating battery stats
+12-31 03:33:37.412 W/ActivityManager(  486): Slow operation: 300ms so far, now at startProcess: building log message
+12-31 03:33:37.412 W/ActivityManager(  486): Slow operation: 301ms so far, now at startProcess: starting to update pids map
+12-31 03:33:37.412 W/ActivityManager(  486): Slow operation: 301ms so far, now at startProcess: done updating pids map
+12-31 03:33:37.688 W/ActivityManager(  486): Unable to start service Intent { cmp=com.google.android.as/acl } U=0: not found
+12-31 03:33:37.921 W/ActivityManager(  486): Slow operation: 210ms so far, now at startProcess: done updating battery stats
+12-31 03:33:37.921 W/ActivityManager(  486): Slow operation: 210ms so far, now at startProcess: building log message
+12-31 03:33:37.921 W/ActivityManager(  486): Slow operation: 210ms so far, now at startProcess: starting to update pids map
+12-31 03:33:37.922 W/ActivityManager(  486): Slow operation: 210ms so far, now at startProcess: done updating pids map
+12-31 03:33:39.629 W/ActivityManager(  486): SLOW OOM ADJ: 286ms for pid 1590 = 100
+12-31 03:33:40.201 W/ActivityManager(  486): Slow operation: 77ms so far, now at attachApplicationLocked: after mServices.attachApplicationLocked
+12-31 03:33:40.470 W/ActivityManager(  486): Slow operation: 124ms so far, now at startProcess: returned from zygote!
+12-31 03:33:40.474 W/ActivityManager(  486): Slow operation: 128ms so far, now at startProcess: done updating battery stats
+12-31 03:33:40.474 W/ActivityManager(  486): Slow operation: 128ms so far, now at startProcess: building log message
+12-31 03:33:40.474 W/ActivityManager(  486): Slow operation: 128ms so far, now at startProcess: starting to update pids map
+12-31 03:33:40.474 W/ActivityManager(  486): Slow operation: 128ms so far, now at startProcess: done updating pids map
+12-31 03:33:42.127 W/ActivityManager(  486): Slow operation: 56ms so far, now at startProcess: done updating battery stats
+12-31 03:33:42.127 W/ActivityManager(  486): Slow operation: 57ms so far, now at startProcess: building log message
+12-31 03:33:42.127 W/ActivityManager(  486): Slow operation: 57ms so far, now at startProcess: starting to update pids map
+12-31 03:33:42.127 W/ActivityManager(  486): Slow operation: 57ms so far, now at startProcess: done updating pids map
+12-31 03:33:43.247 W/ActivityManager(  486): Service lookup failed: association not allowed between packages com.google.android.as.oss and com.google.android.gms
+12-31 03:33:43.856 W/ActivityManager(  486): Slow operation: 65ms so far, now at startProcess: returned from zygote!
+12-31 03:33:43.857 W/ActivityManager(  486): Slow operation: 67ms so far, now at startProcess: done updating battery stats
+12-31 03:33:43.857 W/ActivityManager(  486): Slow operation: 67ms so far, now at startProcess: building log message
+12-31 03:33:43.857 W/ActivityManager(  486): Slow operation: 67ms so far, now at startProcess: starting to update pids map
+12-31 03:33:43.857 W/ActivityManager(  486): Slow operation: 67ms so far, now at startProcess: done updating pids map
+12-31 03:33:43.953 W/ActivityManager(  486): Slow operation: 75ms so far, now at startProcess: returned from zygote!
+12-31 03:33:43.953 W/ActivityManager(  486): Slow operation: 75ms so far, now at startProcess: done updating battery stats
+12-31 03:33:43.953 W/ActivityManager(  486): Slow operation: 75ms so far, now at startProcess: building log message
+12-31 03:33:43.953 W/ActivityManager(  486): Slow operation: 75ms so far, now at startProcess: starting to update pids map
+12-31 03:33:43.953 W/ActivityManager(  486): Slow operation: 76ms so far, now at startProcess: done updating pids map
+12-31 03:33:44.190 W/ActivityManager(  486): Slow operation: 85ms so far, now at attachApplicationLocked: after sendPendingBroadcastsLocked
+12-31 03:33:46.644 W/ActivityManager(  486): Receiver with filter android.content.IntentFilter@69c6515 already registered for pid 2029, callerPackage is com.google.android.ims
+12-31 03:33:46.665 W/ActivityManager(  486): Foreground service started from background can not have location/camera/microphone access: service com.google.android.inputmethod.latin/com.google.android.apps.inputmethod.libs.dataservice.superpacks.SuperpacksForegroundTaskService
+12-31 03:33:49.761 W/ActivityManager(  486): Foreground service started from background can not have location/camera/microphone access: service com.google.android.apps.messaging/com.google.apps.tiktok.concurrent.InternalForegroundService
+12-31 03:33:57.874 W/ActivityManager(  486): Slow operation: 52ms so far, now at startProcess: done updating battery stats
+12-31 03:33:57.874 W/ActivityManager(  486): Slow operation: 52ms so far, now at startProcess: building log message
+12-31 03:33:57.875 W/ActivityManager(  486): Slow operation: 52ms so far, now at startProcess: starting to update pids map
+12-31 03:33:57.875 W/ActivityManager(  486): Slow operation: 53ms so far, now at startProcess: done updating pids map
+12-31 03:34:01.631 W/ActivityManager(  486): Slow operation: 51ms so far, now at startProcess: done updating battery stats
+12-31 03:34:01.631 W/ActivityManager(  486): Slow operation: 51ms so far, now at startProcess: building log message
+12-31 03:34:01.631 W/ActivityManager(  486): Slow operation: 51ms so far, now at startProcess: starting to update pids map
+12-31 03:34:01.631 W/ActivityManager(  486): Slow operation: 51ms so far, now at startProcess: done updating pids map
+12-31 03:34:02.022 W/ActivityManager(  486): Slow operation: 53ms so far, now at attachApplicationLocked: after mServices.attachApplicationLocked
+12-31 03:34:02.839 W/ActivityManager(  486): Unable to start service Intent { act=com.google.android.gms.home.service.START pkg=com.google.android.gms } U=0: not found
+12-31 03:34:02.847 W/ActivityManager(  486): Unbind failed: could not find connection for android.os.BinderProxy@ff1d1e0
+12-31 03:34:04.246 W/ActivityManager(  486): UserLifecycleEvent 6 received without an active userJourneySession.
+12-31 03:34:14.488 W/ActivityManager(  486): Unable to start service Intent { cmp=com.google.android.apps.tachyon/.clientapi.ClientApiService } U=0: not found
+12-31 03:34:14.834 E/ActivityManager(  486): Cannot find package for uid: 1013
+12-31 03:34:16.160 W/ActivityManager(  486): Unable to start service Intent { cmp=com.google.android.apps.tachyon/.clientapi.ClientApiService } U=0: not found
+12-31 03:34:18.125 W/ActivityManager(  486): Unable to start service Intent { cmp=com.google.android.projection.gearhead/com.google.android.apps.auto.carservice.service.impl.GearheadCarStartupService } U=0: not found
+12-31 03:34:18.149 W/ActivityManager(  486): Unbind failed: could not find connection for android.os.BinderProxy@de17237
+12-31 03:34:24.837 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.permissioncontroller/com.android.permissioncontroller.permission.service.PermissionControllerServiceImpl in 1000ms for connection
+12-31 03:34:24.838 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.permissioncontroller/com.android.permissioncontroller.role.service.RoleControllerServiceImpl in 11000ms for connection
+12-31 03:34:24.840 W/ActivityManager(  486): ProcessRecord{135820b 0:com.google.android.permissioncontroller/u0a167} is attached to a previous process 767
+12-31 03:34:24.892 W/ActivityManager(  486): Slow operation: 52ms so far, now at startProcess: asking zygote to start proc
+12-31 03:34:24.905 W/ActivityManager(  486): Slow operation: 65ms so far, now at startProcess: returned from zygote!
+12-31 03:34:24.906 W/ActivityManager(  486): Slow operation: 65ms so far, now at startProcess: done updating battery stats
+12-31 03:34:24.906 W/ActivityManager(  486): Slow operation: 66ms so far, now at startProcess: building log message
+12-31 03:34:24.907 W/ActivityManager(  486): Slow operation: 66ms so far, now at startProcess: starting to update pids map
+12-31 03:34:24.907 W/ActivityManager(  486): Slow operation: 66ms so far, now at startProcess: done updating pids map
+12-31 03:34:25.146 W/ActivityManager(  486): ProcessRecord{5c4a552 0:com.google.android.settings.intelligence/u0a107} is attached to a previous process 3564
+12-31 03:34:25.154 W/ActivityManager(  486): ProcessRecord{5c4a552 0:com.google.android.settings.intelligence/u0a107} is attached to a previous process 3564
+12-31 03:34:37.404 W/ActivityManager(  486): Unable to start service Intent { act=com.google.android.play.core.splitinstall.BIND_SPLIT_INSTALL_SERVICE pkg=com.android.vending } U=0: not found
+12-31 03:34:38.106 W/ActivityManager(  486): Foreground service started from background can not have location/camera/microphone access: service com.google.android.inputmethod.latin/com.google.android.apps.inputmethod.libs.dataservice.superpacks.SuperpacksForegroundTaskService
+12-31 03:34:39.925 W/ActivityManager(  486): Unbind failed: could not find connection for android.os.BinderProxy@f166fd6
+12-31 03:34:42.561 W/ActivityManager(  486): Slow operation: 51ms so far, now at attachApplicationLocked: before bindApplication
+12-31 03:34:42.561 W/ActivityManager(  486): Slow operation: 51ms so far, now at attachApplicationLocked: immediately before bindApplication
+12-31 03:34:42.561 W/ActivityManager(  486): Slow operation: 51ms so far, now at attachApplicationLocked: immediately after bindApplication
+12-31 03:34:42.561 W/ActivityManager(  486): Slow operation: 51ms so far, now at attachApplicationLocked: after updateLruProcessLocked
+12-31 03:34:42.561 W/ActivityManager(  486): Slow operation: 51ms so far, now at attachApplicationLocked: after mServices.attachApplicationLocked
+12-31 03:34:42.563 W/ActivityManager(  486): Slow operation: 52ms so far, now at attachApplicationLocked: after sendPendingBroadcastsLocked
+12-31 03:34:49.929 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.ComputeNewInferencesJobService in 1000ms for connection
+12-31 03:34:49.929 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.RoutinesJobIntentService in 11000ms for connection
+12-31 03:34:49.929 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.PruneDatabaseJobService in 21000ms for connection
+12-31 03:34:52.189 W/ActivityManager(  486): Unable to start service Intent { act=com.google.android.gms.drive.ApiService.RESET_AFTER_BOOT flg=0x4 cmp=com.google.android.gms/.drive.api.ApiService (has extras) } U=0: not found
+12-31 03:34:53.694 I/lowmemorykiller(  125): lmkd data connection established
+12-31 03:34:53.729 I/lowmemorykiller(  125): Using psi monitors for memory pressure detection
+12-31 03:34:53.729 I/lowmemorykiller(  125): Properties reinitilized
+12-31 03:34:53.733 I/lowmemorykiller( 5737): lmkd updated properties successfully
+12-31 03:34:53.738 I/lowmemorykiller(  125): lmkd data connection dropped
+12-31 03:34:53.738 I/lowmemorykiller(  125): closing lmkd data connection
+12-31 03:35:02.871 W/ActivityManager(  486): Exception when unbinding service com.google.android.gms/.chimera.PersistentApiService
+12-31 03:35:02.871 W/ActivityManager(  486): android.os.DeadObjectException
+12-31 03:35:02.871 W/ActivityManager(  486): 	at android.os.BinderProxy.transactNative(Native Method)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at android.os.BinderProxy.transact(BinderProxy.java:584)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at android.app.IApplicationThread$Stub$Proxy.scheduleUnbindService(IApplicationThread.java:1346)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at com.android.server.am.ActiveServices.removeConnectionLocked(ActiveServices.java:4923)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at com.android.server.am.ActiveServices.killServicesLocked(ActiveServices.java:5441)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at com.android.server.am.ActivityManagerService.cleanUpApplicationRecordLocked(ActivityManagerService.java:12441)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at com.android.server.am.ActivityManagerService.handleAppDiedLocked(ActivityManagerService.java:3246)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at com.android.server.am.ActivityManagerService.appDiedLocked(ActivityManagerService.java:3353)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at com.android.server.am.ActivityManagerService$AppDeathRecipient.binderDied(ActivityManagerService.java:1478)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at android.os.IBinder$DeathRecipient.binderDied(IBinder.java:317)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at android.os.BinderProxy.sendDeathNotice(BinderProxy.java:704)
+12-31 03:35:02.871 W/ActivityManager(  486): Exception when unbinding service com.google.android.gms/.lockbox.service.LockboxBrokerService
+12-31 03:35:02.871 W/ActivityManager(  486): android.os.DeadObjectException
+12-31 03:35:02.871 W/ActivityManager(  486): 	at android.os.BinderProxy.transactNative(Native Method)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at android.os.BinderProxy.transact(BinderProxy.java:584)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at android.app.IApplicationThread$Stub$Proxy.scheduleUnbindService(IApplicationThread.java:1346)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at com.android.server.am.ActiveServices.removeConnectionLocked(ActiveServices.java:4923)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at com.android.server.am.ActiveServices.killServicesLocked(ActiveServices.java:5441)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at com.android.server.am.ActivityManagerService.cleanUpApplicationRecordLocked(ActivityManagerService.java:12441)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at com.android.server.am.ActivityManagerService.handleAppDiedLocked(ActivityManagerService.java:3246)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at com.android.server.am.ActivityManagerService.appDiedLocked(ActivityManagerService.java:3353)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at com.android.server.am.ActivityManagerService$AppDeathRecipient.binderDied(ActivityManagerService.java:1478)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at android.os.IBinder$DeathRecipient.binderDied(IBinder.java:317)
+12-31 03:35:02.871 W/ActivityManager(  486): 	at android.os.BinderProxy.sendDeathNotice(BinderProxy.java:704)
+12-31 03:35:02.872 W/ActivityManager(  486): Exception when unbinding service com.google.android.gms/.chimera.PersistentBoundBrokerService
+12-31 03:35:02.872 W/ActivityManager(  486): android.os.DeadObjectException
+12-31 03:35:02.872 W/ActivityManager(  486): 	at android.os.BinderProxy.transactNative(Native Method)
+12-31 03:35:02.872 W/ActivityManager(  486): 	at android.os.BinderProxy.transact(BinderProxy.java:584)
+12-31 03:35:02.872 W/ActivityManager(  486): 	at android.app.IApplicationThread$Stub$Proxy.scheduleUnbindService(IApplicationThread.java:1346)
+12-31 03:35:02.872 W/ActivityManager(  486): 	at com.android.server.am.ActiveServices.removeConnectionLocked(ActiveServices.java:4923)
+12-31 03:35:02.872 W/ActivityManager(  486): 	at com.android.server.am.ActiveServices.killServicesLocked(ActiveServices.java:5441)
+12-31 03:35:02.872 W/ActivityManager(  486): 	at com.android.server.am.ActivityManagerService.cleanUpApplicationRecordLocked(ActivityManagerService.java:12441)
+12-31 03:35:02.872 W/ActivityManager(  486): 	at com.android.server.am.ActivityManagerService.handleAppDiedLocked(ActivityManagerService.java:3246)
+12-31 03:35:02.872 W/ActivityManager(  486): 	at com.android.server.am.ActivityManagerService.appDiedLocked(ActivityManagerService.java:3353)
+12-31 03:35:02.872 W/ActivityManager(  486): 	at com.android.server.am.ActivityManagerService$AppDeathRecipient.binderDied(ActivityManagerService.java:1478)
+12-31 03:35:02.872 W/ActivityManager(  486): 	at android.os.IBinder$DeathRecipient.binderDied(IBinder.java:317)
+12-31 03:35:02.872 W/ActivityManager(  486): 	at android.os.BinderProxy.sendDeathNotice(BinderProxy.java:704)
+12-31 03:35:02.873 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.chimera.container.ExternalFileApkService in 1000ms for start-requested
+12-31 03:35:02.874 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.chimera.GmsBoundBrokerService in 10998ms for connection
+12-31 03:35:02.874 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.icing.service.IndexService in 20998ms for connection
+12-31 03:35:02.874 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.chimera.GmsIntentOperationService in 30998ms for start-requested
+12-31 03:35:02.874 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.chimera.GmsApiService in 40998ms for connection
+12-31 03:35:02.874 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.nearby.exposurenotification.WakeUpService in 50998ms for connection
+12-31 03:35:02.876 W/lowmemorykiller(  125): Failed to open /proc/4869/oom_score_adj; errno=2: process 4869 might have been killed
+12-31 03:35:02.882 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.chimera.PersistentIntentOperationService in 50991ms for start-requested
+12-31 03:35:02.882 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.nearby.messages.service.NearbyMessagesService in 60991ms for start-requested
+12-31 03:35:02.882 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.location.persistent.LocationPersistentService in 70990ms for start-requested
+12-31 03:35:02.882 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/com.google.android.location.internal.GoogleLocationManagerService in 80990ms for start-requested
+12-31 03:35:02.882 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.geotimezone.GeoTimeZoneService in 90990ms for connection
+12-31 03:35:02.882 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/com.google.android.location.internal.server.HardwareArProviderService in 100990ms for connection
+12-31 03:35:02.882 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/com.google.android.location.internal.server.GoogleLocationService in 110990ms for start-requested
+12-31 03:35:02.882 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.thunderbird.EmergencyPersistentService in 120990ms for start-requested
+12-31 03:35:02.882 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/com.google.android.contextmanager.service.ContextManagerService in 130990ms for start-requested
+12-31 03:35:02.882 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.auth.account.authenticator.GoogleAccountAuthenticatorService in 140990ms for connection
+12-31 03:35:02.882 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.common.stats.GmsCoreStatsService in 150990ms for start-requested
+12-31 03:35:02.882 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.location.geocode.GeocodeService in 160990ms for connection
+12-31 03:35:02.882 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.auth.setup.devicesignals.LockScreenService in 170990ms for start-requested
+12-31 03:35:02.882 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.gcm.GcmService in 180990ms for start-requested
+12-31 03:35:02.882 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.clearcut.debug.ClearcutDebugDumpService in 190990ms for start-requested
+12-31 03:35:02.882 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/com.google.android.location.network.NetworkLocationService in 200990ms for connection
+12-31 03:35:02.882 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.nearby.sharing.ReceiveSurfaceService in 210990ms for start-requested
+12-31 03:35:02.883 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/com.google.android.location.fused.FusedLocationService in 220990ms for connection
+12-31 03:35:02.883 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.deviceconnection.service.DeviceConnectionWatcherService in 230990ms for start-requested
+12-31 03:35:02.883 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.nearby.exposurenotification.service.ExposureMatchingService in 240990ms for start-requested
+12-31 03:35:02.883 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.nearby.exposurenotification.service.ExposureNotificationInternalService in 250989ms for start-requested
+12-31 03:35:02.883 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.gcm.nts.SchedulerService in 260989ms for start-requested
+12-31 03:35:02.883 W/ActivityManager(  486): Scheduling restart of crashed service com.google.android.gms/.chimera.PersistentDirectBootAwareApiService in 270989ms for connection
+12-31 03:35:02.886 W/ActivityManager(  486): ProcessRecord{d46c094 0:com.google.android.gms.persistent/u0a120} is attached to a previous process 1041
+12-31 03:35:02.919 W/ActivityManager(  486): Rescheduling restart of crashed service com.google.android.gms/.chimera.container.ExternalFileApkService in 954ms for other
+12-31 03:35:02.919 W/ActivityManager(  486): Rescheduling restart of crashed service com.google.android.gms/.chimera.GmsBoundBrokerService in 10954ms for other
+12-31 03:35:02.919 W/ActivityManager(  486): Rescheduling restart of crashed service com.google.android.gms/.icing.service.IndexService in 20954ms for other
+12-31 03:35:02.919 W/ActivityManager(  486): Rescheduling restart of crashed service com.google.android.gms/.chimera.GmsIntentOperationService in 30954ms for other
+12-31 03:35:02.919 W/ActivityManager(  486): Rescheduling restart of crashed service com.google.android.gms/.chimera.GmsApiService in 40954ms for other
+12-31 03:35:04.027 W/ActivityManager(  486): Unable to start service Intent { act=com.google.android.gms.home.service.START pkg=com.google.android.gms } U=0: not found
+12-31 03:35:04.030 W/ActivityManager(  486): Unbind failed: could not find connection for android.os.BinderProxy@250a946
+12-31 03:35:13.883 W/ActivityManager(  486): Invalid packageName: com.khaledzaid.mijwiz
+12-31 03:35:14.346 W/ActivityManager(  486): Unable to start service Intent { act=com.google.android.gms.drive.ApiService.RESET_AFTER_BOOT flg=0x4 cmp=com.google.android.gms/.drive.api.ApiService (has extras) } U=0: not found
+12-31 03:35:16.398 I/flutter ( 6304): [IMPORTANT:flutter/shell/common/shell.cc(521)] [Action Required]: Impeller opt-out deprecated.
+12-31 03:35:16.398 I/flutter ( 6304):     The application opted out of Impeller by either using the
+12-31 03:35:16.398 I/flutter ( 6304):     `--no-enable-impeller` flag or the
+12-31 03:35:16.398 I/flutter ( 6304):     `io.flutter.embedding.android.EnableImpeller` `AndroidManifest.xml` entry.
+12-31 03:35:16.398 I/flutter ( 6304):     These options are going to go away in an upcoming Flutter release. Remove
+12-31 03:35:16.398 I/flutter ( 6304):     the explicit opt-out. If you need to opt-out, please report a bug describing
+12-31 03:35:16.398 I/flutter ( 6304):     the issue.
+12-31 03:35:16.398 I/flutter ( 6304): 
+12-31 03:35:16.398 I/flutter ( 6304):     https://github.com/flutter/flutter/issues/new?template=02_bug.yml
+12-31 03:35:16.398 I/flutter ( 6304): 
+12-31 03:35:16.636 I/flutter ( 6304): The Dart VM service is listening on http://127.0.0.1:44215/_UK2hAbgLRU=/

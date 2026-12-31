@@ -1,0 +1,20 @@
+after holiday: tarab (want tarab)
+themes: mahragan, tarab, oud, andalus, dusk, calm, morning, nineties
+shot 1 calm-home
+shot 2 calm-singer
+shot 3 calm-picker
+shot 4 morning-home
+shot 5 morning-singer
+shot 6 morning-picker
+shot 7 nineties-home
+shot 8 nineties-singer
+shot 9 nineties-picker
+shot 10 snackbar-morning
+song rows: 8
+liked: true
+shot 11 heart-liked
+shot 12 song-options
+go-to options: الذهاب للألبوم
+shot 13 song-options-album
+shot 14 album-page
+album page opened: true
