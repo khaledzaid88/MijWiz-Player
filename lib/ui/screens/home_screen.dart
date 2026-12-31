@@ -78,7 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: RefreshIndicator(
         onRefresh: () async {
           final f = _load(refresh: true);
-          setState(() => _future = f);
+          setState(() { _future = f; });
           await f.catchError((_) => _HomeData(const [], const [], const []));
         },
         child: FutureBuilder<_HomeData>(
@@ -181,7 +181,7 @@ class _HomeScreenState extends State<HomeScreen> {
             } else if (snap.hasError) {
               children.add(ErrorView(
                 message: '${snap.error}',
-                onRetry: () => setState(() => _future = _load(refresh: true)),
+                onRetry: () => setState(() { _future = _load(refresh: true); }),
               ));
             } else {
               final d = snap.data!;

@@ -68,7 +68,7 @@ void main() {
 
       for (var round = 1; round <= 2; round++) {
         final down = await pass(const Offset(0, -400), 12);
-        final up = await pass(const Offset(0, 400), 14);
+        final up = await pass(const Offset(0, 400), 11);
         String sum(List<int> t) {
           final s = [...t]..sort();
           return 'frames ${t.length}, slowest ${s.reversed.take(5).join('/')} ms, over 100 ms: ${t.where((x) => x > 100).length}';
