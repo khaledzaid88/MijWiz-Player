@@ -35,11 +35,13 @@ void main() {
       final apk = File('${dir.path}/MijWiz-update.apk');
       await apk.writeAsBytes(List.filled(1024, 0));
       log.writeln('dry run: ${await AppChannel.installApk(apk.path, dryRun: true)}');
-      final r = await AppChannel.installApk(apk.path);
+      await File('${out.path}/log.txt').writeAsString(log.toString());
+      // Another app (settings or the installer) opens on top, so no
+      // screenshots after this; the workflow keeps the last screen.
+      final r = await AppChannel.installApk(apk.path).timeout(const Duration(seconds: 20));
       log.writeln('install: $r');
-      await settle(4000);
-      final bytes = await binding.takeScreenshot('install');
-      await File('${out.path}/01-after-install.png').writeAsBytes(bytes);
+      await File('${out.path}/log.txt').writeAsString(log.toString());
+      await Future<void>.delayed(const Duration(seconds: 5));
     } catch (e, st) {
       log.writeln('TEST ERROR: $e\n$st');
     }
@@ -47,6 +49,5 @@ void main() {
     // ignore: avoid_print
     print(log);
     await File('${out.path}/done.txt').writeAsString('done');
-    await Future<void>.delayed(const Duration(seconds: 60));
   }, timeout: const Timeout(Duration(minutes: 10)));
 }
