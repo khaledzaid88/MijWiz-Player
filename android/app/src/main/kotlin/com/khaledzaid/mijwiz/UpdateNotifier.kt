@@ -102,7 +102,7 @@ object UpdateNotifier {
                 .map { it.trim() }
                 .filter { it.startsWith("- ") }
                 .map { it.removePrefix("- ") }
-                .take(4)
+                .take(1)
             if (notify(c, version, notes)) prefs(c).edit().putInt(KEY_NOTIFIED, build).apply()
         } finally {
             conn.disconnect()
@@ -128,9 +128,11 @@ object UpdateNotifier {
         val page = WHATS_NEW + (version?.let { "#v$it" } ?: "")
         val newsPi = PendingIntent.getActivity(c, 2, Intent(Intent.ACTION_VIEW, Uri.parse(page)), flags)
 
-        val title = if (version != null) "تحديث جديد: MijWiz $version" else "تحديث جديد لـ MijWiz"
+        // Short: the update's number and one line on what it touches. The
+        // details are on the «ما الجديد؟» page.
+        val title = if (version != null) "تحديث رقم $version جاهز" else "تحديث جديد جاهز"
         val short = notes.firstOrNull() ?: "اضغط للتحديث. أغانيك وقوائمك تبقى كما هي."
-        val long = if (notes.isEmpty()) short else notes.joinToString("\n") { "• $it" }
+        val long = short
 
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, CHANNEL) else {
             @Suppress("DEPRECATION")

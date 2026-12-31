@@ -15,7 +15,9 @@ entry = next((e for e in entries if e.get("version") == version), None)
 if not entry or not entry.get("items"):
     sys.exit(f"::error::docs/whats-new/versions.json has no notes for version {version}")
 
-lines = [f"**MijWiz {version}**" + (f" — {entry['title']}" if entry.get("title") else ""), ""]
-lines += [f"- {item}" for item in entry["items"]]
-lines += ["", f"[ما الجديد؟]({PAGE}#v{version})", "", "افتح هذه الصفحة على هاتفك واضغط على ملف MijWiz.apk للتثبيت."]
+# The phone's notification and update box show only the "- " line: one short
+# line on what the update touches. The details live on the «ما الجديد؟» page.
+scope = entry.get("scope") or entry.get("title") or "تحسينات وتصليحات"
+lines = [f"**تحديث رقم {version} جاهز**", "", f"- {scope}"]
+lines += ["", f"[التفاصيل: ما الجديد؟]({PAGE}#v{version})", "", "افتح هذه الصفحة على هاتفك واضغط على ملف MijWiz.apk للتثبيت."]
 print("\n".join(lines))

@@ -15,7 +15,7 @@ Future<void> showUpdateDialog(BuildContext context, Updater updater, UpdateInfo 
         final downloading = updater.progress != null;
         final sizeMb = info.size > 0 ? ' (${(info.size / 1048576).toStringAsFixed(0)} MB)' : '';
         return AlertDialog(
-          title: Text(info.version != null ? 'تحديث جديد: MijWiz ${info.version}' : 'تحديث جديد متاح'),
+          title: Text(info.version != null ? 'تحديث رقم ${info.version} جاهز' : 'تحديث جديد جاهز'),
           content: SingleChildScrollView(
            child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -23,16 +23,11 @@ Future<void> showUpdateDialog(BuildContext context, Updater updater, UpdateInfo 
             children: [
               Text('الإصدار ${info.label}$sizeMb جاهز للتثبيت. ستبقى أغانيك المفضلة وقوائمك كما هي.',
                   style: TextStyle(color: t.muted, height: 1.6)),
+              // One line on what the update touches; the details are on
+              // the «ما الجديد؟» page.
               if (info.notes.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                for (final n in info.notes.take(6))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('•  ', style: TextStyle(color: t.accent, fontWeight: FontWeight.w700)),
-                      Expanded(child: Text(n, style: const TextStyle(height: 1.5, fontSize: 14))),
-                    ]),
-                  ),
+                Text(info.notes.first, style: const TextStyle(height: 1.5, fontSize: 15, fontWeight: FontWeight.w600)),
               ],
               Align(
                 alignment: AlignmentDirectional.centerStart,
@@ -40,7 +35,7 @@ Future<void> showUpdateDialog(BuildContext context, Updater updater, UpdateInfo 
                   style: TextButton.styleFrom(padding: EdgeInsets.zero),
                   onPressed: () => Updater.openWhatsNew(info.version),
                   icon: Icon(MijIcons.newReleases, size: 18),
-                  label: const Text('ما الجديد؟'),
+                  label: const Text('التفاصيل: ما الجديد؟'),
                 ),
               ),
               if (downloading) ...[
