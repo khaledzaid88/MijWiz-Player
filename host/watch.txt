@@ -1,0 +1,1 @@
+[60s] List of devices attached emulator-5554	device   free 4548 MB
