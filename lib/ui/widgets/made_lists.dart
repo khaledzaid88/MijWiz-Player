@@ -104,22 +104,8 @@ class ForYouSection extends StatefulWidget {
   State<ForYouSection> createState() => _ForYouSectionState();
 }
 
-class _ForYouSectionState extends State<ForYouSection> with AutomaticKeepAliveClientMixin {
+class _ForYouSectionState extends State<ForYouSection> {
   static const _kCache = 'made_lists_cache_v1';
-
-  // Kept while the home page scrolls: rebuilding this section meant working
-  // out the mixes again over the whole catalogue, which froze the scroll
-  // just above «راديو فلسطين».
-  @override
-  bool get wantKeepAlive => true;
-
-  // The last lists worked out, for the same catalogue, day and library:
-  // shared by every copy of this section (after a tab switch, say).
-  static String _memoKey = '';
-  static List<MadeList> _memoMixes = const [];
-  static MadeList? _memoWeekly;
-  static MadeList? _memoDaylist;
-
   String _key = '';
   List<MadeList> _mixes = const [];
   MadeList? _weekly;
@@ -189,26 +175,15 @@ class _ForYouSectionState extends State<ForYouSection> with AutomaticKeepAliveCl
         '${library.liked.length}|${library.hiddenSongs.length}|${library.hiddenSingers.length}|${now.minute ~/ 10}';
     if (key == _key) return;
     _key = key;
-    if (key == _memoKey) {
-      _mixes = _memoMixes;
-      _weekly = _memoWeekly;
-      _daylist = _memoDaylist;
-      return;
-    }
     final d = Discovery(catalog, library);
     _mixes = d.dailyMixes(now: now);
     _weekly = d.weekly(now: now);
     _daylist = d.daylist(now: now);
-    _memoKey = key;
-    _memoMixes = _mixes;
-    _memoWeekly = _weekly;
-    _memoDaylist = _daylist;
     unawaited(_saveCache(now));
   }
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     final catalog = context.watch<CatalogStore>();
     final library = context.watch<LibraryStore>();
     final handler = context.read<MijwizAudioHandler>();
