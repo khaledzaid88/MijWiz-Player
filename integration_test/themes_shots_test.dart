@@ -87,7 +87,17 @@ void main() {
       // (the home page's newest songs)
       themes.select(mijThemes.firstWhere((t) => t.id == 'morning'));
       await settle(2500);
+      await shot('snackbar-morning');
       final tiles = find.byType(SongTile);
+      for (var i = 0; i < 15 && tiles.evaluate().isEmpty; i++) {
+        await tester.drag(find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first,
+            const Offset(0, -350));
+        await settle(700);
+      }
+      if (tiles.evaluate().isNotEmpty) {
+        await tester.ensureVisible(tiles.first);
+        await settle(700);
+      }
       log.writeln('song rows: ${tiles.evaluate().length}');
       if (tiles.evaluate().isNotEmpty) {
         final heart = find.descendant(of: tiles.first, matching: find.byTooltip('إعجاب'));
