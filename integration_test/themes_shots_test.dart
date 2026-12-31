@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:mijwiz/main.dart' as app;
 import 'package:mijwiz/theme/themes.dart';
+import 'package:mijwiz/ui/screens/album_screen.dart';
 import 'package:mijwiz/ui/screens/settings_screen.dart';
 import 'package:mijwiz/ui/screens/singer_screen.dart';
 import 'package:mijwiz/ui/widgets/song_tile.dart';
@@ -116,11 +117,14 @@ void main() {
         final albumOption = toAlbum.evaluate().where((e) => !(e.widget as Text).data!.contains('حسام')).toList();
         log.writeln('go-to options: ${toAlbum.evaluate().map((e) => (e.widget as Text).data).join(' | ')}');
         if (albumOption.isNotEmpty) {
-          await tester.tap(find.byWidget(albumOption.first.widget));
+          final opt = find.byWidget(albumOption.first.widget);
+          await tester.ensureVisible(opt);
+          await settle(600);
+          await shot('song-options-album');
+          await tester.tap(opt);
           await settle(9000);
           await shot('album-page');
-          final titles = find.byType(AppBar).evaluate().length;
-          log.writeln('album page opened (app bars: $titles)');
+          log.writeln('album page opened: ${find.byType(AlbumScreen).evaluate().isNotEmpty}');
         }
       }
     } catch (e, st) {
