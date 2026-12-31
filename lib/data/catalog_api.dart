@@ -438,6 +438,8 @@ class CatalogApi {
       final year = RegExp(r'(19|20)\d{2}').allMatches(raw).map((m) => m.group(0)).lastOrNull;
       var title = _stripPrefix(raw);
       if (year != null && title.endsWith(year)) title = title.substring(0, title.length - year.length).trim();
+    // The /n/ section writes a missing year as " 0" ("وصاف 0").
+    title = title.replaceFirst(RegExp(r'\s+0$'), '');
       // "هلق شو - باسكال مشعلانى": album title, then the singer.
       String? singerName;
       final dash = title.lastIndexOf(' - ');
@@ -679,6 +681,8 @@ class CatalogApi {
     final year = RegExp(r'(19|20)\d{2}').allMatches(raw).map((m) => m.group(0)).lastOrNull;
     var title = _stripPrefix(raw);
     if (year != null && title.endsWith(year)) title = title.substring(0, title.length - year.length).trim();
+    // The /n/ section writes a missing year as " 0" ("وصاف 0").
+    title = title.replaceFirst(RegExp(r'\s+0$'), '');
     // The older section's pages also link the site menu's "singers" (sad songs…):
     // its own singer links are the /a/ ones.
     // The site's menu also links its collections as "singers" (حزينه، منوعات…),

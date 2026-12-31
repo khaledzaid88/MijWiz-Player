@@ -192,6 +192,7 @@ def phase_pages(st):
                 year = int(m.group(1)) if m else None
                 if m:
                     title = title[: m.start()].strip()
+                title = re.sub(r"\s+0$", "", title)  # /n/ writes a missing year as " 0"
                 img = a.find("img")
                 page["albums"].append([i, title, year, img.get("src") if img else None])
             for im in soup.find_all("img"):

@@ -55,6 +55,7 @@ def merge(cat, arc, sec, by_name):
             singer_map[sid] = off + sid
             new_singers += 1
     for aid, title, year, sid, img in arc["albums"]:
+        title = re.sub(r"\s+0$", "", title)  # /n/ writes a missing year as " 0"
         if sid in singer_map:
             cat["albums"].append([off + aid, title, year, singer_map[sid], img])
     have = {(row[2], norm(row[1].split(" - ")[0])) for row in cat["songs"]}
@@ -90,6 +91,9 @@ def main(cat_path="catalog.json.gz", out_path="catalog2.json.gz", *archives):
         info[sec] = merge(cat, json.load(gzip.open(path)), sec, by_name)
     cat["archive"] = info.get("a", {})
     cat["sections"] = info
+    for a in cat["albums"]:  # the site writes a missing year as " 0" ("علموك 0")
+        if isinstance(a[1], str):
+            a[1] = re.sub(r"\s+0$", "", a[1])
     raw = json.dumps(cat, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     with gzip.open(out_path, "wb", compresslevel=9) as f:
         f.write(raw)
