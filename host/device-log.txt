@@ -1,0 +1,4 @@
+catalogue ready: true; fresh trending: 
+trending: 300 songs; top 5: ماتنسانيش — بهاء سلطان (1204392) | مفيش شبهك — حمزه نمره (790104) | الاوضة الضالمه — اليسا (2114273) | روحي فيها — حمزه نمره (602189) | الحظ — ويجز (2549722)
+back on home: true
+flutter errors: 0 
