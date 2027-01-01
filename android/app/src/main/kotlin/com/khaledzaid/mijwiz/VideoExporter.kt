@@ -75,6 +75,13 @@ class VideoExporter(private val context: Context, messenger: BinaryMessenger) {
                     val fadeOutMs = call.argument<Number>("fadeOutMs")?.toLong() ?: 0L
                     run { prepareAudio(path, startMs, durMs, fps, encode, fadeInMs, fadeOutMs) }
                 }
+                "prepareAudioParts" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val parts = call.argument<List<Map<String, Any?>>>("parts")!!
+                    val fps = call.argument<Int>("fps")!!
+                    val encode = call.argument<Boolean>("encode") == true
+                    run { prepareAudioParts(parts, fps, encode) }
+                }
                 "begin" -> {
                     val w = call.argument<Int>("width")!!
                     val h = call.argument<Int>("height")!!
@@ -393,6 +400,173 @@ class VideoExporter(private val context: Context, messenger: BinaryMessenger) {
 
         if (encode && frames > 0) audio = encodeAac(pcm, frames, rate)
         return levels
+    }
+
+    /**
+     * Several parts one after the other (a challenge video): each song's part
+     * decoded, faded, resampled to 48 kHz stereo and cut or padded to its exact
+     * length; a part without a path is silence. Returns loudness per frame.
+     */
+    private fun prepareAudioParts(parts: List<Map<String, Any?>>, fps: Int, encode: Boolean): DoubleArray {
+        audio = null
+        val outRate = 48_000
+        var totalMs = 0L
+        for (p in parts) totalMs += (p["durMs"] as Number).toLong()
+        val all = ShortArray((totalMs * outRate / 1000).toInt() * 2)
+        var at = 0 // frames written
+        for (p in parts) {
+            val durMs = (p["durMs"] as Number).toLong()
+            val want = (durMs * outRate / 1000).toInt()
+            val path = p["path"] as String?
+            if (path != null) {
+                try {
+                    val (pcm, frames, rate) = decodePart(path, (p["startMs"] as Number).toLong(), durMs,
+                        (p["fadeInMs"] as Number?)?.toLong() ?: 300L, (p["fadeOutMs"] as Number?)?.toLong() ?: 600L)
+                    val ratio = rate.toDouble() / outRate
+                    for (j in 0 until want) {
+                        val s = j * ratio
+                        val i0 = floor(s).toInt()
+                        if (i0 >= frames) break
+                        val f = s - i0
+                        val i1 = min(i0 + 1, frames - 1)
+                        for (ch in 0..1) {
+                            val v = pcm[2 * i0 + ch] * (1 - f) + pcm[2 * i1 + ch] * f
+                            all[2 * (at + j) + ch] = v.roundToInt().coerceIn(-32768, 32767).toShort()
+                        }
+                    }
+                } catch (_: Throwable) {
+                    // A song that won't decode: that part stays silent.
+                }
+            }
+            at += want
+        }
+        val frames = at
+        val count = max(1, (totalMs * fps / 1000).toInt())
+        val levels = DoubleArray(count)
+        for (k in 0 until count) {
+            val a = (k.toLong() * outRate / fps).toInt()
+            val b = min(frames, ((k + 1).toLong() * outRate / fps).toInt())
+            var sum = 0.0
+            var m = 0
+            var i = a
+            while (i < b) {
+                val v = (all[2 * i] + all[2 * i + 1]) / 65536.0
+                sum += v * v
+                m++
+                i += 4
+            }
+            levels[k] = if (m == 0) 0.0 else sqrt(sum / m)
+        }
+        val sorted = levels.sorted()
+        val top = max(1e-4, sorted[(sorted.size * 0.95).toInt().coerceAtMost(sorted.size - 1)])
+        var smooth = 0.0
+        for (k in levels.indices) {
+            val v = (levels[k] / top).coerceIn(0.0, 1.0)
+            smooth = if (v > smooth) v else smooth * 0.82 + v * 0.18
+            levels[k] = smooth
+        }
+        if (encode && frames > 0) audio = encodeAac(all, frames, outRate)
+        return levels
+    }
+
+    /** One song's part as stereo PCM at the song's own rate, with fades. */
+    private fun decodePart(path: String, startMs: Long, durMs: Long, fadeInMs: Long, fadeOutMs: Long): Triple<ShortArray, Int, Int> {
+        val ex = MediaExtractor()
+        if (path.startsWith("content://")) ex.setDataSource(context, android.net.Uri.parse(path), null) else ex.setDataSource(path)
+        var track = -1
+        for (i in 0 until ex.trackCount) {
+            if (ex.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true) {
+                track = i
+                break
+            }
+        }
+        require(track >= 0) { "no audio track" }
+        ex.selectTrack(track)
+        val inFmt = ex.getTrackFormat(track)
+        val dec = MediaCodec.createDecoderByType(inFmt.getString(MediaFormat.KEY_MIME)!!)
+        dec.configure(inFmt, null, null, 0)
+        dec.start()
+        val startUs = startMs * 1000
+        val endUs = startUs + durMs * 1000
+        ex.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+        var rate = inFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+        var channels = inFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+        var floatPcm = false
+        var pcm = ShortArray(1 shl 20)
+        var n = 0
+        val info = MediaCodec.BufferInfo()
+        var inputDone = false
+        try {
+            while (true) {
+                if (!inputDone) {
+                    val inIdx = dec.dequeueInputBuffer(10_000)
+                    if (inIdx >= 0) {
+                        val buf = dec.getInputBuffer(inIdx)!!
+                        val size = ex.readSampleData(buf, 0)
+                        if (size < 0 || ex.sampleTime > endUs + 300_000) {
+                            dec.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                            inputDone = true
+                        } else {
+                            dec.queueInputBuffer(inIdx, 0, size, ex.sampleTime, 0)
+                            ex.advance()
+                        }
+                    }
+                }
+                val outIdx = dec.dequeueOutputBuffer(info, 10_000)
+                if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    val f = dec.outputFormat
+                    rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                    channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                    floatPcm = f.containsKey(MediaFormat.KEY_PCM_ENCODING) && f.getInteger(MediaFormat.KEY_PCM_ENCODING) == 4
+                } else if (outIdx >= 0) {
+                    val buf = dec.getOutputBuffer(outIdx)!!
+                    buf.order(ByteOrder.nativeOrder())
+                    val bytesPer = if (floatPcm) 4 else 2
+                    val frames = info.size / (bytesPer * channels)
+                    for (f in 0 until frames) {
+                        val t = info.presentationTimeUs + f * 1_000_000L / rate
+                        if (t < startUs || t >= endUs) continue
+                        val base = info.offset + f * bytesPer * channels
+                        val l: Short
+                        val r: Short
+                        if (floatPcm) {
+                            val lf = buf.getFloat(base)
+                            val rf = if (channels > 1) buf.getFloat(base + 4) else lf
+                            l = (lf.coerceIn(-1f, 1f) * 32767).toInt().toShort()
+                            r = (rf.coerceIn(-1f, 1f) * 32767).toInt().toShort()
+                        } else {
+                            l = buf.getShort(base)
+                            r = if (channels > 1) buf.getShort(base + 2) else l
+                        }
+                        if (n + 2 > pcm.size) pcm = pcm.copyOf(pcm.size * 2)
+                        pcm[n++] = l
+                        pcm[n++] = r
+                    }
+                    dec.releaseOutputBuffer(outIdx, false)
+                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+                }
+            }
+        } finally {
+            dec.stop()
+            dec.release()
+            ex.release()
+        }
+        val frames = n / 2
+        require(frames > 0) { "the chosen part is outside the song" }
+        val fadeIn = min(frames / 2, max(rate / 10, (fadeInMs * rate / 1000).toInt()))
+        val fadeOut = min(frames / 2, max(rate * 3 / 10, (fadeOutMs * rate / 1000).toInt()))
+        for (i in 0 until fadeIn) {
+            val g = (i.toFloat() / fadeIn).let { it * it }
+            pcm[2 * i] = (pcm[2 * i] * g).toInt().toShort()
+            pcm[2 * i + 1] = (pcm[2 * i + 1] * g).toInt().toShort()
+        }
+        for (i in 0 until fadeOut) {
+            val k = frames - 1 - i
+            val g = (i.toFloat() / fadeOut).let { it * it }
+            pcm[2 * k] = (pcm[2 * k] * g).toInt().toShort()
+            pcm[2 * k + 1] = (pcm[2 * k + 1] * g).toInt().toShort()
+        }
+        return Triple(pcm, frames, rate)
     }
 
     /** Resamples to 48 kHz stereo on the fly and encodes AAC-LC. */

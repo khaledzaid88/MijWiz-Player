@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -55,6 +56,20 @@ class VideoExportResult {
 }
 
 class VideoExportCancelled implements Exception {}
+
+/// One part of a video's sound: [durMs] of a song from [startMs], or silence
+/// when [path] is null. Parts follow each other.
+class AudioPart {
+  const AudioPart(this.path, this.startMs, this.durMs, {this.fadeInMs = 300, this.fadeOutMs = 600});
+  final String? path;
+  final int startMs;
+  final int durMs;
+  final int fadeInMs;
+  final int fadeOutMs;
+
+  Map<String, Object?> toMap() =>
+      {'path': path, 'startMs': startMs, 'durMs': durMs, 'fadeInMs': fadeInMs, 'fadeOutMs': fadeOutMs};
+}
 
 /// Renders the frames, hands them to the phone's encoder and saves the MP4.
 class VideoExporter {
@@ -163,9 +178,11 @@ class VideoExporter {
     double fadeInSec = 0,
     double fadeOutSec = 0,
     String? backgroundVideo,
+    List<AudioPart>? audioParts,
   }) async {
     if (isDesktop) {
       return _runDesktop(
+        audioParts: audioParts,
         scene: scene,
         shape: shape,
         codec: codec,
@@ -181,7 +198,22 @@ class VideoExporter {
     final seconds = scene.durationSec;
     final frames = seconds * fps;
     List<double>? levels;
-    if (audioPath != null) {
+    if (audioParts != null) {
+      // Several songs one after the other (a challenge).
+      onProgress(0, 'تجهيز الصوت…');
+      try {
+        final r = await _ch.invokeMethod<Object>('prepareAudioParts', {
+          'parts': [for (final p in audioParts) p.toMap()],
+          'fps': fps,
+          'encode': withAudio,
+        });
+        if (r is Float64List) levels = r;
+        if (r is List) levels = r.map((e) => (e as num).toDouble()).toList();
+        if (levels != null && levels.every((v) => v < 0.01)) levels = null;
+      } catch (_) {
+        if (withAudio) rethrow;
+      }
+    } else if (audioPath != null) {
       onProgress(0, 'تجهيز الصوت…');
       try {
         final r = await _ch.invokeMethod<Object>('prepareAudio', {
@@ -274,6 +306,7 @@ class VideoExporter {
     double fadeInSec = 0,
     double fadeOutSec = 0,
     String? backgroundVideo,
+    List<AudioPart>? audioParts,
   }) async {
     if (!Desktop.hasFfmpeg) throw Exception('ffmpeg.exe مش موجود جنب MijWiz.exe');
     final seconds = scene.durationSec;
@@ -281,7 +314,20 @@ class VideoExporter {
     final w = shape.width, h = shape.height;
     List<double>? levels;
     String? clip;
-    if (audioPath != null) {
+    if (audioParts != null) {
+      onProgress(0, 'تجهيز الصوت…');
+      levels = [];
+      for (final p in audioParts) {
+        final n = math.max(1, p.durMs * fps ~/ 1000);
+        final l = p.path == null ? null : await FfmpegVideo.clipLevels(p.path!, p.startMs, p.durMs, fps);
+        levels.addAll(l == null ? List<double>.filled(n, 0) : [...l.take(n), ...List<double>.filled(math.max(0, n - l.length), 0)]);
+      }
+      if (levels.every((v) => v < 0.01)) levels = null;
+      if (withAudio) {
+        clip = await FfmpegVideo.joinAudio(audioParts);
+        if (clip == null) throw Exception('ما قدرنا نجهّز صوت الأغاني');
+      }
+    } else if (audioPath != null) {
       onProgress(0, 'تجهيز الصوت…');
       levels = await FfmpegVideo.clipLevels(audioPath, scene.startSec * 1000, seconds * 1000, fps);
       if (levels != null && levels.every((v) => v < 0.01)) levels = null;

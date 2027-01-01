@@ -78,7 +78,15 @@ class VideoScene {
     this.backdrop,
     this.quizChoices = const [],
     this.quizAnswer = 0,
+    this.quizLabel,
+    this.quizRevealSec,
   });
+
+  /// The heading instead of «احزر الأغنية 🎧» (a challenge: «أغنية ٢ من ٥»).
+  final String? quizLabel;
+
+  /// How long the answer shows at the end (default: up to 5 s).
+  final double? quizRevealSec;
 
   /// «احزر الأغنية»: the titles to choose from and which one is right.
   final List<String> quizChoices;
@@ -109,6 +117,8 @@ class VideoScene {
         backdrop: img,
         quizChoices: quizChoices,
         quizAnswer: quizAnswer,
+        quizLabel: quizLabel,
+        quizRevealSec: quizRevealSec,
       ).._blurred = _blurred;
 
   final VideoLook look;
@@ -427,7 +437,7 @@ class VideoScene {
   }
 
   /// When «احزر الأغنية» shows the answer: the last few seconds.
-  double get quizRevealAt => durationSec - math.min(5.0, durationSec / 3);
+  double get quizRevealAt => durationSec - (quizRevealSec ?? math.min(5.0, durationSec / 3));
 
   /// «احزر الأغنية»: the picture hidden behind a blur and a countdown, three
   /// titles to choose from; in the last seconds the picture, the song and the
@@ -452,7 +462,7 @@ class VideoScene {
     // Heading.
     final pill = Rect.fromCenter(center: Offset(cx, top + 50 * k), width: 620 * k, height: 100 * k);
     c.drawRRect(RRect.fromRectAndRadius(pill, Radius.circular(50 * k)), Paint()..color = th.accent);
-    _text(c, 'احزر الأغنية 🎧', Offset(cx, pill.top + 14 * k), 56 * k, th.onAccent, FontWeight.w800, 600 * k);
+    _text(c, quizLabel ?? 'احزر الأغنية 🎧', Offset(cx, pill.top + 14 * k), 56 * k, th.onAccent, FontWeight.w800, 600 * k);
     _text(c, r < 1 ? 'اكتب رقم جوابك بالتعليقات 👇' : 'الجواب الصح…', Offset(cx, pill.bottom + 24 * k), 38 * k, soft,
         FontWeight.w600, 900 * k);
 
@@ -1169,3 +1179,70 @@ class VideoScenePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant VideoScenePainter old) => old.scene != scene;
 }
+
+/// Arabic-Indic digits for counts on screen («٣ من ٥»).
+String arabicDigits(int n) => n.toString().split('').map((d) => '٠١٢٣٤٥٦٧٨٩'[int.parse(d)]).join();
+
+/// «تحدي أغاني»: several «احزر الأغنية» rounds in one video, one after the
+/// other, then a screen asking how many you got, with all the answers.
+class QuizChallengeScene extends VideoScene {
+  QuizChallengeScene({
+    required this.rounds,
+    required this.roundSec,
+    required super.theme,
+    super.fontFamily,
+    this.answers = const [],
+  }) : super(
+          look: VideoLook.quiz,
+          title: '',
+          singer: '',
+          startSec: 0,
+          durationSec: rounds.length * roundSec + outroSec,
+        );
+
+  static const outroSec = 5;
+
+  /// One «احزر الأغنية» scene per song, each [roundSec] long.
+  final List<VideoScene> rounds;
+  final int roundSec;
+
+  /// «title — singer» for each round, shown on the last screen.
+  final List<String> answers;
+
+  @override
+  void paint(Canvas c, Size size, double t, double level) {
+    if (size.width < 8 || size.height < 8) return;
+    final i = t ~/ roundSec;
+    if (i < rounds.length) {
+      rounds[i].paint(c, size, t - i * roundSec, level);
+      return;
+    }
+    _outro(c, size, t - rounds.length * roundSec);
+  }
+
+  void _outro(Canvas c, Size size, double t) {
+    final th = theme;
+    c.drawRect(Offset.zero & size, Paint()..color = th.bg);
+    MotifPainter(th, cover: true).paint(c, size);
+    final k = math.min(size.width / 1080, size.height / 1640);
+    final cx = size.width / 2;
+    final a = (t / .5).clamp(0.0, 1.0);
+    final n = rounds.length;
+    var y = (size.height - (420 + 70 * answers.length) * k) / 2;
+    final pill = Rect.fromCenter(center: Offset(cx, y + 60 * k), width: 860 * k, height: 120 * k);
+    c.drawRRect(RRect.fromRectAndRadius(pill, Radius.circular(60 * k)), Paint()..color = th.accent.withValues(alpha: a));
+    _text(c, 'كم وحدة عرفت من ${arabicDigits(n)}؟', Offset(cx, pill.top + 20 * k), 62 * k,
+        th.onAccent.withValues(alpha: a), FontWeight.w800, 820 * k);
+    y = pill.bottom + 30 * k;
+    y += _text(c, 'اكتب علامتك بالتعليقات 👇', Offset(cx, y), 42 * k, th.text.withValues(alpha: a), FontWeight.w700, 960 * k);
+    y += 40 * k;
+    for (var i = 0; i < answers.length; i++) {
+      final show = ((t - .4 - i * .25) / .3).clamp(0.0, 1.0);
+      _text(c, '${arabicDigits(i + 1)}. ${answers[i]}', Offset(cx, y), 38 * k, th.muted.withValues(alpha: show),
+          FontWeight.w600, 960 * k);
+      y += 70 * k;
+    }
+    _mark(c, size, k);
+  }
+}
+

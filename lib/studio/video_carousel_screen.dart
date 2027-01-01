@@ -26,6 +26,7 @@ import '../video/video_export.dart';
 import '../video/video_scene.dart';
 import 'caption.dart';
 import 'part_picker.dart';
+import 'quiz_choices.dart';
 import 'song_picker.dart';
 import '../platform/desktop.dart';
 
@@ -43,15 +44,22 @@ class _Item {
   Color? art;
   String? ownCover; // a picture for this video only
 
+  // «تحدي أغاني»: the titles to choose from and the right one.
+  List<String> choices = const [];
+  int answer = 0;
+
   int get songLen => math.max(song.durationSec ?? 225, 10);
 }
 
 /// «كاروسيل»: a short video for each of several songs, all in the same look,
 /// to post together as one carousel (swipe from song to song).
 class VideoCarouselScreen extends StatefulWidget {
-  const VideoCarouselScreen({super.key, this.songs = const []});
+  const VideoCarouselScreen({super.key, this.songs = const [], this.quiz = false});
 
   final List<Song> songs;
+
+  /// «تحدي أغاني»: the songs become «احزر الأغنية» rounds in one video.
+  final bool quiz;
 
   @override
   State<VideoCarouselScreen> createState() => _VideoCarouselScreenState();
@@ -62,10 +70,13 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
   static const _max = 10;
 
   late final List<_Item> _items = [for (final s in widget.songs.take(_max)) _Item(s)];
-  VideoLook _look = VideoLook.vinyl;
+  late VideoLook _look = widget.quiz ? VideoLook.quiz : VideoLook.vinyl;
   late MijTheme _theme = context.read<ThemeController>().theme;
-  VideoShape _shape = VideoShape.post;
-  int _dur = 15;
+  late VideoShape _shape = widget.quiz ? VideoShape.story : VideoShape.post;
+
+  /// Each video's length; in a challenge, each round's (guess + answer).
+  late int _dur = widget.quiz ? 8 + _reveal : 15;
+  static const _reveal = 3;
   bool _audio = true;
   String? _font;
   final _time = ValueNotifier<double>(0);
@@ -169,8 +180,17 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
     stream.addListener(l);
   }
 
+  void _ensureChoices(_Item it, {bool again = false}) {
+    if (!widget.quiz || (it.choices.isNotEmpty && !again)) return;
+    final (choices, answer) = makeQuizChoices(context.read<CatalogStore>(), _lib.display(it.song));
+    it.choices = choices;
+    it.answer = answer;
+  }
+
   VideoScene _sceneOf(_Item it) {
     final s = _lib.display(it.song);
+    _ensureChoices(it);
+    final i = _items.indexOf(it);
     return VideoScene(
       look: _look,
       theme: _theme,
@@ -181,6 +201,10 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
       cover: it.cover,
       fontFamily: _font,
       artColor: it.art,
+      quizChoices: it.choices,
+      quizAnswer: it.answer,
+      quizLabel: widget.quiz ? 'أغنية ${arabicDigits(i + 1)} من ${arabicDigits(_items.length)}' : null,
+      quizRevealSec: widget.quiz ? _reveal.toDouble() : null,
     );
   }
 
@@ -333,7 +357,131 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
 
   // ------------------------------------------------------------ export
 
+  /// «تحدي أغاني»: every round in one video, then «كم وحدة عرفت؟».
+  Future<void> _exportChallenge() async {
+    if (_items.length < 2) {
+      showMessage(context, 'ضيف أغنيتين على الأقل للتحدي');
+      return;
+    }
+    if (_items.any((x) => x.loading)) {
+      showMessage(context, 'استنى شوي، لسا عم تجهز الأغاني');
+      return;
+    }
+    final missing = [for (final it in _items) if (it.path == null) _lib.display(it.song).title];
+    if (_audio && missing.isNotEmpty) {
+      showMessage(context, 'ما قدرنا نحمّل: ${missing.join('، ')}. شيلها أو جرّب كمان مرة.');
+      return;
+    }
+    final songs = [for (final it in _items) _lib.display(it.song)];
+    final scene = QuizChallengeScene(
+      rounds: [for (final it in _items) _sceneOf(it)],
+      roundSec: _dur,
+      theme: _theme,
+      fontFamily: _font,
+      answers: [for (final s in songs) '${quizTitle(s.title)} — ${s.singer}'],
+    );
+    final parts = [
+      for (final it in _items) AudioPart(it.path, _startOf(it) * 1000, _dur * 1000),
+      const AudioPart(null, 0, QuizChallengeScene.outroSec * 1000),
+    ];
+    final progress = ValueNotifier<(double, String)>((0, 'تجهيز…'));
+    final exporter = VideoExporter();
+    var cancelled = false;
+    setState(() => _exporting = true);
+    unawaited(showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: const Text('جارٍ إنشاء فيديو التحدي'),
+          content: ValueListenableBuilder<(double, String)>(
+            valueListenable: progress,
+            builder: (_, v, __) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(v.$2),
+              const SizedBox(height: 12),
+              LinearProgressIndicator(value: v.$1 <= 0 ? null : v.$1),
+              const SizedBox(height: 8),
+              Text('${(v.$1 * 100).round()}٪', textAlign: TextAlign.center),
+            ]),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                cancelled = true;
+                exporter.cancel();
+              },
+              child: const Text('إلغاء'),
+            ),
+          ],
+        ),
+      ),
+    ));
+    await AppChannel.keepScreenOn(true);
+    _ticker.stop();
+    VideoExportResult? result;
+    Object? error;
+    try {
+      result = await exporter.run(
+        scene: scene,
+        shape: _shape,
+        codec: VideoCodec.h264,
+        withAudio: _audio,
+        audioPath: _items.first.path,
+        audioParts: parts,
+        fileName: 'MijWiz-challenge-${DateTime.now().millisecondsSinceEpoch ~/ 1000}',
+        onProgress: (p, stage) => progress.value = (p, stage),
+      );
+    } catch (e) {
+      error = e;
+    } finally {
+      await AppChannel.keepScreenOn(false);
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        _ticker.start();
+        setState(() => _exporting = false);
+      }
+    }
+    if (!mounted || cancelled || error is VideoExportCancelled) return;
+    if (result == null) {
+      showMessage(context, 'تعذر إنشاء الفيديو: $error');
+      return;
+    }
+    final done = result;
+    final n = arabicDigits(_items.length);
+    // No titles or singers: that would give the answers away.
+    var caption = 'تحدي: احزر $n أغاني 🎧\nكم وحدة عرفت؟ اكتب علامتك بالتعليقات 👇 والأجوبة بآخر الفيديو\n\n'
+        '#احزر_الأغنية #تحدي #موسيقى_عربية #اغاني #MijWiz';
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(20, 20, 20, 12 + MediaQuery.viewInsetsOf(ctx).bottom),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('فيديو التحدي جاهز ✓', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text(done.inGallery ? 'انحفظ بالمعرض، بمجلد Movies/MijWiz.' : 'جاهز للمشاركة.'),
+            const SizedBox(height: 12),
+            CaptionBox(initial: caption, onChanged: (v) => caption = v),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              icon: const Icon(Icons.share),
+              label: const Text('مشاركة أو نشر'),
+              onPressed: () {
+                Navigator.pop(ctx);
+                Share.shareXFiles([XFile(done.path, mimeType: 'video/mp4')], text: caption);
+              },
+            ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('تم')),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Future<void> _export() async {
+    if (widget.quiz) return _exportChallenge();
     final ready = _items.where((x) => !x.loading).toList();
     if (ready.isEmpty) return;
     if (_items.any((x) => x.loading)) {
@@ -481,7 +629,10 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('ضيف أغاني، أو اختار مطرب وبنحطلك أشهر 5 أغاني إله.\nكل أغنية بتصير فيديو قصير بنفس الشكل.',
+          child: Text(
+              widget.quiz
+                  ? 'ضيف الأغاني اللي بدك ياها بالتحدي (من ٢ لـ ١٠)، بالترتيب اللي بدك.\nكلها بتصير فيديو واحد: حزورة ورا حزورة، وبالآخر «كم وحدة عرفت؟».'
+                  : 'ضيف أغاني، أو اختار مطرب وبنحطلك أشهر 5 أغاني إله.\nكل أغنية بتصير فيديو قصير بنفس الشكل.',
               textAlign: TextAlign.center, style: TextStyle(color: t.muted, height: 1.6)),
         ),
       );
@@ -570,6 +721,12 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
             ),
         ]),
         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (widget.quiz)
+            IconButton(
+              tooltip: 'خيارات تانية',
+              icon: const Icon(Icons.shuffle),
+              onPressed: () => setState(() => _ensureChoices(it, again: true)),
+            ),
           IconButton(tooltip: 'المقطع والصورة', icon: const Icon(Icons.content_cut), onPressed: () => _editPart(it)),
           IconButton(tooltip: 'شيل', icon: const Icon(Icons.close), onPressed: () => _remove(it)),
         ]),
@@ -583,7 +740,7 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
     context.watch<LibraryStore>();
     final themes = <MijTheme>[...mijThemes];
     return PageScaffold(
-      title: 'كاروسيل فيديوهات',
+      title: widget.quiz ? 'تحدي أغاني' : 'كاروسيل فيديوهات',
       body: Column(children: [
         SizedBox(height: MediaQuery.sizeOf(context).height * .34, child: _preview()),
         Expanded(
@@ -611,16 +768,30 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
             if (_items.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text('المقطع بيختار لحاله أقوى جزء بالأغنية. من ✂ بتغيّره وبتسمعه، وبتغيّر صورة الأغنية. اسحب الرقم لترتّب.',
+                child: Text(
+                    widget.quiz
+                        ? 'المقطع بيختار لحاله أقوى جزء، ومن ✂ بتغيّره. من 🔀 بتغيّر الخيارات. اسحب الرقم لترتّب.'
+                        : 'المقطع بيختار لحاله أقوى جزء بالأغنية. من ✂ بتغيّره وبتسمعه، وبتغيّر صورة الأغنية. اسحب الرقم لترتّب.',
                     style: TextStyle(color: t.muted, fontSize: 12)),
               ),
-            _title('الشكل (واحد لكل الفيديوهات)'),
-            Wrap(children: [for (final l in VideoLook.values.where((l) => l != VideoLook.quiz)) _chip(l.label, l == _look, () => setState(() => _look = l))]),
-            _title('طول كل فيديو'),
-            Wrap(children: [
-              for (final d in const [15, 30, 60])
-                _chip(d < 60 ? '$d ث' : 'دقيقة', d == _dur, () => setState(() => _dur = d)),
-            ]),
+            if (widget.quiz) ...[
+              _title('وقت الحزر لكل أغنية'),
+              Wrap(children: [
+                for (final g in const [5, 8, 10])
+                  _chip('$g ث', g + _reveal == _dur, () => setState(() => _dur = g + _reveal)),
+              ]),
+              Text(
+                  'وبعدها $_reveal ثواني للجواب. الفيديو كله تقريباً ${_items.length * _dur + QuizChallengeScene.outroSec} ثانية.',
+                  style: TextStyle(color: t.muted, fontSize: 12)),
+            ] else ...[
+              _title('الشكل (واحد لكل الفيديوهات)'),
+              Wrap(children: [for (final l in VideoLook.values.where((l) => l != VideoLook.quiz)) _chip(l.label, l == _look, () => setState(() => _look = l))]),
+              _title('طول كل فيديو'),
+              Wrap(children: [
+                for (final d in const [15, 30, 60])
+                  _chip(d < 60 ? '$d ث' : 'دقيقة', d == _dur, () => setState(() => _dur = d)),
+              ]),
+            ],
             _title('المقاس'),
             Wrap(children: [
               for (final sh in const [VideoShape.post, VideoShape.square, VideoShape.story])
@@ -647,7 +818,8 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             onPressed: _exporting || _items.isEmpty ? null : _export,
             icon: const Icon(Icons.download),
-            label: Text(_items.length > 1 ? 'اعمل ${_items.length} فيديوهات' : 'اعمل الفيديو',
+            label: Text(
+                widget.quiz ? 'اعمل فيديو التحدي' : (_items.length > 1 ? 'اعمل ${_items.length} فيديوهات' : 'اعمل الفيديو'),
                 style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
           ),
         ),

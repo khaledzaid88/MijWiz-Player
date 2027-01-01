@@ -59,6 +59,7 @@ class _StudioScreenState extends State<StudioScreen> {
   }
 
   void _carousel() => _open(VideoCarouselScreen(songs: [if (_song case final s?) s]));
+  void _challenge() => _open(VideoCarouselScreen(quiz: true, songs: [if (_song case final s?) s]));
 
   @override
   Widget build(BuildContext context) {
@@ -151,6 +152,8 @@ class _StudioScreenState extends State<StudioScreen> {
                     final s = await _ensureSong();
                     if (s != null && mounted) _open(VideoExportScreen(song: s, look: VideoLook.quiz));
                   }),
+                  action(Icons.emoji_events_outlined, 'تحدي أغاني', 'كذا حزورة ورا بعض بفيديو واحد، وبالآخر «كم وحدة عرفت؟»',
+                      const Color(0xFFE2725B), _challenge),
                   action(Icons.leaderboard_outlined, 'أفضل 5', 'أكثر 5 سمعتهم هالأسبوع، وبتعدّلهم بإيدك', const Color(0xFFF5A524),
                       _top5),
                   action(Icons.view_carousel_outlined, 'كاروسيل', 'فيديو قصير لكل أغنية، ورا بعض بنفس الشكل', const Color(0xFF34C3A0),

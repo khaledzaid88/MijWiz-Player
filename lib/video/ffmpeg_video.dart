@@ -8,6 +8,7 @@ import 'dart:ui' as ui;
 import 'package:path_provider/path_provider.dart';
 
 import '../platform/desktop.dart';
+import 'video_export.dart';
 
 /// The studio's video work on Windows, done by ffmpeg (shipped next to
 /// MijWiz.exe): the same jobs the phone does with its own decoder and encoder.
@@ -103,6 +104,49 @@ class FfmpegVideo {
       '-ar', '48000', '-ac', '2', '-c:a', 'aac', '-b:a', '192k', out,
     ]);
     return r.exitCode == 0 && File(out).existsSync() ? out : null;
+  }
+
+  /// Several parts (songs or silence) one after the other, as one AAC file.
+  static Future<String?> joinAudio(List<AudioPart> parts) async {
+    final tmp = (await getTemporaryDirectory()).path;
+    final pieces = <String>[];
+    try {
+      for (final p in parts) {
+        String? piece;
+        if (p.path == null) {
+          piece = '$tmp\\mijwiz-silence-${DateTime.now().microsecondsSinceEpoch}.m4a';
+          final r = await Process.run(Desktop.ffmpeg, [
+            '-v', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', //
+            '-t', (p.durMs / 1000).toStringAsFixed(3), '-c:a', 'aac', '-b:a', '192k', piece,
+          ]);
+          if (r.exitCode != 0) return null;
+        } else {
+          piece = await clipAudio(p.path!, p.startMs, p.durMs, p.fadeInMs, p.fadeOutMs);
+        }
+        if (piece == null) return null;
+        pieces.add(piece);
+      }
+      final out = '$tmp\\mijwiz-joined-${DateTime.now().microsecondsSinceEpoch}.m4a';
+      // Each piece padded or cut to its exact length, so the sound stays with the pictures.
+      final filters = [
+        for (var i = 0; i < parts.length; i++)
+          '[$i:a]apad,atrim=0:${(parts[i].durMs / 1000).toStringAsFixed(3)},asetpts=PTS-STARTPTS[a$i]'
+      ];
+      final r = await Process.run(Desktop.ffmpeg, [
+        '-v', 'error', '-y', //
+        for (final p in pieces) ...['-i', p],
+        '-filter_complex',
+        '${filters.join(';')};${[for (var i = 0; i < parts.length; i++) '[a$i]'].join()}concat=n=${parts.length}:v=0:a=1[out]',
+        '-map', '[out]', '-ar', '48000', '-ac', '2', '-c:a', 'aac', '-b:a', '192k', out,
+      ]);
+      return r.exitCode == 0 && File(out).existsSync() ? out : null;
+    } finally {
+      for (final p in pieces) {
+        try {
+          File(p).deleteSync();
+        } catch (_) {}
+      }
+    }
   }
 
   /// A video's length in milliseconds (0 if unknown).

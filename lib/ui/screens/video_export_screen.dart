@@ -13,7 +13,6 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../audio/audio_handler.dart';
 import '../../catalog/catalog_store.dart';
-import '../../data/arabic_search.dart';
 import '../../data/catalog_api.dart';
 import '../../data/download_store.dart';
 import '../../data/library_store.dart';
@@ -25,6 +24,7 @@ import '../../video/video_scene.dart';
 import '../../studio/caption.dart';
 import '../../platform/desktop.dart';
 import '../../studio/part_picker.dart';
+import '../../studio/quiz_choices.dart';
 import '../edit_song.dart';
 import '../widgets/common.dart';
 import '../widgets/mini_player.dart';
@@ -297,37 +297,11 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
         quizAnswer: _quizAnswer,
       );
 
-  static String _shortTitle(String t) => t.split(' - ').first.trim();
-
-  /// Two other songs close to this one (same style or era, other singers,
-  /// known enough to be fair guesses), mixed with this song's title.
+  /// Two other songs close to this one, mixed with this song's title.
   void _makeQuiz() {
-    final catalog = context.read<CatalogStore>();
-    final me = _song;
-    final mine = normalizeArabic(_shortTitle(me.title));
-    final meSinger = me.singerId ?? me.singer;
-    final rnd = math.Random();
-    final pool = <Song>[];
-    if (catalog.ready) {
-      for (final tag in catalog.tagsOfId(me.id)) {
-        if (tag.startsWith('c:')) continue;
-        pool.addAll(catalog.songsInTag(tag));
-      }
-      if (pool.length < 40) pool.addAll(catalog.songsFor('c:top'));
-    }
-    pool.shuffle(rnd);
-    final picked = <String>[];
-    final seen = {mine};
-    for (final s in pool) {
-      if (picked.length == 2) break;
-      if ((s.singerId ?? s.singer) == meSinger || (s.listens ?? 0) < 20000) continue;
-      final title = _shortTitle(s.title);
-      if (title.isEmpty || title.length > 28 || !seen.add(normalizeArabic(title))) continue;
-      picked.add(title);
-    }
-    final all = [_shortTitle(me.title), ...picked]..shuffle(rnd);
-    _quizChoices = all;
-    _quizAnswer = all.indexOf(_shortTitle(me.title));
+    final (choices, answer) = makeQuizChoices(context.read<CatalogStore>(), _song);
+    _quizChoices = choices;
+    _quizAnswer = answer;
   }
 
   void _pickLook(VideoLook l) {
