@@ -148,6 +148,54 @@ void main() {
         log.writeln('$name: FAILED $e');
       }
     }
+    // «تحدي أغاني»: three rounds of 6 s in one video, then the last screen.
+    try {
+      final sw = Stopwatch()..start();
+      VideoScene round(int i) => VideoScene(
+            look: VideoLook.quiz,
+            theme: th('nineties'),
+            title: 'أغنية $i',
+            singer: 'مطرب $i',
+            startSec: i * 2,
+            durationSec: 6,
+            cover: coverImg,
+            quizChoices: const ['خيار أول', 'خيار ثاني', 'خيار ثالث'],
+            quizAnswer: i % 3,
+            quizLabel: 'أغنية ${arabicDigits(i + 1)} من ٣',
+            quizRevealSec: 3,
+          );
+      final challenge = QuizChallengeScene(
+        rounds: [for (var i = 0; i < 3; i++) round(i)],
+        roundSec: 6,
+        theme: th('nineties'),
+        answers: const ['أغنية أولى — مطرب', 'أغنية ثانية — مطرب', 'أغنية ثالثة — مطرب'],
+      );
+      for (final (name, at) in [('round2', 7.0), ('outro', 21.5)]) {
+        final rec2 = ui.PictureRecorder();
+        final c = ui.Canvas(rec2)..scale(1 / 3);
+        challenge.paint(c, const ui.Size(1080, 1920), at, 0.8);
+        final small = await rec2.endRecording().toImage(360, 640);
+        final png = await small.toByteData(format: ui.ImageByteFormat.png);
+        await File('${out.path}/still-challenge-$name.png').writeAsBytes(png!.buffer.asUint8List());
+      }
+      final r = await VideoExporter().run(
+        scene: challenge,
+        shape: VideoShape.story,
+        codec: VideoCodec.h264,
+        withAudio: true,
+        audioPath: song,
+        audioParts: [
+          for (var i = 0; i < 3; i++) AudioPart(song, i * 2000, 6000),
+          const AudioPart(null, 0, QuizChallengeScene.outroSec * 1000),
+        ],
+        fileName: 'video-challenge',
+        onProgress: (_, __) {},
+      );
+      await File(r.path).copy('${out.path}/video-challenge.mp4');
+      log.writeln('video-challenge: OK ${r.bytes} bytes, ${challenge.durationSec} s, ${sw.elapsedMilliseconds} ms');
+    } catch (e) {
+      log.writeln('video-challenge: FAILED $e');
+    }
     await File('${out.path}/log.txt').writeAsString(log.toString());
     // ignore: avoid_print
     print(log);
