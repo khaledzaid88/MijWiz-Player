@@ -7,6 +7,7 @@ import '../data/library_store.dart';
 import '../data/models.dart';
 import '../theme/themes.dart';
 import '../ui/screens/video_export_screen.dart';
+import '../video/video_scene.dart';
 import '../ui/widgets/artwork.dart';
 import '../ui/widgets/common.dart';
 import '../platform/desktop.dart';
@@ -144,6 +145,11 @@ class _StudioScreenState extends State<StudioScreen> {
                   action(Icons.image_outlined, 'صورة للأغنية', 'بوست أو ستوري للأغنية', const Color(0xFF3E8BFF), () async {
                     final s = await _ensureSong();
                     if (s != null && mounted) _open(PostScreen.song(song: s));
+                  }),
+                  action(Icons.quiz_outlined, 'احزر الأغنية', 'فيديو بصورة مخفية وتلات خيارات، والجواب بالآخر',
+                      const Color(0xFF9B5DE5), () async {
+                    final s = await _ensureSong();
+                    if (s != null && mounted) _open(VideoExportScreen(song: s, look: VideoLook.quiz));
                   }),
                   action(Icons.leaderboard_outlined, 'أفضل 5', 'أكثر 5 سمعتهم هالأسبوع، وبتعدّلهم بإيدك', const Color(0xFFF5A524),
                       _top5),

@@ -7,7 +7,7 @@ import '../theme/backdrop.dart';
 import '../theme/themes.dart';
 import '../ui/widgets/mij_logo.dart';
 
-enum VideoLook { vinyl, wave, title, player, auto, carplay, cassette, polaroid, nowPlaying, radio }
+enum VideoLook { vinyl, wave, title, player, auto, carplay, cassette, polaroid, nowPlaying, radio, quiz }
 
 extension VideoLookName on VideoLook {
   String get label => switch (this) {
@@ -21,6 +21,7 @@ extension VideoLookName on VideoLook {
         VideoLook.polaroid => 'بولارويد',
         VideoLook.nowPlaying => 'عم بسمع هلأ',
         VideoLook.radio => 'راديو قديم',
+        VideoLook.quiz => 'احزر الأغنية',
       };
 
   /// Looks drawn in the song picture's own colours (the theme is used only
@@ -75,7 +76,13 @@ class VideoScene {
     this.artColor,
     this.texts = const [],
     this.backdrop,
+    this.quizChoices = const [],
+    this.quizAnswer = 0,
   });
+
+  /// «احزر الأغنية»: the titles to choose from and which one is right.
+  final List<String> quizChoices;
+  final int quizAnswer;
 
   /// Lines of text over the video.
   final List<VideoText> texts;
@@ -100,6 +107,8 @@ class VideoScene {
         artColor: artColor,
         texts: texts,
         backdrop: img,
+        quizChoices: quizChoices,
+        quizAnswer: quizAnswer,
       ).._blurred = _blurred;
 
   final VideoLook look;
@@ -224,6 +233,7 @@ class VideoScene {
       return;
     }
     if (look == VideoLook.nowPlaying) return _nowPlaying(c, size, t, level);
+    if (look == VideoLook.quiz) return _quiz(c, size, t, level);
     final w = size.width, h = size.height;
     final th = theme;
     if (!_paintBackdrop(c, size)) {
@@ -414,6 +424,102 @@ class VideoScene {
       final hh = 120 * k * _act(i, t, level);
       c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, baseY - hh, bw, hh), Radius.circular(bw / 2)), p);
     }
+  }
+
+  /// When «احزر الأغنية» shows the answer: the last few seconds.
+  double get quizRevealAt => durationSec - math.min(5.0, durationSec / 3);
+
+  /// «احزر الأغنية»: the picture hidden behind a blur and a countdown, three
+  /// titles to choose from; in the last seconds the picture, the song and the
+  /// right answer show.
+  void _quiz(Canvas c, Size size, double t, double level) {
+    final th = theme;
+    final photo = _paintBackdrop(c, size);
+    if (!photo) {
+      c.drawRect(Offset.zero & size, Paint()..color = th.bg);
+      MotifPainter(th, cover: true).paint(c, size);
+    }
+    final ink = photo ? Colors.white : th.text;
+    final soft = photo ? Colors.white.withValues(alpha: .8) : th.muted;
+    final k = math.min(size.width / 1080, size.height / 1640);
+    final cx = size.width / 2;
+    final top = (size.height - 1500 * k) / 2;
+    final reveal = quizRevealAt;
+    // 0 while guessing, 1 once the answer is out (a short pop between).
+    final r = ((t - reveal) / .45).clamp(0.0, 1.0);
+    final ease = Curves.easeOutBack.transform(r);
+
+    // Heading.
+    final pill = Rect.fromCenter(center: Offset(cx, top + 50 * k), width: 620 * k, height: 100 * k);
+    c.drawRRect(RRect.fromRectAndRadius(pill, Radius.circular(50 * k)), Paint()..color = th.accent);
+    _text(c, 'احزر الأغنية 🎧', Offset(cx, pill.top + 14 * k), 56 * k, th.onAccent, FontWeight.w800, 600 * k);
+    _text(c, r < 1 ? 'اكتب رقم جوابك بالتعليقات 👇' : 'الجواب الصح…', Offset(cx, pill.bottom + 24 * k), 38 * k, soft,
+        FontWeight.w600, 900 * k);
+
+    // The picture: blurred with a countdown, then clear.
+    final side = 560 * k * (1 + .03 * level * (1 - r) + .04 * ease * (1 - r));
+    final pic = Rect.fromCenter(center: Offset(cx, top + 520 * k), width: side, height: side);
+    final rr = RRect.fromRectAndRadius(pic, Radius.circular(36 * k));
+    c.drawRRect(rr.shift(Offset(0, 14 * k)), Paint()..color = Colors.black.withValues(alpha: .25));
+    if (r < 1) {
+      c.saveLayer(pic.inflate(2), Paint());
+      c.clipRRect(rr);
+      c.saveLayer(pic, Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: 34 * k, sigmaY: 34 * k));
+      _cover(c, pic.inflate(60 * k));
+      c.restore();
+      c.drawRRect(rr, Paint()..color = Colors.black.withValues(alpha: .35 * (1 - r)));
+      c.restore();
+      // Countdown ring with the seconds left.
+      final left = math.max(0.0, reveal - t);
+      final ring = Rect.fromCenter(center: pic.center, width: 230 * k, height: 230 * k);
+      c.drawCircle(ring.center, 115 * k, Paint()..color = Colors.black.withValues(alpha: .45 * (1 - r)));
+      c.drawArc(
+          ring.deflate(10 * k),
+          -math.pi / 2,
+          -2 * math.pi * (reveal <= 0 ? 0 : left / reveal),
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 14 * k
+            ..strokeCap = StrokeCap.round
+            ..color = th.accent.withValues(alpha: 1 - r));
+      _text(c, left > 0 ? '${left.ceil()}' : '؟', Offset(ring.center.dx, ring.center.dy - 62 * k), 96 * k,
+          Colors.white.withValues(alpha: 1 - r), FontWeight.w800, 200 * k);
+    }
+    if (r > 0) {
+      c.saveLayer(pic.inflate(20 * k), Paint()..color = Colors.white.withValues(alpha: r));
+      _cover(c, pic, radius: 36 * k);
+      c.restore();
+    }
+
+    // The three choices.
+    const digits = ['١', '٢', '٣', '٤'];
+    final rowW = 880 * k, rowH = 112 * k;
+    var y = pic.bottom + 60 * k;
+    for (var i = 0; i < quizChoices.length && i < 4; i++) {
+      final right = i == quizAnswer;
+      final row = Rect.fromCenter(center: Offset(cx, y + rowH / 2), width: rowW, height: rowH);
+      final rrow = RRect.fromRectAndRadius(row, Radius.circular(rowH / 2));
+      final base = photo ? Colors.black.withValues(alpha: .4) : th.surface;
+      final fill = right ? Color.lerp(base, th.accent, r)! : base.withValues(alpha: base.a * (1 - .45 * r));
+      c.drawRRect(rrow, Paint()..color = fill);
+      final fg = right ? Color.lerp(ink, th.onAccent, r)! : ink.withValues(alpha: 1 - .55 * r);
+      // Number badge on the right (Arabic reads from the right).
+      final badge = Offset(row.right - rowH / 2, row.center.dy);
+      c.drawCircle(badge, rowH * .36,
+          Paint()..color = right ? Color.lerp(th.accent, th.onAccent, r)! : th.accent.withValues(alpha: 1 - .5 * r));
+      _text(c, right && r >= 1 ? '✓' : digits[i], Offset(badge.dx, badge.dy - 30 * k), 44 * k,
+          right ? Color.lerp(th.onAccent, th.accent, r)! : th.onAccent, FontWeight.w800, rowH);
+      _text(c, quizChoices[i], Offset(row.right - rowH - 14 * k, row.center.dy - 30 * k), 44 * k, fg, FontWeight.w700,
+          rowW - rowH - 60 * k,
+          align: TextAlign.right);
+      y += rowH + 24 * k;
+    }
+    // The singer, once it's out.
+    if (r > 0) {
+      _text(c, singer, Offset(cx, y + 6 * k), 40 * k, soft.withValues(alpha: soft.a * r), FontWeight.w600, 900 * k);
+    }
+    _mark(c, size, k);
   }
 
   /// «عم بسمع هلأ»: the song's picture blurred behind a story card.

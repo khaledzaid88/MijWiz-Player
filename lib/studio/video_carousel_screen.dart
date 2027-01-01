@@ -615,7 +615,7 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
                     style: TextStyle(color: t.muted, fontSize: 12)),
               ),
             _title('الشكل (واحد لكل الفيديوهات)'),
-            Wrap(children: [for (final l in VideoLook.values) _chip(l.label, l == _look, () => setState(() => _look = l))]),
+            Wrap(children: [for (final l in VideoLook.values.where((l) => l != VideoLook.quiz)) _chip(l.label, l == _look, () => setState(() => _look = l))]),
             _title('طول كل فيديو'),
             Wrap(children: [
               for (final d in const [15, 30, 60])

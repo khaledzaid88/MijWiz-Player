@@ -13,6 +13,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../audio/audio_handler.dart';
 import '../../catalog/catalog_store.dart';
+import '../../data/arabic_search.dart';
 import '../../data/catalog_api.dart';
 import '../../data/download_store.dart';
 import '../../data/library_store.dart';
@@ -31,9 +32,12 @@ import '../widgets/mini_player.dart';
 /// Makes a video of part of a song for social media: look, length, the
 /// part of the song, theme, shape, file type, with or without the sound.
 class VideoExportScreen extends StatefulWidget {
-  const VideoExportScreen({super.key, required this.song});
+  const VideoExportScreen({super.key, required this.song, this.look});
 
   final Song song;
+
+  /// The look to start with (the studio's «احزر الأغنية» opens the quiz).
+  final VideoLook? look;
 
   @override
   State<VideoExportScreen> createState() => _VideoExportScreenState();
@@ -63,6 +67,10 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
   bool _previewing = false;
   bool _fetching = false;
   String? _font;
+
+  // «احزر الأغنية»: three titles (this song's and two others) and the right one.
+  List<String> _quizChoices = const [];
+  int _quizAnswer = 0;
 
   // The studio's additions.
   late final TabController _tabs = TabController(length: 5, vsync: this);
@@ -96,6 +104,7 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
       if (mounted) setState(() => _hevc = v);
     });
     _loadCover();
+    if (widget.look != null) _pickLook(widget.look!);
     // The real shape of the song for picking the part (loads the song once).
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadWaveform());
   }
@@ -284,7 +293,52 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
         artColor: _artColor,
         texts: List.of(_texts),
         backdrop: _bgImage ?? _bgFrame,
+        quizChoices: _quizChoices,
+        quizAnswer: _quizAnswer,
       );
+
+  static String _shortTitle(String t) => t.split(' - ').first.trim();
+
+  /// Two other songs close to this one (same style or era, other singers,
+  /// known enough to be fair guesses), mixed with this song's title.
+  void _makeQuiz() {
+    final catalog = context.read<CatalogStore>();
+    final me = _song;
+    final mine = normalizeArabic(_shortTitle(me.title));
+    final meSinger = me.singerId ?? me.singer;
+    final rnd = math.Random();
+    final pool = <Song>[];
+    if (catalog.ready) {
+      for (final tag in catalog.tagsOfId(me.id)) {
+        if (tag.startsWith('c:')) continue;
+        pool.addAll(catalog.songsInTag(tag));
+      }
+      if (pool.length < 40) pool.addAll(catalog.songsFor('c:top'));
+    }
+    pool.shuffle(rnd);
+    final picked = <String>[];
+    final seen = {mine};
+    for (final s in pool) {
+      if (picked.length == 2) break;
+      if ((s.singerId ?? s.singer) == meSinger || (s.listens ?? 0) < 20000) continue;
+      final title = _shortTitle(s.title);
+      if (title.isEmpty || title.length > 28 || !seen.add(normalizeArabic(title))) continue;
+      picked.add(title);
+    }
+    final all = [_shortTitle(me.title), ...picked]..shuffle(rnd);
+    _quizChoices = all;
+    _quizAnswer = all.indexOf(_shortTitle(me.title));
+  }
+
+  void _pickLook(VideoLook l) {
+    if (l == VideoLook.quiz && _look != VideoLook.quiz) {
+      if (_quizChoices.isEmpty) _makeQuiz();
+      // Short: guess for ten seconds, then the answer.
+      _dur = math.min(15, _maxDur);
+      _start = _start.clamp(0, _songLen - _dur);
+    }
+    _look = l;
+  }
 
   /// Fade lengths in seconds for the chosen fade (none, start, end, both).
   double get _fadeIn => (_fade == 1 || _fade == 3) ? math.min(2.0, _dur / 4) : 0;
@@ -417,7 +471,10 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
     }
     final mb = (result.bytes / (1024 * 1024)).toStringAsFixed(1);
     final done = result;
-    var caption = captionFor(_song, context.read<CatalogStore>());
+    // A quiz caption mustn't give the answer away.
+    var caption = _look == VideoLook.quiz
+        ? 'احزر الأغنية 🎧\nاكتب رقم جوابك بالتعليقات 👇 والجواب بآخر الفيديو\n\n#احزر_الأغنية #موسيقى_عربية #اغاني #MijWiz'
+        : captionFor(_song, context.read<CatalogStore>());
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -620,7 +677,28 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
     final themes = <MijTheme>[...mijThemes];
     return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), children: [
       _label('الشكل', _look.label),
-      _chips<VideoLook>(VideoLook.values, _look, (l) => l.label, (l) => _look = l),
+      _chips<VideoLook>(VideoLook.values, _look, (l) => l.label, _pickLook),
+      if (_look == VideoLook.quiz) ...[
+        _label('الخيارات', 'الجواب بيبيّن بآخر ${(_dur - _scene.quizRevealAt).round()} ثواني'),
+        for (var i = 0; i < _quizChoices.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(children: [
+              Icon(i == _quizAnswer ? Icons.check_circle : Icons.circle_outlined,
+                  size: 18, color: i == _quizAnswer ? t.accent : t.muted),
+              const SizedBox(width: 8),
+              Expanded(child: Text('${i + 1}. ${_quizChoices[i]}', maxLines: 1, overflow: TextOverflow.ellipsis)),
+            ]),
+          ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            icon: const Icon(Icons.shuffle, size: 18),
+            label: const Text('خيارات تانية'),
+            onPressed: () => setState(_makeQuiz),
+          ),
+        ),
+      ],
       _label('صورة الأغنية', 'بالفيديو، مش الخلفية'),
       _chips<String>(
           const ['song', 'photo', 'logo'],

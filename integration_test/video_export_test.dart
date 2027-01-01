@@ -79,8 +79,10 @@ void main() {
           startSec: 3,
           durationSec: dur,
           useLogo: look.usesArtColours ? logo : (look == VideoLook.vinyl || look == VideoLook.player),
-          cover: look.usesArtColours ? coverImg : null,
+          cover: look.usesArtColours || look == VideoLook.quiz ? coverImg : null,
           artColor: look.usesArtColours ? artColor : null,
+          quizChoices: look == VideoLook.quiz ? const ['اسم الأغنية الطويل', 'أغنية ثانية', 'وأغنية ثالثة'] : const [],
+          quizAnswer: 1,
         );
 
     // Still frames: every look in every shape.
@@ -100,6 +102,19 @@ void main() {
       }
     }
 
+    // «احزر الأغنية» while guessing and once the answer is out.
+    for (final (name, at) in [('guess', 2.5), ('reveal', 14.5)]) {
+      for (final shape in [VideoShape.story, VideoShape.square]) {
+        final s = scene(VideoLook.quiz, shape == VideoShape.story ? 'nineties' : 'morning', 15);
+        final rec2 = ui.PictureRecorder();
+        final c = ui.Canvas(rec2)..scale(1 / 3);
+        s.paint(c, ui.Size(shape.width.toDouble(), shape.height.toDouble()), at, 0.8);
+        final small = await rec2.endRecording().toImage(shape.width ~/ 3, shape.height ~/ 3);
+        final png = await small.toByteData(format: ui.ImageByteFormat.png);
+        await File('${out.path}/still-quiz-$name-${shape.ratio.replaceAll(':', 'x')}.png').writeAsBytes(png!.buffer.asUint8List());
+      }
+    }
+
     final hevc = await VideoExporter.hevcAvailable();
     log.writeln('hevc available: $hevc');
     final cases = [
@@ -109,13 +124,14 @@ void main() {
       (VideoLook.player, 'andalus', VideoShape.wide, VideoCodec.h264, true),
       (VideoLook.auto, 'mahragan', VideoShape.story, VideoCodec.h264, true),
       (VideoLook.carplay, 'tarab', VideoShape.wide, VideoCodec.h264, true),
+      (VideoLook.quiz, 'nineties', VideoShape.story, VideoCodec.h264, true),
     ];
     for (final (look, theme, shape, codec, audio) in cases) {
       final sw = Stopwatch()..start();
       final name = 'video-${look.name}-${shape.ratio.replaceAll(':', 'x')}-${codec.name}${audio ? '-sound' : ''}';
       try {
         final r = await VideoExporter().run(
-          scene: scene(look, theme, 4),
+          scene: scene(look, theme, look == VideoLook.quiz ? 6 : 4),
           shape: shape,
           codec: codec,
           withAudio: audio,
