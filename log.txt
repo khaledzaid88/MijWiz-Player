@@ -1,0 +1,149 @@
+[0s] ffmpeg: D:\a\MijWiz-Player\MijWiz-Player\tools-ffmpeg\ffmpeg.exe (true)
+[30s] catalog ready: true songs: 183136
+[33s] raw: link https://serv1000.albumaty.com/_audio/v1/…
+[33s] raw: loaded in 242 ms, duration 0:02:50.893061
+[38s] raw: position 0:00:04.083696 state ProcessingState.ready playing true
+  state AudioProcessingState.idle playing=false
+  state AudioProcessingState.loading playing=false
+  state AudioProcessingState.loading playing=false
+  state AudioProcessingState.loading playing=false
+  state AudioProcessingState.loading playing=false
+  state AudioProcessingState.loading playing=false
+  state AudioProcessingState.loading playing=false
+  state AudioProcessingState.loading playing=false
+  state AudioProcessingState.loading playing=false
+  state AudioProcessingState.loading playing=false
+  state AudioProcessingState.loading playing=false
+[38s] playSongs returned
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+[39s] play «خطفوني»: position 0:00:01.137148 after ~500 ms (playing=true)
+  state AudioProcessingState.ready playing=false
+  state AudioProcessingState.ready playing=false
+[47s] editor opened
+[81s] song file: C:\Users\RUNNER~1\AppData\Local\Temp/export-33019.mp3
+[92s] vinyl-story exported in 11276 ms → C:\Users\runneradmin\Videos\MijWiz\MijWiz-wintest-vinyl-story.mp4 (1588920 bytes)
+[92s] vinyl-story stream: video h264 High 1080x1920 30/1  ch= dur=5.000000
+[92s] vinyl-story stream: audio aac LC x 0/0 48000 ch=2 dur=4.992000
+[92s] vinyl-story format: 5.000000 s, 1588920 bytes
+[93s] vinyl-story mean volume: -19.1 dB
+[115s] nowplaying-bgvideo exported in 22259 ms → C:\Users\runneradmin\Videos\MijWiz\MijWiz-wintest-nowplaying-bgvideo.mp4 (5044034 bytes)
+[115s] nowplaying-bgvideo stream: video h264 High 1080x1350 30/1  ch= dur=5.000000
+[115s] nowplaying-bgvideo stream: audio aac LC x 0/0 48000 ch=2 dur=4.992000
+[115s] nowplaying-bgvideo format: 5.000000 s, 5044034 bytes
+[116s] nowplaying-bgvideo mean volume: -11.6 dB
+[117s] waveform: 120 buckets, max 1.0
+[118s] my song tags: {title: أغنية تجربة, artist: مطرب تجربة, durationMs: 20000, art: C:\Users\runneradmin\AppData\Roaming\MijWiz\MijWiz\my_images\art-1798826059857645.jpg}
+[118s] my songs: أغنية تجربة
+  state AudioProcessingState.loading playing=false
+  state AudioProcessingState.loading playing=false
+  state AudioProcessingState.loading playing=false
+  state AudioProcessingState.loading playing=false
+  state AudioProcessingState.loading playing=false
+  state AudioProcessingState.loading playing=false
+  state AudioProcessingState.loading playing=false
+  state AudioProcessingState.loading playing=false
+  state AudioProcessingState.loading playing=false
+  state AudioProcessingState.loading playing=false
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+  state AudioProcessingState.ready playing=true
+[122s] my song playing: 0:00:03.875512 playing=true
+  state AudioProcessingState.ready playing=false
+  state AudioProcessingState.ready playing=false
+[128s] edited shows as: اسم معدّل / مطرب معدّل / D:\a\MijWiz-Player\MijWiz-Player\wintest\still-vinyl-story-2.0.png
+[138s] my song file for video: D:\a\MijWiz-Player\MijWiz-Player\test-song.mp3
+[144s] mysong stream: video h264 High 1080x1080 30/1  ch= dur=5.000000
+[144s] mysong stream: audio aac LC x 0/0 48000 ch=2 dur=4.992000
+[144s] mysong format: 5.000000 s, 1366181 bytes
+[144s] mysong mean volume: -24.6 dB
+[144s] errors: 0
+
