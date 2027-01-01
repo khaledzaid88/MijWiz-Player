@@ -105,5 +105,7 @@ void main() {
     // ignore: avoid_print
     print(log);
     await File('${out.path}/done.txt').writeAsString('done');
+    // Time for the workflow to copy the pictures before the app goes.
+    await Future<void>.delayed(const Duration(seconds: 60));
   }, timeout: const Timeout(Duration(minutes: 15)));
 }
