@@ -477,13 +477,14 @@ class _ListCard extends StatelessWidget {
               ),
             const Spacer(),
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              SizedBox(
-                width: 84,
+              // The covers take what the play button leaves (narrow phones).
+              Expanded(
+                child: SizedBox(
                 height: 44,
-                child: Stack(children: [
+                child: Stack(clipBehavior: Clip.hardEdge, children: [
                   for (var i = covers.length - 1; i >= 0; i--)
                     PositionedDirectional(
-                      start: i * 20.0,
+                      start: i * 16.0,
                       child: Container(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(9),
@@ -499,7 +500,8 @@ class _ListCard extends StatelessWidget {
                     ),
                 ]),
               ),
-              const Spacer(),
+              ),
+              const SizedBox(width: 6),
               if (onPlay != null)
                 Material(
                   color: Colors.white,

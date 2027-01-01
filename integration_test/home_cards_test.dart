@@ -39,7 +39,6 @@ void main() {
       await File('${out.path}/${n.toString().padLeft(2, '0')}-$name.png').writeAsBytes(bytes);
     }
 
-    NavigatorState nav() => Navigator.of(tester.element(find.byType(Scaffold).first), rootNavigator: true);
 
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -77,16 +76,26 @@ void main() {
         await settle(2500);
         await shot('cards-$id');
       }
+      Future<void> back() async {
+        final b = find.byType(BackButton);
+        if (b.evaluate().isNotEmpty) {
+          await tester.tap(b.first);
+        } else {
+          await tester.pageBack();
+        }
+        await settle(1500);
+      }
+
       await tester.tap(card);
       await settle(4000);
       await shot('trending-page');
-      nav().pop();
-      await settle(1500);
-      await tester.tap(find.byKey(const ValueKey('card-latest')));
+      await back();
+      final latest = find.byKey(const ValueKey('card-latest'));
+      log.writeln('back on home: ${latest.evaluate().isNotEmpty}');
+      await tester.tap(latest);
       await settle(4000);
       await shot('latest-page');
-      nav().pop();
-      await settle(1000);
+      await back();
     } catch (e, st) {
       log.writeln('TEST ERROR: $e\n$st');
     }
@@ -95,5 +104,6 @@ void main() {
     await File('${out.path}/log.txt').writeAsString(log.toString());
     // ignore: avoid_print
     print(log);
+    await File('${out.path}/done.txt').writeAsString('done');
   }, timeout: const Timeout(Duration(minutes: 15)));
 }

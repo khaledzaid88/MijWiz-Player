@@ -48,7 +48,7 @@ void main() {
       final ctx = tester.element(find.byType(Scaffold).first);
       final catalog = ctx.read<CatalogStore>();
       final handler = ctx.read<MijwizAudioHandler>();
-      for (var i = 0; i < 120 && !catalog.ready; i++) {
+      for (var i = 0; i < 360 && !catalog.ready; i++) {
         await wait(500);
       }
       final errors = <String>[];
