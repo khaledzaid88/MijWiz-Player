@@ -55,7 +55,6 @@ class PostScreen extends StatefulWidget {
 class _PostScreenState extends State<PostScreen> {
   late MijTheme _theme = context.read<ThemeController>().theme;
   PostShape _shape = PostShape.post;
-  bool _mark = true;
   ui.Image? _backdrop;
   final Map<String, ui.Image> _images = {};
   final _page = PageController();
@@ -155,7 +154,7 @@ class _PostScreenState extends State<PostScreen> {
     old?.dispose();
   }
 
-  PostPainter get _painter => PostPainter(theme: _theme, images: _images, backdrop: _backdrop, showMark: _mark, fontFamily: _font);
+  PostPainter get _painter => PostPainter(theme: _theme, images: _images, backdrop: _backdrop, fontFamily: _font);
 
   Future<void> _export() async {
     setState(() => _saving = true);
@@ -189,13 +188,13 @@ class _PostScreenState extends State<PostScreen> {
     if (files.isEmpty || !mounted) return;
     final catalog = context.read<CatalogStore>();
     var caption = switch (widget.kind) {
-      PostKind.songCard => captionFor(_lib.display(widget.song!), catalog, mark: _mark),
+      PostKind.songCard => captionFor(_lib.display(widget.song!), catalog),
       PostKind.top5 => '$_headingText 🎧\n'
           '${[for (var i = 0; i < _songs.length; i++) '${i + 1}. ${_songs[i].title} — ${_songs[i].singer}'].join('\n')}'
-          '\n\n#موسيقى_عربية #اغاني${_mark ? ' #MijWiz' : ''}',
+          '\n\n#موسيقى_عربية #اغاني #MijWiz',
       PostKind.carousel => '${widget.heading}${widget.sub == null ? '' : ' — ${widget.sub}'} 🎧\n'
           '${[for (final s in _songs) '• ${s.title}'].join('\n')}'
-          '\n\n${hashtag(widget.sub ?? widget.heading!)} #موسيقى_عربية${_mark ? ' #MijWiz' : ''}',
+          '\n\n${hashtag(widget.sub ?? widget.heading!)} #موسيقى_عربية #MijWiz',
     };
     await showModalBottomSheet<void>(
       context: context,
@@ -415,12 +414,6 @@ class _PostScreenState extends State<PostScreen> {
                 for (final th in themes) _chip(th.nameAr, th.id == _theme.id, () => setState(() => _theme = th)),
               ]),
             ],
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('علامة MijWiz'),
-              value: _mark,
-              onChanged: (v) => setState(() => _mark = v),
-            ),
           ]),
         ),
         Padding(

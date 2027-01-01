@@ -75,7 +75,6 @@ class VideoScene {
     this.artColor,
     this.texts = const [],
     this.backdrop,
-    this.showMark = true,
   });
 
   /// Lines of text over the video.
@@ -86,7 +85,6 @@ class VideoScene {
   final ui.Image? backdrop;
 
   /// The small «MijWiz» mark at the bottom.
-  final bool showMark;
 
   /// The same scene with another background picture (each frame of a video).
   VideoScene withBackdrop(ui.Image? img) => VideoScene(
@@ -102,7 +100,6 @@ class VideoScene {
         artColor: artColor,
         texts: texts,
         backdrop: img,
-        showMark: showMark,
       ).._blurred = _blurred;
 
   final VideoLook look;
@@ -217,8 +214,15 @@ class VideoScene {
   }
 
   void _paintLook(Canvas c, Size size, double t, double level) {
-    if (look == VideoLook.auto) return _auto(c, size, t, level);
-    if (look == VideoLook.carplay) return _carplay(c, size, t, level);
+    if (look == VideoLook.auto || look == VideoLook.carplay) {
+      look == VideoLook.auto ? _auto(c, size, t, level) : _carplay(c, size, t, level);
+      // The car screens fill the frame: the mark sits at the top, on a dark pill.
+      final k = math.min(size.width, size.height) / 1080;
+      final th = theme;
+      paintMijLockup(c, Offset(size.width / 2, 48 * k), 40 * k,
+          accent: th.accent, onAccent: th.onAccent, text: Colors.white, fontFamily: fontFamily, pill: true);
+      return;
+    }
     if (look == VideoLook.nowPlaying) return _nowPlaying(c, size, t, level);
     final w = size.width, h = size.height;
     final th = theme;
@@ -257,7 +261,7 @@ class VideoScene {
       default:
         break;
     }
-    if (showMark) _mark(c, size, k);
+    _mark(c, size, k);
   }
 
   // ------------------------------------------------------------ text lines
@@ -445,11 +449,8 @@ class VideoScene {
     c.drawRRect(RRect.fromRectAndRadius(bar, Radius.circular(5 * k)), Paint()..color = Colors.white.withValues(alpha: .3));
     c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * f, bar.height), Radius.circular(5 * k)),
         Paint()..color = th.accent);
-    if (showMark) {
-      final tp = _layout('MijWiz', 32 * k, Colors.white.withValues(alpha: .85), FontWeight.w700, 400 * k, TextDirection.ltr,
-          TextAlign.left, 1, 1.2);
-      tp.paint(c, Offset((size.width - tp.width) / 2, card.bottom + 50 * k));
-    }
+    paintMijLockup(c, Offset(size.width / 2, card.bottom + 72 * k), 44 * k,
+        accent: th.accent, onAccent: th.onAccent, text: Colors.white, fontFamily: fontFamily, pill: true);
   }
 
   /// An old radio: speaker grille, a lit dial with a moving needle.
@@ -993,22 +994,13 @@ class VideoScene {
     c.restore();
   }
 
-  void _mark(Canvas c, Size s, double k) {
+  /// The MijWiz logo and name under the look. Always drawn: videos made in
+  /// MijWiz carry its mark.
+  void _mark(Canvas c, Size s, double k, {bool pill = false}) {
     final th = theme;
-    final y = s.height - 70 * k;
-    final tp = _layout('MijWiz', 36 * k, th.text.withValues(alpha: .8), FontWeight.w700, 400 * k, TextDirection.ltr,
-        TextAlign.left, 1, 1.2);
-    final bars = 3 * 8 * k + 2 * 5 * k;
-    final total = tp.width + 14 * k + bars;
-    final x = (s.width - total) / 2;
-    tp.paint(c, Offset(x, y - tp.height / 2));
-    final p = Paint()..color = th.accent;
-    var bx = x + tp.width + 14 * k;
-    for (final hh in [20.0, 30.0, 15.0]) {
-      c.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromLTWH(bx, y + 14 * k - hh * k, 8 * k, hh * k), Radius.circular(2 * k)), p);
-      bx += 13 * k;
-    }
+    paintMijLockup(c, Offset(s.width / 2, s.height - 70 * k), 46 * k,
+        accent: th.accent, onAccent: th.onAccent, text: pill ? Colors.white : th.text.withValues(alpha: .9),
+        fontFamily: fontFamily, pill: pill);
   }
 
   void _icon(Canvas c, IconData icon, Offset center, double size, Color color) {

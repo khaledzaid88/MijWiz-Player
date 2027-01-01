@@ -65,7 +65,6 @@ class PostPainter {
     required this.theme,
     required this.images,
     this.backdrop,
-    this.showMark = true,
     this.fontFamily,
   });
 
@@ -74,7 +73,6 @@ class PostPainter {
   /// Pictures by song id (and 'cover' for a carousel's first slide).
   final Map<String, ui.Image> images;
   final ui.Image? backdrop;
-  final bool showMark;
   final String? fontFamily;
 
   void paint(Canvas c, Size size, PostSlide slide) {
@@ -93,7 +91,7 @@ class PostPainter {
           _songCard(c, size, k, slide);
         }
     }
-    if (showMark) _mark(c, size, k);
+    _mark(c, size, k);
   }
 
   void _background(Canvas c, Size size) {
@@ -215,20 +213,12 @@ class PostPainter {
     c.restore();
   }
 
+  /// The MijWiz logo and name at the bottom. Always drawn: posts made in
+  /// MijWiz carry its mark.
   void _mark(Canvas c, Size s, double k) {
-    final tp = _layout('MijWiz', 34 * k, _text.withValues(alpha: .85), FontWeight.w800, 400 * k, TextDirection.ltr,
-        TextAlign.left, 1);
-    final y = s.height - 80 * k;
-    final bars = 3 * 8 * k + 2 * 5 * k;
-    final total = tp.width + 14 * k + bars;
-    final x = (s.width - total) / 2;
-    tp.paint(c, Offset(x, y - tp.height / 2));
-    var bx = x + tp.width + 14 * k;
-    final p = Paint()..color = theme.accent;
-    for (final hh in [20.0, 30.0, 15.0]) {
-      c.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bx, y + 14 * k - hh * k, 8 * k, hh * k), Radius.circular(2 * k)), p);
-      bx += 13 * k;
-    }
+    paintMijLockup(c, Offset(s.width / 2, s.height - 80 * k), 46 * k,
+        accent: theme.accent, onAccent: theme.onAccent, text: _text.withValues(alpha: .9), fontFamily: fontFamily,
+        pill: backdrop != null);
   }
 
   TextPainter _layout(String text, double size, Color color, FontWeight weight, double maxWidth, TextDirection dir,

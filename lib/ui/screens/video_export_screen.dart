@@ -67,7 +67,6 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
   // The studio's additions.
   late final TabController _tabs = TabController(length: 5, vsync: this);
   final List<VideoText> _texts = [];
-  bool _mark = true;
   ui.Image? _bgImage; // a photo behind the look
   String? _bgVideo; // or a video (content link)
   ui.Image? _bgFrame; // the video's frame shown in the preview
@@ -285,7 +284,6 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
         artColor: _artColor,
         texts: List.of(_texts),
         backdrop: _bgImage ?? _bgFrame,
-        showMark: _mark,
       );
 
   /// Fade lengths in seconds for the chosen fade (none, start, end, both).
@@ -419,7 +417,7 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
     }
     final mb = (result.bytes / (1024 * 1024)).toStringAsFixed(1);
     final done = result;
-    var caption = captionFor(_song, context.read<CatalogStore>(), mark: _mark);
+    var caption = captionFor(_song, context.read<CatalogStore>());
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -678,14 +676,6 @@ class _VideoExportScreenState extends State<VideoExportScreen> with TickerProvid
                   borderRadius: BorderRadius.circular(2),
                 ),
               )),
-      SwitchListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        title: const Text('علامة MijWiz', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-        subtitle: Text('الشعار الصغير تحت الفيديو', style: TextStyle(fontSize: 11.5, color: t.muted)),
-        value: _mark,
-        onChanged: (v) => setState(() => _mark = v),
-      ),
     ]);
   }
 

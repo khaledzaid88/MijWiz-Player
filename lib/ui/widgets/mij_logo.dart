@@ -91,3 +91,40 @@ class MijLockup extends StatelessWidget {
     );
   }
 }
+
+/// The MijWiz lockup drawn straight on a canvas (videos, posts): the icon and
+/// "MijWiz", [h] tall, centred on [center]. With [pill], a dark rounded
+/// backing keeps it readable over any picture.
+void paintMijLockup(Canvas c, Offset center, double h,
+    {required Color accent, required Color onAccent, required Color text, String? fontFamily, bool pill = false}) {
+  final tp = TextPainter(
+    text: TextSpan(
+      text: 'MijWiz',
+      style: TextStyle(fontFamily: fontFamily, fontSize: h * .78, color: text, fontWeight: FontWeight.w800, height: 1.1),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  final gap = h * .28;
+  final total = h + gap + tp.width;
+  final left = center.dx - total / 2;
+  final top = center.dy - h / 2;
+  if (pill) {
+    final r = Rect.fromLTWH(left - h * .32, top - h * .22, total + h * .64, h * 1.44);
+    c.drawRRect(RRect.fromRectAndRadius(r, Radius.circular(r.height / 2)), Paint()..color = const Color(0x8C000000));
+  }
+  final icon = Rect.fromLTWH(left, top, h, h);
+  c.drawRRect(RRect.fromRectAndRadius(icon, Radius.circular(h * .26)), Paint()..color = accent);
+  c.save();
+  c.translate(icon.left, icon.top);
+  c.scale(h / 100, h / 100);
+  c.drawPath(
+      MijIconPainter.markPath(),
+      Paint()
+        ..color = onAccent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 10
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round);
+  c.restore();
+  tp.paint(c, Offset(left + h + gap, center.dy - tp.height / 2));
+}

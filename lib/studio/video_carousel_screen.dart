@@ -67,7 +67,6 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
   VideoShape _shape = VideoShape.post;
   int _dur = 15;
   bool _audio = true;
-  bool _mark = true;
   String? _font;
   final _time = ValueNotifier<double>(0);
   late final Ticker _ticker;
@@ -182,7 +181,6 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
       cover: it.cover,
       fontFamily: _font,
       artColor: it.art,
-      showMark: _mark,
     );
   }
 
@@ -432,7 +430,7 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
     final singers = songs.map((s) => s.singer).toSet();
     var caption = '${singers.length == 1 ? 'أحلى أغاني ${singers.first}' : 'أغاني بتستاهل تنسمع'} 🎧 اسحب ←\n'
         '${[for (var i = 0; i < songs.length; i++) '${i + 1}. ${songs[i].title}${singers.length == 1 ? '' : ' — ${songs[i].singer}'}'].join('\n')}'
-        '\n\n${[for (final s in singers.take(3)) hashtag(s)].join(' ')} #موسيقى_عربية #اغاني${_mark ? ' #MijWiz' : ''}';
+        '\n\n${[for (final s in singers.take(3)) hashtag(s)].join(' ')} #موسيقى_عربية #اغاني #MijWiz';
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -640,12 +638,6 @@ class _VideoCarouselScreenState extends State<VideoCarouselScreen>
                   style: TextStyle(color: t.muted, fontSize: 12)),
               value: _audio,
               onChanged: (v) => setState(() => _audio = v),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('علامة MijWiz'),
-              value: _mark,
-              onChanged: (v) => setState(() => _mark = v),
             ),
           ]),
         ),

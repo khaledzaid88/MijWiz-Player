@@ -17,7 +17,7 @@ String hashtag(String words) {
 
 /// Ready-to-post text for a song: a line with the song, a line from its mood,
 /// and hashtags from the singer, the song, its categories and MijWiz.
-String captionFor(Song song, CatalogStore? catalog, {bool mark = true}) {
+String captionFor(Song song, CatalogStore? catalog) {
   final tags = catalog?.tagsOfId(song.id) ?? const <String>{};
   final cats = [for (final t in tags) if (categoryByTag(t) case final c?) c];
   final mood = cats.where((c) => c.tag.startsWith('m:')).map((c) => c.nameAr).take(2).toList();
@@ -31,7 +31,7 @@ String captionFor(Song song, CatalogStore? catalog, {bool mark = true}) {
     for (final c in cats.take(4)) hashtag(c.nameAr),
     '#موسيقى_عربية',
     '#اغاني',
-    if (mark) '#MijWiz',
+    '#MijWiz',
   }..remove('');
   return '${lines.join('\n')}\n\n${tagsOut.join(' ')}';
 }
