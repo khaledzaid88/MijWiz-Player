@@ -1,0 +1,17 @@
+[73.4s] reported songs found: بعيش علي الذكري#53661, اة من عيناة#810, كل وعد#30949, نفس النهايه#23437, حته من قلبي#25265
+[73.4s] songs: 14
+[76.3s] ok بعيش علي الذكري: 2331 ms
+[81.0s] ok اة من عيناة: 1134 ms
+[84.9s] ok كل وعد: 649 ms
+[88.7s] ok نفس النهايه: 422 ms
+[92.8s] ok حته من قلبي: 840 ms
+[96.5s] ok بابا - رمش خطاف: 378 ms
+[100.5s] ok حد حنين: 735 ms
+[104.1s] ok خطفوني: 394 ms
+[107.6s] ok انت الحظ: 279 ms
+[111.5s] ok بنت مين: 633 ms
+[114.4s] tap: 10 ok, 0 failed, median 649 ms, worst 2331 ms
+[143.9s] after "رايقة" → "3 دقات - مع يسرا" started in 0 ms (ready calls 1)
+[172.7s] after "3 دقات - مع يسرا" → "مكانك" started in 0 ms (ready calls 2)
+[201.5s] after "مكانك" → "تباعا تباعا" started in 0 ms (ready calls 3)
+[223.7s] bad next song: ready attempts in 15 s = 1
