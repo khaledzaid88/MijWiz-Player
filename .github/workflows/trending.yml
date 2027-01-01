@@ -1,0 +1,42 @@
+name: Trending now (fresh listens)
+
+# Twice a day: fresh listen counts for the site's newest songs, so
+# «الرائج الآن» follows what people play today, not last week's catalogue.
+on:
+  schedule:
+    - cron: '23 4 * * *'
+    - cron: '23 16 * * *'
+  workflow_dispatch:
+  push:
+    branches: [release-2.0]
+    paths:
+      - 'tool/build_trending.py'
+      - '.github/workflows/trending.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: trending
+  cancel-in-progress: false
+
+jobs:
+  trending:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install beautifulsoup4
+      - name: Read the newest songs' listens
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download catalog -p catalog.json.gz -R ${{ github.repository }}
+          cd tool && python build_trending.py ../catalog.json.gz ../trending.json.gz
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload catalog trending.json.gz --clobber -R ${{ github.repository }}
