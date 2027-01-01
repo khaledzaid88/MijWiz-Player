@@ -72,6 +72,7 @@ class MijIcons {
   static IconData get moreVert => _p(Icons.more_vert, Icons.more_vert_rounded, Icons.more_vert_outlined, Icons.more_vert_sharp);
   static IconData get musicNote => _p(Icons.music_note, Icons.music_note_rounded, Icons.music_note_outlined, Icons.music_note_sharp);
   static IconData get musicOff => _p(Icons.music_off, Icons.music_off_rounded, Icons.music_off_outlined, Icons.music_off_sharp);
+  static IconData get trendingUp => _p(Icons.trending_up, Icons.trending_up_rounded, Icons.trending_up_outlined, Icons.trending_up_sharp);
   static IconData get newReleases => _p(Icons.new_releases, Icons.new_releases_rounded, Icons.new_releases_outlined, Icons.new_releases_sharp);
   static IconData get notificationsActive => _p(Icons.notifications_active, Icons.notifications_active_rounded, Icons.notifications_active_outlined, Icons.notifications_active_sharp);
   static IconData get openInBrowser => _p(Icons.open_in_browser, Icons.open_in_browser_rounded, Icons.open_in_browser_outlined, Icons.open_in_browser_sharp);

@@ -534,7 +534,8 @@ class CatalogApi {
   // ---------------------------------------------------------------- public API
 
   Future<List<Song>> latestSongs({bool refresh = false}) async {
-    final body = await _getPage('/nowlastsongsnow.html', maxAge: const Duration(hours: 3), refresh: refresh);
+    // Read again every hour, so «أحدث الأغاني» keeps up with the site.
+    final body = await _getPage('/nowlastsongsnow.html', maxAge: const Duration(hours: 1), refresh: refresh);
     return _extractSongs(html_parser.parse(body));
   }
 

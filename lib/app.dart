@@ -150,6 +150,7 @@ class _AppShellState extends State<AppShell> {
   StreamSubscription<Uri>? _links;
   StreamSubscription<String>? _shares;
   StreamSubscription<void>? _carOpen;
+  Timer? _trendingTimer;
 
   /// Opened from a notification or an icon shortcut.
   Future<void> _onAction(String a) async {
@@ -188,6 +189,7 @@ class _AppShellState extends State<AppShell> {
   void dispose() {
     MijNav.push = null;
     _links?.cancel();
+    _trendingTimer?.cancel();
     _shares?.cancel();
     _appActions?.cancel();
     _carOpen?.cancel();
@@ -277,7 +279,16 @@ class _AppShellState extends State<AppShell> {
     final api = context.read<CatalogApi>();
     // The catalogue: every start (one small request when nothing changed),
     // and without waiting for an answer to the update dialog.
-    unawaited(updater.updateCatalog(catalog, api));
+    unawaited(() async {
+      await updater.updateCatalog(catalog, api);
+      // «الرائج الآن»'s fresh counts (read twice a day): now, then every
+      // 3 hours while MijWiz stays open.
+      for (var i = 0; i < 60 && !catalog.ready; i++) {
+        await Future<void>.delayed(const Duration(seconds: 5));
+      }
+      await updater.updateTrending(catalog);
+      _trendingTimer ??= Timer.periodic(const Duration(hours: 3), (_) => updater.updateTrending(catalog));
+    }());
     if (!updater.autoCheckDue) return;
     final info = await updater.check();
     if (info != null && mounted) await showUpdateDialog(context, updater, info);

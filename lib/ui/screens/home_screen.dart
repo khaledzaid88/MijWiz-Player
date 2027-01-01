@@ -1,4 +1,4 @@
-import 'dart:math';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -9,14 +9,15 @@ import '../../catalog/taxonomy.dart';
 import '../../data/catalog_api.dart';
 import '../../data/library_store.dart';
 import '../../data/models.dart';
+import '../../theme/mij_icons.dart';
 import '../../theme/themes.dart';
+import '../../update/updater.dart';
 import '../widgets/artwork.dart';
 import '../widgets/browse_tiles.dart';
 import '../widgets/common.dart';
 import '../widgets/made_lists.dart';
 import '../widgets/mij_logo.dart';
 import '../widgets/pinned_grid.dart';
-import '../widgets/song_tile.dart';
 import 'album_screen.dart';
 import 'artists_screen.dart';
 import 'radio_screen.dart';
@@ -77,6 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return SafeArea(
       child: RefreshIndicator(
         onRefresh: () async {
+          unawaited(context.read<Updater>().updateTrending(context.read<CatalogStore>()));
           final f = _load(refresh: true);
           setState(() { _future = f; });
           await f.catchError((_) => _HomeData(const [], const [], const []));
@@ -155,26 +157,49 @@ class _HomeScreenState extends State<HomeScreen> {
             children.add(const RadioRow());
 
             final catalog = context.watch<CatalogStore>();
-            if (catalog.ready) {
-              // Eight of today's top 20, a different eight each day, in order.
-              final top = catalog.songsFor('c:trending').take(20).toList();
-              final now = DateTime.now();
-              final pick = (List<int>.generate(top.length, (i) => i)
-                    ..shuffle(Random(now.year * 1000 + now.month * 40 + now.day)))
-                  .take(8)
-                  .toList()
-                ..sort();
-              final trending = [for (final i in pick) top[i]];
-              children.addAll([
-                if (trending.isNotEmpty) ...[
-                  SectionHeader('الرائج الآن',
-                      actionLabel: 'عرض الكل',
-                      onAction: () => openCategory(context, categoryByTag('c:trending')!)),
-                  for (var i = 0; i < trending.length; i++)
-                    SongTile(song: trending[i], onTap: () => handler.playSongs(trending, startIndex: i)),
-                ],
-              ]);
-            }
+            // «الرائج الآن» and «أحدث الأغاني» as two cards that open the lists.
+            final trending = catalog.ready ? catalog.songsFor('c:trending') : const <Song>[];
+            final latestSongs = snap.hasData ? snap.data!.latest : const <Song>[];
+            children.add(Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+              child: Row(children: [
+                Expanded(
+                  child: _ListCard(
+                    key: const ValueKey('card-trending'),
+                    title: 'الرائج الآن',
+                    icon: MijIcons.trendingUp,
+                    color: t.palette.isNotEmpty ? t.palette[0] : t.accent,
+                    subtitle: !catalog.ready
+                        ? 'جاري التجهيز…'
+                        : (catalog.trendingGenerated.isEmpty
+                            ? 'الأكثر استماعاً من الجديد'
+                            : 'محدّث ${_ago(catalog.trendingGenerated)}'),
+                    songs: trending,
+                    onOpen: catalog.ready ? () => openCategory(context, categoryByTag('c:trending')!) : null,
+                    onPlay: trending.isEmpty ? null : () => handler.playSongs(trending.take(50).toList()),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _ListCard(
+                    key: const ValueKey('card-latest'),
+                    title: 'أحدث الأغاني',
+                    icon: MijIcons.newReleases,
+                    color: t.palette.length > 1 ? t.palette[1] : t.accent,
+                    subtitle: snap.connectionState != ConnectionState.done
+                        ? 'جاري التحميل…'
+                        : (snap.hasError ? 'اسحب لتحت للتحديث' : 'آخر ما نزل من أغاني'),
+                    songs: latestSongs,
+                    onOpen: latestSongs.isEmpty
+                        ? null
+                        : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                              builder: (_) => SongListScreen.fixed(title: 'أحدث الأغاني', songs: latestSongs),
+                            )),
+                    onPlay: latestSongs.isEmpty ? null : () => handler.playSongs(latestSongs),
+                  ),
+                ),
+              ]),
+            ));
 
             if (snap.connectionState != ConnectionState.done) {
               children.add(const Padding(padding: EdgeInsets.only(top: 48), child: LoadingView()));
@@ -185,16 +210,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ));
             } else {
               final d = snap.data!;
-              final latest = d.latest.take(12).toList();
-              children.addAll([
-                SectionHeader('أحدث الأغاني',
-                    actionLabel: 'عرض الكل',
-                    onAction: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => SongListScreen.fixed(title: 'أحدث الأغاني', songs: d.latest),
-                        ))),
-                for (var i = 0; i < latest.length; i++)
-                  SongTile(song: latest[i], onTap: () => handler.playSongs(d.latest, startIndex: i)),
-              ]);
               // MijWiz's own order: your artists first, then ones close to your taste.
               final singers = catalog.rankedSingers(
                   playCounts: library.playCounts, liked: library.liked, recent: library.recent);
@@ -373,6 +388,133 @@ class CategoryGrid extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "قبل ساعتين" for an ISO time in UTC.
+String _ago(String iso) {
+  final t = DateTime.tryParse(iso);
+  if (t == null) return '';
+  final m = DateTime.now().toUtc().difference(t.toUtc()).inMinutes;
+  if (m < 60) return 'قبل شوي';
+  final h = m ~/ 60;
+  if (h == 1) return 'قبل ساعة';
+  if (h == 2) return 'قبل ساعتين';
+  if (h < 11) return 'قبل $h ساعات';
+  if (h < 24) return 'قبل $h ساعة';
+  final d = h ~/ 24;
+  return d == 1 ? 'مبارح' : 'قبل $d أيام';
+}
+
+/// A card that opens a whole list: title, a line on how fresh it is, the
+/// first covers and a play button.
+class _ListCard extends StatelessWidget {
+  const _ListCard({
+    super.key,
+    required this.title,
+    required this.icon,
+    required this.color,
+    required this.subtitle,
+    required this.songs,
+    this.onOpen,
+    this.onPlay,
+  });
+
+  final String title;
+  final IconData icon;
+  final Color color;
+  final String subtitle;
+  final List<Song> songs;
+  final VoidCallback? onOpen;
+  final VoidCallback? onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.mij;
+    final catalog = context.watch<CatalogStore>();
+    final covers = songs.take(3).toList();
+    final dark = Color.lerp(color, Colors.black, .35)!;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(t.cardRadius),
+        onTap: onOpen,
+        child: Ink(
+          height: 164,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(t.cardRadius),
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
+              colors: [color, dark],
+            ),
+          ),
+          padding: const EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Icon(icon, color: Colors.white, size: 20),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+              ),
+            ]),
+            const SizedBox(height: 4),
+            Text(subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: Colors.white.withValues(alpha: .85), fontSize: 12.5)),
+            if (songs.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text('${songs.length} أغنية',
+                    style: TextStyle(color: Colors.white.withValues(alpha: .85), fontSize: 12.5)),
+              ),
+            const Spacer(),
+            Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              SizedBox(
+                width: 84,
+                height: 44,
+                child: Stack(children: [
+                  for (var i = covers.length - 1; i >= 0; i--)
+                    PositionedDirectional(
+                      start: i * 20.0,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: dark, width: 2),
+                        ),
+                        child: Artwork(
+                          url: catalog.ready ? catalog.imageForSong(covers[i]) : covers[i].image,
+                          size: 40,
+                          radius: 8,
+                          label: covers[i].title,
+                        ),
+                      ),
+                    ),
+                ]),
+              ),
+              const Spacer(),
+              if (onPlay != null)
+                Material(
+                  color: Colors.white,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: onPlay,
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Icon(MijIcons.playArrow, color: dark, size: 24),
+                    ),
+                  ),
+                ),
+            ]),
+          ]),
         ),
       ),
     );

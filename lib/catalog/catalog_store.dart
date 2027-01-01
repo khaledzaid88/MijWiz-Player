@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -104,6 +105,16 @@ class CatalogStore extends ChangeNotifier {
   List<String> _searchNorm = const [];
   List<String> _searchSkel = const [];
   int _trendingThreshold = 0;
+
+  // «الرائج الآن» from fresh listen counts (trending.json.gz, read twice a
+  // day from the site's newest songs), instead of the weekly catalogue's.
+  static const _kTrendingStamp = 'trending_stamp';
+  List<Song> _trendingFresh = const [];
+  int _trendingMax = 0;
+
+  /// When the fresh counts were read (UTC, ISO), or '' when there are none.
+  String trendingGenerated = '';
+  String get trendingStamp => _prefs?.getString(_kTrendingStamp) ?? '';
   Set<String> menuAlbumIds = const {};
 
   Uint8List? _raw;
@@ -211,6 +222,62 @@ class CatalogStore extends ChangeNotifier {
     api?.attachCatalog(this);
     ready = true;
     notifyListeners();
+    unawaited(_loadSavedTrending());
+  }
+
+  Future<File> _trendingFile() async => File('${(await getApplicationSupportDirectory()).path}/trending.json.gz');
+
+  Future<void> _loadSavedTrending() async {
+    try {
+      final f = await _trendingFile();
+      if (await f.exists()) await _applyTrending(await f.readAsBytes());
+    } catch (_) {}
+  }
+
+  /// New fresh counts from the catalogue release: kept for the next start.
+  Future<bool> installTrending(Uint8List gz, String stamp) async {
+    try {
+      await _applyTrending(gz);
+      await (await _trendingFile()).writeAsBytes(gz, flush: true);
+      await (_prefs ??= await SharedPreferences.getInstance()).setString(_kTrendingStamp, stamp);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Map<String, dynamic> _decodeTrending(Uint8List gz) =>
+      jsonDecode(utf8.decode(gzip.decode(gz))) as Map<String, dynamic>;
+
+  Future<void> _applyTrending(Uint8List gz) async {
+    if (!ready) return;
+    final j = await compute(_decodeTrending, gz);
+    final extra = (j['singers'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final list = <Song>[];
+    for (final r in (j['songs'] as List? ?? const [])) {
+      final row = r as List;
+      final id = '${row[0]}';
+      final singerId = '${row[2]}';
+      final known = songById(id);
+      final extraName = (extra[singerId] as List?)?.first as String?;
+      final dur = (row[3] as num?)?.toInt() ?? 0;
+      list.add(Song(
+        id: id,
+        title: known?.title ?? '${row[1]}',
+        singer: known?.singer ?? singers[singerId]?.name ?? extraName ?? '',
+        singerId: singerId,
+        album: known?.album,
+        image: known?.image,
+        durationSec: known?.durationSec ?? (dur > 0 ? dur : null),
+        listens: (row[4] as num?)?.toInt() ?? known?.listens,
+      ));
+    }
+    if (list.isEmpty) return;
+    _trendingFresh = list;
+    _trendingMax = (j['maxId'] as num?)?.toInt() ?? 0;
+    trendingGenerated = '${j['generated'] ?? ''}';
+    _sortedCache.remove('c:trending');
+    notifyListeners();
   }
 
   /// Replaces the catalogue with a newer download (over-the-air update).
@@ -247,6 +314,24 @@ class CatalogStore extends ChangeNotifier {
         // The newest songs (the last ~1,500 the site added; ids grow with
         // time) ranked by listens for their age, so this month's hits lead
         // and fade as new ones come. At most two per singer near the top.
+        // With fresh counts (twice a day) those are used, new songs included.
+        if (_trendingFresh.isNotEmpty) {
+          final maxId = _trendingMax;
+          final scored = <(Song, double)>[
+            for (final s in _trendingFresh)
+              if ((s.listens ?? 0) > 0) (s, (s.listens ?? 0) / (maxId - (int.tryParse(s.id) ?? 0) + 100)),
+          ]..sort((a, b) => b.$2.compareTo(a.$2));
+          final perSinger = <String, int>{};
+          final first = <Song>[];
+          final rest = <Song>[];
+          for (final (song, _) in scored) {
+            final k = song.singerId ?? song.singer;
+            final n = perSinger[k] = (perSinger[k] ?? 0) + 1;
+            (n <= 2 ? first : rest).add(song);
+          }
+          result = [...first, ...rest].take(300).toList();
+          break;
+        }
         var maxId = 0;
         for (final s in songs) {
           final id = int.tryParse(s.id) ?? 0;

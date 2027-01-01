@@ -234,6 +234,30 @@ class Updater extends ChangeNotifier {
     }
   }
 
+  /// Fresh listen counts for «الرائج الآن» (trending.json.gz, read twice a
+  /// day), when newer than the ones the app has.
+  Future<bool> updateTrending(CatalogStore catalog) async {
+    try {
+      if (!catalog.ready) return false;
+      final resp = await http
+          .get(Uri.parse('https://api.github.com/repos/$repo/releases/tags/catalog'), headers: _headers)
+          .timeout(const Duration(seconds: 20));
+      if (resp.statusCode != 200) return false;
+      final release = jsonDecode(resp.body) as Map<String, dynamic>;
+      final asset = (release['assets'] as List? ?? const [])
+          .whereType<Map>()
+          .where((a) => a['name'] == 'trending.json.gz')
+          .firstOrNull;
+      if (asset == null) return false;
+      final stamp = (asset['updated_at'] ?? '').toString();
+      if (stamp.isEmpty || stamp == catalog.trendingStamp) return false;
+      final bytes = await _download(asset['url'].toString(), (asset['browser_download_url'] ?? '').toString());
+      return await catalog.installTrending(bytes, stamp);
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<Uint8List> _download(String assetUrl, String directUrl) async {
     final client = http.Client();
     try {
